@@ -319,16 +319,37 @@ class Lanzou:
                     d[k.strip()] = v.strip()
             cookie = d
         for k, v in (cookie or {}).items():
-            self.s.cookies.set(k, v, domain='.woozooo.com')
+            if k and v:
+                self.s.cookies.set(k, v, domain='.woozooo.com')
 
     def cookie_dict(self):
-        return {c.name: c.value for c in self.s.cookies if c.name in ('phpdisk_info', 'ylogin')}
+        return {c.name: c.value for c in self.s.cookies if c.name in ('phpdisk_info', 'ylogin') and c.value}
+
+    def _ck(self, name):
+        for c in self.s.cookies:
+            if c.name == name and c.value:
+                return c.value
+        return ''
+
+    def _uid(self):
+        return self._ck('ylogin')
+
+    def _dou(self, data):
+        url = self.PC + '/doupload.php' + (('?uid=' + self._uid()) if self._uid() else '')
+        return self._req('POST', url, data=data)
 
     def is_logged_in(self):
+        if not self._ck('phpdisk_info'):
+            return False
         try:
-            r = self._req('GET', self.PC + '/account.php')
-            return r.status_code == 200 and '网盘用户登录' not in r.text and 'phpdisk_info' in self.s.cookies
-        except Exception:
+            r = self._dou({'task': 47, 'folder_id': -1})
+            t = r.text
+            ok = r.status_code == 200 and 'login not' not in t and '"zt":9' not in t.replace(' ', '')
+            if not ok:
+                applog.log.info('蓝奏云 Cookie 检查未通过：%s', t[:160])
+            return ok
+        except Exception as ex:
+            applog.log.warning('蓝奏云 Cookie 检查出错：%s', ex)
             return False
 
     def login(self, user, pwd):
@@ -339,16 +360,21 @@ class Lanzou:
         if m:
             form['formhash'] = m.group(1)
         r = self._req('POST', self.PC + '/mydisk.php', data=form, headers={'User-Agent': self.UA_PHONE})
+        # 现在蓝奏返回的是 <script>alert("…")</script> 网页，不一定是 JSON；以拿到 phpdisk_info Cookie 为准
+        if self._ck('phpdisk_info'):
+            applog.log.info('蓝奏云账号密码登录成功')
+            return True
+        msg = ''
         try:
-            j = r.json()
+            msg = str(r.json().get('info', ''))
         except ValueError:
-            raise LanzouError('登录返回了看不懂的内容（可能需要滑块验证）')
-        info = str(j.get('info', ''))
-        if '成功' not in info:
-            raise LanzouError(info or '登录失败')
-        if 'phpdisk_info' not in self.s.cookies:
-            raise LanzouError('登录成功但没拿到 Cookie')
-        return True
+            m = re.search(r'alert\(["\'](.+?)["\']\)', r.text)
+            if m:
+                msg = m.group(1)
+        applog.log.warning('蓝奏云登录返回（%d）：%s', r.status_code, re.sub(r'\s+', ' ', r.text)[:200])
+        if 'aliyun_waf' in r.text or 'captcha' in r.text:
+            raise LanzouError('需要滑块验证')
+        raise LanzouError(msg or '登录失败（没拿到 Cookie）')
 
     # ---- 上传
     def upload(self, path, name, folder_id=-1, progress=None, cancel=None):
@@ -373,17 +399,22 @@ class Lanzou:
         except ValueError:
             if '登录' in r.text:
                 raise NeedLogin('登录已失效')
-            raise LanzouError('上传返回了看不懂的内容：%s' % r.text[:120])
+            applog.log.warning('上传返回（%d）：%s', r.status_code, re.sub(r'\s+', ' ', r.text)[:300])
+            raise LanzouError('上传返回了看不懂的内容')
         if str(j.get('zt')) != '1':
             info = str(j.get('info', ''))
-            if '登录' in info:
+            applog.log.warning('上传返回：%s', str(j)[:300])
+            if '登录' in info or 'login' in info:
                 raise NeedLogin(info)
             raise LanzouError(info or '上传失败')
         return int(j['text'][0]['id'])
 
     def share_info(self, file_id):
-        r = self._req('POST', self.PC + '/doupload.php', data={'task': 22, 'file_id': file_id})
-        info = r.json().get('info') or {}
+        r = self._dou({'task': 22, 'file_id': file_id})
+        try:
+            info = r.json().get('info') or {}
+        except ValueError:
+            raise LanzouError('取分享链接返回：%s' % r.text[:120])
         if not isinstance(info, dict) or not info.get('f_id'):
             raise LanzouError('取分享链接失败')
         url = str(info.get('is_newd', '')).rstrip('/') + '/' + info['f_id']
@@ -391,8 +422,7 @@ class Lanzou:
         return url, pwd
 
     def set_pwd(self, file_id, pwd):
-        r = self._req('POST', self.PC + '/doupload.php',
-                      data={'task': 23, 'file_id': file_id, 'shows': 1 if pwd else 0, 'shownames': pwd})
+        r = self._dou({'task': 23, 'file_id': file_id, 'shows': 1 if pwd else 0, 'shownames': pwd})
         try:
             return str(r.json().get('zt')) == '1'
         except ValueError:
@@ -642,15 +672,7 @@ class ShareManager(QObject):
                 if lz.is_logged_in():
                     self._lz = lz
                     return lz
-            user, pwd = cfg.get('lanzou_user', ''), unprotect(cfg.get('lanzou_pwd', ''))
-            if not user or not pwd:
-                raise NeedLogin('还没在设置里填蓝奏云账号')
-            lz = Lanzou()
-            lz.login(user, pwd)
-            cfg['lanzou_cookie'] = protect(json.dumps(lz.cookie_dict()))
-            applog.log.info('分享：蓝奏云已自动重新登录')
-            self._lz = lz
-            return lz
+            raise NeedLogin('登录已过期' if ck else '还没登录蓝奏云')
 
     def _up_loop(self):
         while True:

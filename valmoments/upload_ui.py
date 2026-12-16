@@ -5,7 +5,7 @@ import os
 from PySide6.QtCore import QSize, Qt, Signal, QThread, QObject, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QProgressBar,
-                               QPushButton, QScrollArea, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 try:
     from . import data, share, applog
@@ -66,6 +66,7 @@ class Row(QFrame):
         super().__init__()
         self.page, self.clip, self.task = page, clip, task
         self.setObjectName('upRow')
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)   # 只有一两个时也不撑高
         h = QHBoxLayout(self)
         h.setContentsMargins(8, 8, 12, 8)
         h.setSpacing(14)
@@ -73,6 +74,7 @@ class Row(QFrame):
         h.addWidget(self.thumb)
         mid = QVBoxLayout()
         mid.setSpacing(4)
+        mid.setContentsMargins(0, 2, 0, 2)
         t = QLabel(clip_title(clip))
         t.setObjectName('upTitle')
         mid.addWidget(t)
@@ -92,8 +94,8 @@ class Row(QFrame):
         self.bar.setTextVisible(False)
         self.bar.setFixedHeight(4)
         mid.addWidget(self.bar)
-        mid.addStretch()
         h.addLayout(mid, 1)
+        h.setAlignment(mid, Qt.AlignVCenter)
         self.btns = QHBoxLayout()
         self.btns.setSpacing(6)
         h.addLayout(self.btns)
@@ -248,8 +250,8 @@ class UploadPage(QWidget):
         self._login_hint()
 
     def _login_hint(self):
-        if not self.main.cfg.get('lanzou_user') and not self.main.cfg.get('lanzou_cookie'):
-            self.note.setText('还没设置蓝奏云账号：先到「设置 → 蓝奏云」填账号密码，再回来开始上传。')
+        if not self.main.cfg.get('lanzou_cookie'):
+            self.note.setText('还没登录蓝奏云：先到「设置 → 蓝奏云」点「登录蓝奏云」，再回来开始上传。')
             self.note.setProperty('warn', 'true')
         else:
             self.note.setText('每个视频压到 100MB 以内（按时长自动选画质），打成 zip 上传蓝奏云，拿到分享链接后自动删除本地压缩文件，原视频不动。')
@@ -294,7 +296,7 @@ class UploadPage(QWidget):
             self.back.emit()
 
     def _start(self):
-        if not self.main.cfg.get('lanzou_user') and not self.main.cfg.get('lanzou_cookie'):
+        if not self.main.cfg.get('lanzou_cookie'):
             self.main.goto_settings_lanzou()
             return
         clips = list(self.pending)
@@ -405,16 +407,13 @@ class LanzouCard(QWidget):
         line('文件夹 ID', self.folder)
         lay.addLayout(grid)
         row = QHBoxLayout()
-        self.b_login = QPushButton('保存并登录')
+        self.b_login = QPushButton('登录蓝奏云…')
         self.b_login.setObjectName('primary')
+        self.b_login.setToolTip('弹出蓝奏云登录页（会自动填好账号密码），有滑块就拖一下')
         self.b_login.clicked.connect(lambda: self._login(False))
-        self.b_web = QPushButton('网页登录…')
-        self.b_web.setToolTip('打开蓝奏云登录页，需要滑块验证时用这个')
-        self.b_web.clicked.connect(self.web_login)
         self.b_logout = QPushButton('退出登录')
         self.b_logout.clicked.connect(self._logout)
         row.addWidget(self.b_login)
-        row.addWidget(self.b_web)
         row.addWidget(self.b_logout)
         self.state = QLabel('')
         self.state.setObjectName('sub')
@@ -422,7 +421,7 @@ class LanzouCard(QWidget):
         row.addWidget(self.state, 1)
         lay.addLayout(row)
         # 登录要滑块验证时的备用办法：浏览器里登录后复制 Cookie
-        self.ck_toggle = QCheckBox('账号密码登不上？用浏览器里的 Cookie 登录')
+        self.ck_toggle = QCheckBox('登录窗口用不了？用浏览器里的 Cookie 登录')
         lay.addWidget(self.ck_toggle)
         self.ck_box = QWidget()
         cl = QVBoxLayout(self.ck_box)
@@ -448,12 +447,12 @@ class LanzouCard(QWidget):
     def _refresh_state(self):
         c = self.main.cfg
         if c.get('lanzou_cookie'):
-            self.state.setText('已登录%s。Cookie 过期时会用保存的账号密码自动重新登录。' %
+            self.state.setText('已登录%s。登录过期时会弹出登录页，通常点一下就好。' %
                                ('（%s）' % c['lanzou_user'] if c.get('lanzou_user') else ''))
         elif c.get('lanzou_user'):
-            self.state.setText('已保存账号，上传时自动登录。')
+            self.state.setText('已保存账号，还没登录。')
         else:
-            self.state.setText('密码只用 Windows 加密保存在这台电脑上。')
+            self.state.setText('账号密码只用来自动填登录页，用 Windows 加密保存在这台电脑上。')
 
     def _save_fields(self):
         c = self.main.cfg
@@ -471,20 +470,27 @@ class LanzouCard(QWidget):
             self.folder.setText('-1')
         self.main.save()
 
-    def _login(self, by_cookie):
+    def _login(self, by_cookie, fresh=False):
         self._save_fields()
         c = self.main.cfg
-        cookie = self.cookie.text().strip() if by_cookie else ''
-        if by_cookie and not cookie:
-            self.state.setText('先粘贴 Cookie')
-            return
-        if not by_cookie and (not c.get('lanzou_user') or not c.get('lanzou_pwd')):
-            self.state.setText('请填账号和密码')
-            return
+        if by_cookie:
+            cookie = self.cookie.text().strip()
+            if not cookie:
+                self.state.setText('先粘贴 Cookie')
+                return
+        else:
+            self.state.setText('请在弹出的窗口里登录…')
+            cookie = web_login(self.window(), c.get('lanzou_user', ''), share.unprotect(c.get('lanzou_pwd', '')),
+                               fresh=fresh)
+            if not cookie:
+                self.state.setText('没有完成登录。也可以勾选下面，用浏览器里复制的 Cookie 登录。')
+                return
+        self._from_web = not by_cookie
+        self._fresh = fresh
         self.b_login.setEnabled(False)
-        self.state.setText('登录中…')
+        self.state.setText('正在确认登录状态…')
         self._th = QThread(self)
-        self._w = LoginWorker(c.get('lanzou_user', ''), share.unprotect(c.get('lanzou_pwd', '')), cookie)
+        self._w = LoginWorker('', '', cookie)
         self._w.moveToThread(self._th)
         self._th.started.connect(self._w.run)
         self._w.done.connect(self._login_done)
@@ -499,28 +505,20 @@ class LanzouCard(QWidget):
             self.main.save()
             self.cookie.clear()
             self._refresh_state()
-            self.state.setText('登录成功。' + self.state.text())
+            self.state.setText('登录成功，可以上传了。')
+            self.main.retry_login_failed()
+        elif self._from_web and not self._fresh:
+            # 本机存着的旧登录已经失效：清掉重新登录一次
+            clear_web_login()
+            QTimer.singleShot(100, lambda: self._login(False, fresh=True))
         else:
-            self.state.setText('账号密码登录没成功（%s），正在打开网页登录…' % msg)
-            QTimer.singleShot(200, self.web_login)
-
-    def web_login(self):
-        import json
-        self._save_fields()
-        ck = web_login(self.window())
-        if ck:
-            self.main.cfg['lanzou_cookie'] = share.protect(json.dumps(ck))
-            self.main.share_mgr._lz = None
-            self.main.save()
-            self._refresh_state()
-            self.state.setText('登录成功。' + self.state.text())
-        elif ck is None and not self.main.cfg.get('lanzou_cookie'):
-            self.state.setText('没有完成登录。也可以勾选下面，用浏览器里复制的 Cookie 登录。')
+            self.state.setText('登录失败：%s' % msg)
 
     def _logout(self):
         c = self.main.cfg
         for k in ('lanzou_cookie', 'lanzou_pwd'):
             c[k] = ''
+        clear_web_login()
         self.main.share_mgr._lz = None
         self.main.save()
         self.pwd.setPlaceholderText('密码')
@@ -528,43 +526,100 @@ class LanzouCard(QWidget):
 
 
 LOGIN_URL = 'https://accounts.woozooo.com/accounts.php?action=login&ref=pc.woozooo.com'
+_PROFILE = {}
 
 
-def web_login(parent):
-    """弹一个小窗打开蓝奏云登录页（滑块验证在这里手动完成），登录后自动拿 Cookie。返回 dict 或 None。"""
-    from PySide6.QtCore import QUrl, QTimer
+def clear_web_login():
+    try:
+        _profile().cookieStore().deleteAllCookies()
+    except Exception:
+        pass
+
+
+def _profile():
+    """持久的网页配置：登录状态存在本机，下次 Cookie 过期再打开登录页时常常不用重新输入。"""
+    from PySide6.QtWebEngineCore import QWebEngineProfile
+    if 'p' not in _PROFILE:
+        d = os.path.join(share.LOCAL_DIR, 'web')
+        p = QWebEngineProfile('lanzou', QApplication.instance())
+        p.setPersistentStoragePath(d)
+        p.setCachePath(os.path.join(d, 'cache'))
+        p.setPersistentCookiesPolicy(QWebEngineProfile.ForcePersistentCookies)
+        _PROFILE['p'] = p
+    return _PROFILE['p']
+
+
+def web_login(parent, user='', pwd='', fresh=False):
+    """弹一个小窗打开蓝奏云登录页（滑块在这里手动拖），登录后自动拿 Cookie。返回 dict 或 None。
+    蓝奏的登录已搬到 accounts.woozooo.com 且有阿里云滑块，程序直接登录走不通，只能这样。"""
+    from PySide6.QtCore import QUrl
     from PySide6.QtWidgets import QDialog
     try:
         from PySide6.QtWebEngineWidgets import QWebEngineView
-        from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage
+        from PySide6.QtWebEngineCore import QWebEnginePage
     except Exception as ex:
         applog.log.warning('网页登录不可用：%s', ex)
         return None
+    applog.log.info('打开蓝奏云网页登录')
     dlg = QDialog(parent)
     dlg.setWindowTitle('登录蓝奏云')
-    dlg.resize(460, 640)
+    dlg.resize(480, 680)
     v = QVBoxLayout(dlg)
     v.setContentsMargins(0, 0, 0, 0)
-    tip = QLabel('  在这里登录蓝奏云（需要滑块验证就拖一下），登录成功后窗口会自动关闭。')
+    tip = QLabel('  登录蓝奏云（有滑块就拖一下），登录成功后这个窗口会自动关闭。')
     tip.setObjectName('sub')
     tip.setFixedHeight(32)
     v.addWidget(tip)
-    prof = QWebEngineProfile(dlg)          # 不落盘的临时配置
+    prof = _profile()
     page = QWebEnginePage(prof, dlg)
     view = QWebEngineView(dlg)
     view.setPage(page)
     v.addWidget(view, 1)
     got = {}
+    done = {'t': None}
+
+    def finish():
+        if got.get('phpdisk_info') and dlg.isVisible():
+            dlg.accept()
 
     def added(ck):
         name = bytes(ck.name()).decode('utf-8', 'ignore')
-        if name in ('phpdisk_info', 'ylogin') and 'woozooo' in ck.domain():
-            got[name] = bytes(ck.value()).decode('utf-8', 'ignore')
-            if 'phpdisk_info' in got and 'ylogin' in got:
-                QTimer.singleShot(600, dlg.accept)
+        if 'woozooo' not in ck.domain() and 'lanzou' not in ck.domain():
+            return
+        val = bytes(ck.value()).decode('utf-8', 'ignore')
+        if name in ('phpdisk_info', 'ylogin') and val:
+            got[name] = val
+            applog.log.info('网页登录拿到 Cookie：%s（%s）', name, ck.domain())
+            if done['t'] is None and got.get('phpdisk_info'):
+                done['t'] = QTimer.singleShot(1500, finish)   # 稍等一下把 ylogin 也收齐
+    if fresh:
+        prof.cookieStore().deleteAllCookies()
     prof.cookieStore().cookieAdded.connect(added)
+    if not fresh:
+        prof.cookieStore().loadAllCookies()
+
+    def loaded(ok):
+        url = page.url().toString()
+        applog.log.info('登录页加载：%s %s', 'OK' if ok else '失败', url[:120])
+        if user and 'accounts' in url:
+            js = """(function(u,p){var ins=[].slice.call(document.querySelectorAll('input'));
+            var pw=ins.filter(function(i){return i.type=='password'})[0];
+            var tx=ins.filter(function(i){return (i.type=='text'||i.type=='tel'||i.type=='email')&&i.offsetParent})[0];
+            function set(el,v){if(!el||el.value)return;el.focus();el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
+            set(tx,u); if(p) set(pw,p);})(%s,%s)""" % (json.dumps(user), json.dumps(pwd or ''))
+            page.runJavaScript(js)
+        if 'pc.woozooo.com/mydisk' in url and got.get('phpdisk_info'):
+            QTimer.singleShot(500, finish)
+    import json
+    page.loadFinished.connect(loaded)
     view.load(QUrl(LOGIN_URL))
     ok = dlg.exec()
+    try:
+        prof.cookieStore().cookieAdded.disconnect(added)
+    except Exception:
+        pass
     view.setPage(None)
     page.deleteLater()
-    return dict(got) if ok and got.get('phpdisk_info') else None
+    res = dict(got) if got.get('phpdisk_info') else None
+    applog.log.info('网页登录结果：%s', '成功' if res else ('关闭了窗口' if not ok else '没拿到 Cookie'))
+    return res

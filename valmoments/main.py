@@ -41,7 +41,7 @@ else:
     from .upload_ui import UploadPage, LanzouCard, web_login
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.13'
+VERSION = '0.14'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -1213,7 +1213,7 @@ class Main(QMainWindow):
     def goto_settings_lanzou(self):
         self.nav.setCurrentItem(self._nav_items['settings'])
         QTimer.singleShot(50, lambda: self.settings.ensureWidgetVisible(self.settings.lanzou_frame))
-        self.status.showMessage('先在这里填蓝奏云账号密码', 6000)
+        self.status.showMessage('先在这里登录蓝奏云', 6000)
 
     def _need_login(self, msg):
         if self._asking_login:
@@ -1221,18 +1221,19 @@ class Main(QMainWindow):
         self._asking_login = True
         try:
             if QMessageBox.question(self, '蓝奏云需要登录',
-                                    '蓝奏云登录失效了，自动重新登录也没成功（%s）。\n\n现在打开登录页重新登录吗？登录后失败的任务会自动重试。' % msg
+                                    '蓝奏云登录过期了（%s）。\n\n现在打开登录页重新登录吗？账号密码会自动填好，登录后失败的任务会自动重试。' % msg
                                     ) == QMessageBox.Yes:
-                ck = web_login(self)
+                ck = web_login(self, self.cfg.get('lanzou_user', ''), share.unprotect(self.cfg.get('lanzou_pwd', '')),
+                               fresh=True)
                 if ck:
                     self.cfg['lanzou_cookie'] = share.protect(json.dumps(ck))
                     self.share_mgr._lz = None
                     save_cfg(self.cfg)
-                    QTimer.singleShot(300, self._retry_login_failed)
+                    QTimer.singleShot(300, self.retry_login_failed)
         finally:
             self._asking_login = False
 
-    def _retry_login_failed(self):
+    def retry_login_failed(self):
         for t in self.share_mgr.tasks:
             if t.state == 'fail' and '登录' in (t.error or ''):
                 self.share_mgr.retry(t)
