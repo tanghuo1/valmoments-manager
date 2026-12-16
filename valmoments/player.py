@@ -23,6 +23,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication
                                QStyle, QStyleOptionSlider, QTextEdit, QPlainTextEdit, QToolTip, QVBoxLayout,
                                QWidget)
 
+try:
+    from .flow import FlowBox
+except ImportError:
+    from valmoments.flow import FlowBox
+
 FRAME_MS = 17  # 约 60fps 一帧
 SPEEDS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
 
@@ -273,11 +278,8 @@ class Player(QWidget):
         self.info.setWordWrap(True)
         self.info.setContentsMargins(14, 0, 14, 4)
         hl.addWidget(self.info)
-        self.same_box = QWidget()
-        self.same_lay = QHBoxLayout(self.same_box)
-        self.same_lay.setContentsMargins(14, 0, 14, 6)
-        self.same_lay.setSpacing(6)
-        self.same_lay.addStretch()
+        self.same_box = FlowBox(margins=(14, 0, 14, 6), hspacing=6, vspacing=4)
+        self.same_lay = self.same_box.flow   # 本场视频按钮放不下就换行
         hl.addWidget(self.same_box)
         self.same_box.hide()
 
@@ -634,7 +636,7 @@ class Player(QWidget):
             self.poster.set_poster(pm, self.poster._hint)
 
     def set_same_match(self, items, current):
-        while self.same_lay.count() > 1:
+        while self.same_lay.count() > 0:
             w = self.same_lay.takeAt(0).widget()
             if w:
                 w.deleteLater()

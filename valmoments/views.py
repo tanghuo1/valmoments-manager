@@ -223,6 +223,8 @@ class ClipDelegate(QStyledItemDelegate):
             bits.append('KDA ' + c.kda)
         sub = '   '.join(b for b in bits if b)
         fm2 = QFontMetrics(self.f_sub)
+        if fm2.horizontalAdvance(sub) > tw and len(bits) > 1:
+            sub = '  '.join(b for b in bits if b)     # 卡片很窄时压紧间距
         p.drawText(QRect(tx, y, tw, fm2.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
                    fm2.elidedText(sub, Qt.ElideRight, tw))
 
@@ -240,29 +242,60 @@ class ClipDelegate(QStyledItemDelegate):
         pr = QRect(r.x() + 5, r.y() + 5, int(ph * 16 / 9), ph)
         self._poster(p, pr, c, 4)
         x = pr.right() + 12
-        cy = r.y() + (r.height() - 22) // 2
-        kc = badge_color(c)
-        bw = self._pill(p, x, cy, badge_text(c), kc, QColor('#1a1200') if c.kills == 5 else QColor('#fff'), h=22)
-        x += max(bw, 76) + 10
+        res_txt = ('胜 ' if c.won else '负 ') + c.score if c.won is not None else c.score
+        res_col = C_WIN if c.won else (C_LOSE if c.won is False else C_SUB)
         cols = [
             (c.agent, 70, C_TEXT, self.f_title),
             (c.map, 86, C_TEXT, self.f_sub),
-            (('胜 ' if c.won else '负 ') + c.score if c.won is not None else c.score, 70,
-             C_WIN if c.won else (C_LOSE if c.won is False else C_SUB), self.f_sub),
+            (res_txt, 70, res_col, self.f_sub),
             (c.date_str, 128, C_SUB, self.f_sub),
             ('KDA ' + c.kda if c.kda else '', 106, C_SUB, self.f_sub),
             (data.fmt_dur(c.duration_s), 50, C_SUB, self.f_sub),
             (c.mode, 80, C_SUB, self.f_sub),
         ]
-        for text, w, col, f in cols:
-            if x + w > r.right() - 4:
-                break
-            p.setFont(f)
-            p.setPen(col)
-            fm = QFontMetrics(f)
-            p.drawText(QRect(x, r.y(), w, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
-                       fm.elidedText(text or '', Qt.ElideRight, w - 6))
-            x += w
+        kc = badge_color(c)
+        fg = QColor('#1a1200') if c.kills == 5 else QColor('#fff')
+        need = 86 + sum(w for _, w, _, _ in cols) + 34
+        if x + need <= r.right():
+            # 宽：一行排开
+            cy = r.y() + (r.height() - 22) // 2
+            bw = self._pill(p, x, cy, badge_text(c), kc, fg, h=22)
+            x += max(bw, 76) + 10
+            for text, w, col, f in cols:
+                p.setFont(f)
+                p.setPen(col)
+                fm = QFontMetrics(f)
+                p.drawText(QRect(x, r.y(), w, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
+                           fm.elidedText(text or '', Qt.ElideRight, w - 6))
+                x += w
+        else:
+            # 窄：两行，信息一个不少
+            right = r.right() - 34
+            mid = r.y() + r.height() // 2
+            bw = self._pill(p, x, mid - 24, badge_text(c), kc, fg, font=self.f_small, h=20)
+            x1 = x + bw + 8
+            fmt = QFontMetrics(self.f_title)
+            fms = QFontMetrics(self.f_sub)
+            rw = fms.horizontalAdvance(res_txt) + 4 if res_txt else 0
+            title = ' · '.join(b for b in (c.agent, c.map) if b) or c.name
+            p.setFont(self.f_title)
+            p.setPen(C_TEXT)
+            p.drawText(QRect(x1, mid - 26, max(0, right - x1 - rw - 8), 24), Qt.AlignLeft | Qt.AlignVCenter,
+                       fmt.elidedText(title, Qt.ElideRight, max(0, right - x1 - rw - 8)))
+            if res_txt:
+                p.setFont(self.f_sub)
+                p.setPen(res_col)
+                p.drawText(QRect(right - rw, mid - 26, rw, 24), Qt.AlignRight | Qt.AlignVCenter, res_txt)
+            right2 = r.right() - (34 if c.path in self.model.favs else 8)
+            parts = [c.date_str, 'KDA ' + c.kda if c.kda else '', data.fmt_dur(c.duration_s), c.mode]
+            line2 = ' · '.join(b for b in parts if b)
+            if fms.horizontalAdvance(line2) > right2 - x:
+                parts[1] = c.kda          # 太窄就去掉「KDA」字样
+                line2 = ' · '.join(b for b in parts if b)
+            p.setFont(self.f_sub)
+            p.setPen(C_SUB)
+            p.drawText(QRect(x, mid + 2, max(0, right2 - x), 24), Qt.AlignLeft | Qt.AlignVCenter,
+                       fms.elidedText(line2, Qt.ElideRight, max(0, right2 - x)))
         if c.path in self.model.favs:
             p.setPen(QColor('#f5c451'))
             p.setFont(self.f_title)
@@ -277,7 +310,7 @@ class ClipView(QListView):
     """卡片墙 / 列表两种显示，卡片宽度随窗口自动铺满。"""
     activatedClip = Signal(object)
 
-    MIN_CARD = 220
+    MIN_CARD = 270
 
     def __init__(self, thumbs, parent=None):
         super().__init__(parent)
@@ -300,37 +333,39 @@ class ClipView(QListView):
             self.setViewMode(QListView.IconMode)
             self.setFlow(QListView.LeftToRight)
             self.setWrapping(True)
-            self.setResizeMode(QListView.Adjust)
             self.setMovement(QListView.Static)
         else:
             self.setViewMode(QListView.ListMode)
             self.setFlow(QListView.TopToBottom)
             self.setWrapping(False)
             self.setGridSize(QSize())
-        self._relayout()
+        # 不用 Qt 自带的 Adjust（它会延迟重排，拖动时先画一帧空白 → 闪烁），尺寸自己同步算
+        self.setResizeMode(QListView.Fixed)
+        self._relayout(force=True)
 
-    def _relayout(self):
+    def _grid_for(self, vw):
+        # 始终给滚动条留位置，避免滚动条出现/消失时列数来回跳
+        avail = vw - 6 - (0 if self.verticalScrollBar().isVisible() else self.verticalScrollBar().sizeHint().width())
+        cols = max(1, avail // self.MIN_CARD)
+        w = max(160, avail // cols)
+        fm = QFontMetrics(self.font())
+        h = int((w - 12) * 9 / 16) + 12 + fm.height() * 2 + 30
+        return QSize(w, h)
+
+    def _relayout(self, force=False, vw=None):
+        vw = vw if vw is not None else self.viewport().width()
         if self.delegate.grid:
-            sb = self.verticalScrollBar()
-            avail = self.viewport().width() - 6
-            if not sb.isVisible():
-                avail -= sb.sizeHint().width()   # 预留滚动条，避免出现后挤掉一列
-            cols = max(1, avail // self.MIN_CARD)
-            w = avail // cols
-            fm = QFontMetrics(self.font())
-            h = int((w - 12) * 9 / 16) + 12 + fm.height() * 2 + 22
-            size = QSize(w, h)
+            size = self._grid_for(vw)
             if size != self.gridSize():
                 self.setGridSize(size)
-        self.doItemsLayout()
+                force = True
+        if force:
+            self.doItemsLayout()       # 立即重排，不留空白帧
+            self.viewport().update()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        if not hasattr(self, '_lt'):
-            from PySide6.QtCore import QTimer
-            self._lt = QTimer(self, singleShot=True, interval=0)
-            self._lt.timeout.connect(self._relayout)
-        self._lt.start()
+        self._relayout(force=not self.delegate.grid)
 
     def current_clip(self):
         ix = self.currentIndex()

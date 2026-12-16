@@ -22,14 +22,16 @@ if __package__ in (None, ''):
     from valmoments.player import Player, shot_dir
     from valmoments.thumbs import ThumbCache
     from valmoments.views import ClipView, badge_text
+    from valmoments.flow import FlowBox
 else:
     from . import data
     from .player import Player, shot_dir
     from .thumbs import ThumbCache
     from .views import ClipView, badge_text
+    from .flow import FlowBox
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.6'
+VERSION = '0.7'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -341,10 +343,9 @@ class _FullscreenHost(QWidget):
 
 
 def _shrinkable(cb):
-    """下拉框可以被挤窄（不按最长的选项撑宽），这样视频墙和播放器之间的分割条能自由拖。"""
-    cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-    cb.setMinimumContentsLength(4)
-    cb.setMinimumWidth(72)
+    """下拉框按内容定宽：文字永远显示完整；放不下时整个控件换到下一行（见 flow.py）。"""
+    cb.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+    cb.setMinimumWidth(96)
     cb.view().setMinimumWidth(170)
 
 
@@ -459,16 +460,20 @@ class Main(QMainWindow):
         top.addSpacing(6)
         top.addWidget(self.btn_grid)
         top.addWidget(self.btn_list)
-        frow = QHBoxLayout()
-        frow.setContentsMargins(12, 0, 12, 6)
-        frow.setSpacing(8)
+        # 筛选：放不下就自动换行，不再把文字挤掉
+        self.filter_box = FlowBox(margins=(12, 0, 12, 6), hspacing=8, vspacing=6)
+        frow = self.filter_box.flow
         for w in (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result):
             frow.addWidget(w)
-        frow.addStretch()
+        sort_box = QWidget()
+        sl2 = QHBoxLayout(sort_box)
+        sl2.setContentsMargins(0, 0, 0, 0)
+        sl2.setSpacing(6)
         lab = QLabel('排序')
         lab.setObjectName('sub')
-        frow.addWidget(lab)
-        frow.addWidget(self.cb_sort)
+        sl2.addWidget(lab)
+        sl2.addWidget(self.cb_sort)
+        frow.addWidget(sort_box, right=True)
 
         # 只看某场的提示条
         self.match_bar = QWidget()
@@ -537,7 +542,7 @@ class Main(QMainWindow):
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(0)
         cl.addLayout(top)
-        cl.addLayout(frow)
+        cl.addWidget(self.filter_box)
         cl.addWidget(self.match_bar)
         cl.addWidget(self.center_stack, 1)
 
