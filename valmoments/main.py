@@ -458,7 +458,7 @@ class Main(QMainWindow):
         self.setWindowIcon(titlebar.app_icon())
         self.setObjectName('mainWin')
         self.resize(1500, 880)
-        self.setMinimumSize(1000, 620)
+        self.setMinimumSize(880, 600)
         self.cfg = load_cfg()
         self.custom_title = not self.cfg.get('native_titlebar')
         if self.custom_title:
@@ -1499,11 +1499,11 @@ def main():
             chk('主窗口状态没变', w.windowState() == res['state'])
             chk('主窗口大小没变 %s vs %s' % (w.geometry(), res['geo']), w.geometry() == res['geo'])
             w.showNormal()
-            w.resize(1200, 760)
+            w.resize(900, 640)   # CI 屏幕只有 1024x768
             res['pos'] = w.pos()
 
         def step4():
-            chk('还原后大小正确 %s' % w.size(), abs(w.width() - 1200) <= 2 and abs(w.height() - 760) <= 2)
+            chk('还原后大小正确 %s' % w.size(), abs(w.width() - 900) <= 2 and abs(w.height() - 640) <= 2)
             try:
                 with open(os.path.join(os.path.dirname(sys.executable), 'selftest.log'), 'w', encoding='utf-8') as f:
                     f.write('\n'.join(log))
