@@ -267,3 +267,120 @@ def win_dark_caption(win, color=0x00202020):
         dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(tc), ctypes.sizeof(tc))  # DWMWA_TEXT_COLOR
     except Exception:
         pass
+
+
+# ------------------------------------------------------------------ Win11 圆角 + 阴影
+# 只靠 Qt.FramelessWindowHint 的窗口是 WS_POPUP，Win11 不给它圆角和阴影（看起来像 Win10 的方框）。
+# 做法：补回 WS_CAPTION | WS_THICKFRAME，让 DWM 把它当普通窗口（圆角、阴影、吸附、最大化动画都有），
+# 再在 WM_NCCALCSIZE 里把非客户区去掉，WM_NCHITTEST 里自己告诉系统哪里是边、哪里是标题栏。
+WM_NCCALCSIZE = 0x0083
+WM_NCHITTEST = 0x0084
+HTCLIENT, HTCAPTION = 1, 2
+HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT = 10, 11, 12, 13, 14, 15, 16, 17
+
+
+def win_native_frame(win):
+    """在窗口创建后调用一次。成功返回 True（之后 nativeEvent 交给 win_native_event 处理）。"""
+    if not sys.platform.startswith('win'):
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        hwnd = int(win.winId())
+        u = ctypes.windll.user32
+        get = getattr(u, 'GetWindowLongPtrW', u.GetWindowLongW)
+        setf = getattr(u, 'SetWindowLongPtrW', u.SetWindowLongW)
+        WS_CAPTION, WS_THICKFRAME = 0x00C00000, 0x00040000
+        WS_SYSMENU, WS_MINIMIZEBOX, WS_MAXIMIZEBOX = 0x00080000, 0x00020000, 0x00010000
+        st = get(hwnd, -16)
+        setf(hwnd, -16, st | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
+        dwm = ctypes.windll.dwmapi
+        h = wintypes.HWND(hwnd)
+
+        class MARGINS(ctypes.Structure):
+            _fields_ = [('l', ctypes.c_int), ('r', ctypes.c_int), ('t', ctypes.c_int), ('b', ctypes.c_int)]
+        # 把 DWM 边框延伸 1px 进客户区：Win10 上也能有阴影
+        dwm.DwmExtendFrameIntoClientArea(h, ctypes.byref(MARGINS(0, 0, 1, 0)))
+        on = ctypes.c_int(1)
+        for attr in (20, 19):   # 深色模式（影响系统画的边框/菜单）
+            if dwm.DwmSetWindowAttribute(h, attr, ctypes.byref(on), ctypes.sizeof(on)) == 0:
+                break
+        rnd = ctypes.c_int(2)   # DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND（Win11）
+        dwm.DwmSetWindowAttribute(h, 33, ctypes.byref(rnd), ctypes.sizeof(rnd))
+        border = ctypes.c_uint(0x00383838)   # DWMWA_BORDER_COLOR（Win11），细边和卡片边框同色
+        dwm.DwmSetWindowAttribute(h, 34, ctypes.byref(border), ctypes.sizeof(border))
+        SWP = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020   # NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
+        u.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP)
+        return True
+    except Exception:
+        return False
+
+
+def win_native_event(win, message):
+    """返回 (handled, result)。"""
+    import ctypes
+    from ctypes import wintypes
+    msg = wintypes.MSG.from_address(int(message))
+    if msg.message == WM_NCCALCSIZE:
+        if not msg.wParam:
+            return False, 0
+        u = ctypes.windll.user32
+        if u.IsZoomed(msg.hWnd):
+            # 最大化时窗口会超出屏幕一圈边框厚度，把客户区收回到屏幕内
+            rc = wintypes.RECT.from_address(msg.lParam)
+            try:
+                dpi = u.GetDpiForWindow(msg.hWnd)
+                fx = u.GetSystemMetricsForDpi(32, dpi) + u.GetSystemMetricsForDpi(92, dpi)
+                fy = u.GetSystemMetricsForDpi(33, dpi) + u.GetSystemMetricsForDpi(92, dpi)
+            except Exception:
+                fx = u.GetSystemMetrics(32) + u.GetSystemMetrics(92)
+                fy = u.GetSystemMetrics(33) + u.GetSystemMetrics(92)
+            rc.left += fx
+            rc.right -= fx
+            rc.top += fy
+            rc.bottom -= fy
+        return True, 0
+    if msg.message == WM_NCHITTEST:
+        u = ctypes.windll.user32
+        x = ctypes.c_short(msg.lParam & 0xFFFF).value
+        y = ctypes.c_short((msg.lParam >> 16) & 0xFFFF).value
+        rc = wintypes.RECT()
+        u.GetWindowRect(msg.hWnd, ctypes.byref(rc))
+        dpr = win.devicePixelRatioF() or 1.0
+        e = int(EDGE * dpr)
+        zoomed = bool(u.IsZoomed(msg.hWnd))
+        if not zoomed:
+            left, right = x < rc.left + e, x >= rc.right - e
+            top, bottom = y < rc.top + e, y >= rc.bottom - e
+            if top and left:
+                return True, HTTOPLEFT
+            if top and right:
+                return True, HTTOPRIGHT
+            if bottom and left:
+                return True, HTBOTTOMLEFT
+            if bottom and right:
+                return True, HTBOTTOMRIGHT
+            if left:
+                return True, HTLEFT
+            if right:
+                return True, HTRIGHT
+            if top:
+                return True, HTTOP
+            if bottom:
+                return True, HTBOTTOM
+        tb = getattr(win, 'title_bar', None)
+        if tb is not None and tb.isVisible():
+            # 标题栏空白处交给系统：拖动、双击最大化、拖到屏幕顶/边吸附、右键系统菜单
+            top_y = rc.top + (int(round(win.contentsMargins().top() * dpr)) if not zoomed else 0)
+            if zoomed:
+                try:
+                    dpi = u.GetDpiForWindow(msg.hWnd)
+                    top_y += u.GetSystemMetricsForDpi(33, dpi) + u.GetSystemMetricsForDpi(92, dpi)
+                except Exception:
+                    pass
+            if top_y <= y < top_y + int(BAR_H * dpr):
+                btn_left = rc.right - int((46 * 3 + 2) * dpr)
+                if x < btn_left:
+                    return True, HTCAPTION
+        return True, HTCLIENT
+    return False, 0

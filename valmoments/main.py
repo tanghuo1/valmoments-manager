@@ -37,7 +37,7 @@ else:
     from . import titlebar
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.10'
+VERSION = '0.11'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -1257,7 +1257,8 @@ class Main(QMainWindow):
     def _sync_frame(self):
         if not self.custom_title:
             return
-        m = 0 if (self.isMaximized() or self.isFullScreen()) else 1   # 普通窗口留 1px 细边
+        m = 0 if (self.isMaximized() or self.isFullScreen() or getattr(self, '_native_frame', False)) else 1
+        # 普通无边框窗口自己留 1px 细边；Windows 原生边框模式由 DWM 画圆角细边和阴影
         self.setContentsMargins(m, m, m, m)
         if self.title_bar is not None:
             self.title_bar.sync_state()
@@ -1273,9 +1274,23 @@ class Main(QMainWindow):
         if not getattr(self, '_win_fixed', False):
             self._win_fixed = True
             if self.custom_title:
-                titlebar.win_fix_styles(self)
+                self._native_frame = titlebar.win_native_frame(self)
+                if self._native_frame:
+                    self._edge.reset()
+                    QApplication.instance().removeEventFilter(self._edge)   # 边缘拉伸交给系统
+                    self._sync_frame()
+                else:
+                    titlebar.win_fix_styles(self)
             else:
                 titlebar.win_dark_caption(self)
+
+    def nativeEvent(self, event_type, message):
+        if getattr(self, '_native_frame', False):
+            try:
+                return titlebar.win_native_event(self, message)
+            except Exception:
+                pass
+        return super().nativeEvent(event_type, message)
 
     def _restore_geometry(self):
         g = self.cfg.get('geometry')
@@ -1460,7 +1475,9 @@ def main():
         def step1():
             scr = w.screen() or QApplication.primaryScreen()
             chk('最大化不盖任务栏 %s in %s' % (w.geometry(), scr.availableGeometry()),
-                scr.availableGeometry().contains(w.frameGeometry().adjusted(1, 1, -1, -1)) or not w.custom_title)
+                scr.availableGeometry().adjusted(-2, -2, 2, 2).contains(w.geometry()) or not w.custom_title)
+            chk('原生边框（圆角/阴影）%s' % getattr(w, '_native_frame', None),
+                getattr(w, '_native_frame', False) or not sys.platform.startswith('win') or not w.custom_title)
             res['state'] = w.windowState()
             res['geo'] = w.geometry()
             w.player._fs = True
@@ -1481,6 +1498,12 @@ def main():
             chk('播放器回到主窗口', w.player.window() is w and w.split.indexOf(w.player) == 1)
             chk('主窗口状态没变', w.windowState() == res['state'])
             chk('主窗口大小没变 %s vs %s' % (w.geometry(), res['geo']), w.geometry() == res['geo'])
+            w.showNormal()
+            w.resize(1200, 760)
+            res['pos'] = w.pos()
+
+        def step4():
+            chk('还原后大小正确 %s' % w.size(), abs(w.width() - 1200) <= 2 and abs(w.height() - 760) <= 2)
             try:
                 with open(os.path.join(os.path.dirname(sys.executable), 'selftest.log'), 'w', encoding='utf-8') as f:
                     f.write('\n'.join(log))
@@ -1491,7 +1514,8 @@ def main():
         QTimer.singleShot(1500, step1)
         QTimer.singleShot(2500, step2)
         QTimer.singleShot(3500, step3)
-        QTimer.singleShot(8000, lambda: app.exit(4))
+        QTimer.singleShot(4500, step4)
+        QTimer.singleShot(9000, lambda: app.exit(4))
     sys.exit(app.exec())
 
 

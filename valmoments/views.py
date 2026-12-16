@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """视频墙：虚拟化的列表模型 + 自绘卡片 / 列表行。几千个视频也只画看得见的那几个。"""
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (QAbstractListModel, QEasingCurve, QModelIndex, QPoint, QPointF, QRect, QRectF, QSize, Qt,
+                            QTimer, QVariantAnimation, Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
@@ -91,6 +92,30 @@ class ClipModel(QAbstractListModel):
             self.dataChanged.emit(ix, ix)
 
 
+def _mix(a, b, t):
+    return QColor(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t),
+                  int(a.blue() + (b.blue() - a.blue()) * t))
+
+
+def _lerp_rect(a, b, t):
+    return QRect(round(a.x() + (b.x() - a.x()) * t), round(a.y() + (b.y() - a.y()) * t),
+                 round(a.width() + (b.width() - a.width()) * t), round(a.height() + (b.height() - a.height()) * t))
+
+
+def _frame(p, r, radius, selected, h):
+    """红框：指针指着时淡入（确认感），选中时更实一点。"""
+    if selected:
+        p.setPen(QPen(C_RED, 1.6))
+    elif h > 0.01:
+        col = QColor(C_RED)
+        col.setAlpha(int(210 * h))
+        p.setPen(QPen(col, 1.2))
+    else:
+        return
+    p.setBrush(Qt.NoBrush)
+    p.drawRoundedRect(QRectF(r).adjusted(0.8, 0.8, -0.8, -0.8), radius, radius)
+
+
 def _rounded(rect, r):
     p = QPainterPath()
     p.addRoundedRect(QRectF(rect), r, r)
@@ -127,11 +152,22 @@ class ClipDelegate(QStyledItemDelegate):
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         selected = bool(option.state & QStyle.State_Selected)
-        hover = bool(option.state & QStyle.State_MouseOver)
+        hover = self.view.hover_level(index.row())
+        rect, op = self.view.anim_rect(index.row(), option.rect)
+        if op < 1.0:
+            p.setOpacity(op)
         if self.grid:
-            self._paint_card(p, option.rect, c, selected, hover)
+            self._paint_card(p, rect, c, selected, hover)
         else:
-            self._paint_row(p, option.rect, c, selected, hover)
+            fade = self.view.row_fade()
+            if fade is None:
+                self._paint_row(p, rect, c, selected, hover, wide=self.view._row_wide)
+            else:
+                old_wide, t = fade
+                p.setOpacity(op * (1 - t))
+                self._paint_row(p, rect, c, selected, hover, wide=old_wide)
+                p.setOpacity(op * t)
+                self._paint_row(p, rect, c, selected, hover, wide=not old_wide)
         p.restore()
 
     def _poster(self, p, rect, c, radius):
@@ -215,14 +251,17 @@ class ClipDelegate(QStyledItemDelegate):
         下面三行：标题（英雄 几杀 · 地图）、模式 · 胜负 · KDA、日期。"""
         r = rect.adjusted(6, 6, -6, -6)
         p.setPen(QPen(C_BORDER, 1))
-        p.setBrush(C_BG_HOVER if hover or selected else C_BG)
+        p.setBrush(_mix(C_BG, C_BG_HOVER, 1.0 if selected else hover))
         p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
         ip = 6
         poster_h = int((r.width() - 2 * ip) * 9 / 16)
         pr = QRect(r.x() + ip, r.y() + ip, r.width() - 2 * ip, poster_h)
         self._poster(p, pr, c, 5)
-        if hover:
+        if hover > 0.01:
+            o = p.opacity()
+            p.setOpacity(o * hover)
             self._play_button(p, pr)
+            p.setOpacity(o)
 
         # ① 徽章：左下，弱玻璃，颜色按几杀
         self._pill(p, pr.x() + 8, pr.bottom() - 31, badge_text(c), badge_color(c), QColor('#ffffff'),
@@ -293,16 +332,21 @@ class ClipDelegate(QStyledItemDelegate):
         p.drawText(QRect(tx, y, tw, fms.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
                    fms.elidedText(c.date_str or '', Qt.ElideRight, tw))
 
-        # ⑥ 选中：1px 红框
-        if selected:
-            p.setPen(QPen(C_RED, 1))
-            p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        # ⑥ 红框：指着淡入，选中常亮
+        _frame(p, r, 8, selected, hover)
 
-    def _paint_row(self, p, rect, c, selected, hover):
+    def row_is_wide(self, width):
+        # 和 _paint_row 里的判断一致：行高 72，封面 16:9
+        pw = int((72 - 6 - 10) * 16 / 9)
+        return 22 + pw + self._row_need() <= width - 7
+
+    def _row_need(self):
+        return 86 + (70 + 86 + 70 + 128 + 106 + 50 + 80) + 34
+
+    def _paint_row(self, p, rect, c, selected, hover, wide=None):
         r = rect.adjusted(6, 3, -6, -3)
         p.setPen(QPen(C_BORDER, 1))
-        p.setBrush(C_BG_HOVER if hover or selected else C_BG)
+        p.setBrush(_mix(C_BG, C_BG_HOVER, 1.0 if selected else hover))
         p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         ph = r.height() - 10
         pr = QRect(r.x() + 5, r.y() + 5, int(ph * 16 / 9), ph)
@@ -322,7 +366,7 @@ class ClipDelegate(QStyledItemDelegate):
         kc = badge_color(c)
         fg = QColor('#ffffff')
         need = 86 + sum(w for _, w, _, _ in cols) + 34
-        if x + need <= r.right():
+        if (x + need <= r.right()) if wide is None else wide:
             # 宽：一行排开
             cy = r.y() + (r.height() - 22) // 2
             bw = self._pill(p, x, cy, badge_text(c), kc, fg, h=22, glass=True)
@@ -364,10 +408,7 @@ class ClipDelegate(QStyledItemDelegate):
                        fms.elidedText(line2, Qt.ElideRight, max(0, right2 - x)))
         if c.path in self.model.favs:
             self._star(p, r.right() - 17, r.center().y(), 16, QColor('#f5c451'))
-        if selected:
-            p.setPen(QPen(C_RED, 1))
-            p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
+        _frame(p, r, 6, selected, hover)
 
 
 class ClipView(QListView):
@@ -389,7 +430,137 @@ class ClipView(QListView):
         self.setUniformItemSizes(True)
         self.setSpacing(0)
         self.setFrameShape(QListView.NoFrame)
+        # 指针悬停：每个条目一个 0~1 的亮度，16ms 一步渐变
+        self._hover_row = -1
+        self._hover = {}
+        self._hover_timer = QTimer(self)
+        self._hover_timer.setInterval(16)
+        self._hover_timer.timeout.connect(self._hover_tick)
+        # 重排动画：列数变了时，卡片从旧位置滑到新位置
+        self._anim_from = {}
+        self._anim_t = 1.0
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(260)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._anim.valueChanged.connect(self._anim_step)
+        self._anim.finished.connect(self._anim_done)
+        self._layout_key = None
+        # 列表行一行/两行切换时交叉淡化
+        self._row_wide = None
+        self._fade_old = None
+        self._fade_t = 1.0
+        self._fade = QVariantAnimation(self)
+        self._fade.setDuration(180)
+        self._fade.setStartValue(0.0)
+        self._fade.setEndValue(1.0)
+        self._fade.setEasingCurve(QEasingCurve.InOutQuad)
+        self._fade.valueChanged.connect(self._fade_step)
+        self._fade.finished.connect(self._fade_done)
+        self.model_.modelReset.connect(self._model_reset)
         self.set_grid(True)
+
+    def _model_reset(self):
+        self._anim.stop()
+        self._anim_done()
+        self._hover.clear()
+        self._hover_row = -1
+
+    # ---------------------------------------------------------- 悬停渐变
+    def hover_level(self, row):
+        return self._hover.get(row, 0.0)
+
+    def _set_hover_row(self, row):
+        if row != self._hover_row:
+            self._hover_row = row
+            if row >= 0:
+                self._hover.setdefault(row, 0.0)
+            self._hover_timer.start()
+
+    def _hover_tick(self):
+        done = True
+        for row in list(self._hover):
+            target = 1.0 if row == self._hover_row else 0.0
+            v = self._hover[row]
+            step = 0.16 if target > v else 0.11      # 进快出慢
+            nv = min(target, v + step) if target > v else max(target, v - step)
+            if nv != target:
+                done = False
+            if nv <= 0.0 and target == 0.0:
+                del self._hover[row]
+            else:
+                self._hover[row] = nv
+            ix = self.model_.index(row)
+            if ix.isValid():
+                self.viewport().update(self.visualRect(ix).adjusted(-2, -2, 2, 2))
+        if done:
+            self._hover_timer.stop()
+
+    def mouseMoveEvent(self, e):
+        super().mouseMoveEvent(e)
+        ix = self.indexAt(e.position().toPoint())
+        self._set_hover_row(ix.row() if ix.isValid() else -1)
+
+    def leaveEvent(self, e):
+        super().leaveEvent(e)
+        self._set_hover_row(-1)
+
+    def wheelEvent(self, e):
+        super().wheelEvent(e)
+        ix = self.indexAt(self.viewport().mapFromGlobal(e.globalPosition().toPoint()))
+        self._set_hover_row(ix.row() if ix.isValid() else -1)
+
+    # ---------------------------------------------------------- 重排动画
+    def anim_rect(self, row, target):
+        """返回这一帧该画的位置和不透明度。"""
+        if self._anim_t >= 1.0 or not self._anim_from:
+            return target, 1.0
+        t = self._anim_t
+        old = self._anim_from.get(row)
+        if old is None:          # 之前不在画面里的：原地淡入
+            return target, t
+        return _lerp_rect(old, target, t), 1.0
+
+    def _visible_rects(self):
+        out = {}
+        vr = self.viewport().rect()
+        top = self.indexAt(QPoint(8, 8))
+        start = top.row() if top.isValid() else 0
+        n = self.model_.rowCount()
+        for row in range(max(0, start - 8), n):
+            rr = self.visualRect(self.model_.index(row))
+            if rr.top() > vr.bottom():
+                break
+            if rr.intersects(vr):
+                cur, _ = self.anim_rect(row, rr)
+                out[row] = cur
+        return out
+
+    def _anim_step(self, v):
+        self._anim_t = float(v)
+        self.viewport().update()
+
+    def _anim_done(self):
+        self._anim_t = 1.0
+        self._anim_from = {}
+        self.viewport().update()
+
+    def row_fade(self):
+        if self._fade_old is None or self._fade_t >= 1.0:
+            return None
+        return self._fade_old, self._fade_t
+
+    def _fade_step(self, v):
+        self._fade_t = float(v)
+        self.viewport().update()
+
+    def _fade_done(self):
+        self._fade_t = 1.0
+        self._fade_old = None
+        self.viewport().update()
+
+
 
     def set_grid(self, on):
         self.delegate.grid = on
@@ -405,7 +576,12 @@ class ClipView(QListView):
             self.setGridSize(QSize())
         # 不用 Qt 自带的 Adjust（它会延迟重排，拖动时先画一帧空白 → 闪烁），尺寸自己同步算
         self.setResizeMode(QListView.Fixed)
-        self._relayout(force=True)
+        self._anim.stop()
+        self._anim_from = {}
+        self._anim_t = 1.0
+        self._layout_key = None
+        self._row_wide = None
+        self._relayout(force=True, animate=False)
 
     def _grid_for(self, vw):
         # 始终给滚动条留位置，避免滚动条出现/消失时列数来回跳
@@ -416,15 +592,40 @@ class ClipView(QListView):
         h = int((w - 24) * 9 / 16) + 18 + fm.height() * 3 + 34
         return QSize(w, h)
 
-    def _relayout(self, force=False, vw=None):
+    def _cols_for(self, vw):
+        avail = vw - 6 - (0 if self.verticalScrollBar().isVisible() else self.verticalScrollBar().sizeHint().width())
+        return max(1, avail // self.MIN_CARD)
+
+    def _relayout(self, force=False, vw=None, animate=True):
         vw = vw if vw is not None else self.viewport().width()
         if self.delegate.grid:
             size = self._grid_for(vw)
+            key = ('grid', self._cols_for(vw))
             if size != self.gridSize():
+                old = self._visible_rects() if (animate and self.isVisible() and key != self._layout_key
+                                                and self._layout_key is not None
+                                                and self._layout_key[0] == 'grid') else None
                 self.setGridSize(size)
-                force = True
+                self.doItemsLayout()       # 立即重排，不留空白帧
+                force = False
+                if old:
+                    self._anim.stop()
+                    self._anim_from = old
+                    self._anim_t = 0.0
+                    self._anim.start()
+                self.viewport().update()
+            self._layout_key = key
+        else:
+            self._layout_key = ('list',)
+            wide = self.delegate.row_is_wide(vw)
+            if animate and self._row_wide is not None and wide != self._row_wide and self.isVisible():
+                self._fade.stop()
+                self._fade_old = self._row_wide
+                self._fade_t = 0.0
+                self._fade.start()
+            self._row_wide = wide
         if force:
-            self.doItemsLayout()       # 立即重排，不留空白帧
+            self.doItemsLayout()
             self.viewport().update()
 
     def resizeEvent(self, e):
