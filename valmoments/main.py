@@ -22,7 +22,7 @@ if __package__ in (None, ''):
     from valmoments.player import Player, shot_dir
     from valmoments.thumbs import ThumbCache
     from valmoments.views import ClipView, badge_text
-    from valmoments.flow import FlowBox
+    from valmoments.flow import FlowBox, ScrollStrip
     from valmoments import applog
     from valmoments.icons import svg_pixmap, svg_icon
     from valmoments import titlebar
@@ -31,13 +31,13 @@ else:
     from .player import Player, shot_dir
     from .thumbs import ThumbCache
     from .views import ClipView, badge_text
-    from .flow import FlowBox
+    from .flow import FlowBox, ScrollStrip
     from . import applog
     from .icons import svg_pixmap, svg_icon
     from . import titlebar
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.11'
+VERSION = '0.12'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -583,6 +583,11 @@ class Main(QMainWindow):
         self.btn_list.clicked.connect(lambda: self._set_grid(False))
         top.addWidget(self.search, 1)
         top.addSpacing(6)
+        lab = QLabel('排序')
+        lab.setObjectName('sub')
+        top.addWidget(lab)
+        top.addWidget(self.cb_sort)
+        top.addSpacing(4)
         seg = QWidget()
         seg.setObjectName('segBox')
         seg.setAttribute(Qt.WA_StyledBackground, True)
@@ -592,26 +597,17 @@ class Main(QMainWindow):
         sgl.addWidget(self.btn_grid)
         sgl.addWidget(self.btn_list)
         top.addWidget(seg)
-        # 筛选：放不下就自动换行，不再把文字挤掉
-        self.filter_box = FlowBox(margins=(12, 0, 12, 6), hspacing=8, vspacing=6)
-        frow = self.filter_box.flow
+        # 筛选：固定一行。放不下时不换行也不挤，左右滑动（滚轮 / 两端箭头），拖播放器时这一行不动
+        self.filter_box = ScrollStrip(margins=(12, 0, 12, 6), spacing=8)
+        frow = self.filter_box
         for w in (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result):
             frow.addWidget(w)
-        sort_box = QWidget()
-        sl2 = QHBoxLayout(sort_box)
-        sl2.setContentsMargins(0, 0, 0, 0)
-        sl2.setSpacing(6)
-        lab = QLabel('排序')
-        lab.setObjectName('sub')
-        sl2.addWidget(lab)
-        sl2.addWidget(self.cb_sort)
         self.btn_reset = QPushButton('清除筛选')
         self.btn_reset.setObjectName('link')
         self.btn_reset.setCursor(Qt.PointingHandCursor)
         self.btn_reset.clicked.connect(self._reset_filters)
         self.btn_reset.hide()
         frow.addWidget(self.btn_reset)
-        frow.addWidget(sort_box, right=True)
 
         # 只看某场的提示条
         self.match_bar = QWidget()
@@ -707,7 +703,7 @@ class Main(QMainWindow):
         self.split.setSizes([820, 560])
         self.split.setChildrenCollapsible(False)
         self.split.setHandleWidth(6)
-        center.setMinimumWidth(420)
+        center.setMinimumWidth(480)
         self.player.setMinimumWidth(380)
 
         self.settings = SettingsPage(self)

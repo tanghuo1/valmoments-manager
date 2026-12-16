@@ -308,25 +308,7 @@ class ClipDelegate(QStyledItemDelegate):
             parts.append((c.score, C_SUB))
         if c.kda:
             parts.append(('KDA ' + c.kda.replace('/', ' / '), C_SUB))
-        p.setFont(self.f_sub)
-        x = tx
-        sep = '·'
-        sep_w = fms.horizontalAdvance(sep) + 12
-        for i, (t, col) in enumerate(parts):
-            if i:
-                if x + sep_w >= tx + tw:
-                    break
-                p.setPen(C_SUB)
-                p.drawText(QRect(x + 2, y, sep_w, fms.height() + 2), Qt.AlignCenter, sep)
-                x += 2
-                x += sep_w
-            room = tx + tw - x
-            if room <= 8:
-                break
-            txt = fms.elidedText(t, Qt.ElideRight, room)
-            p.setPen(col)
-            p.drawText(QRect(x, y, room, fms.height() + 2), Qt.AlignLeft | Qt.AlignVCenter, txt)
-            x += fms.horizontalAdvance(txt)
+        self._meta(p, tx, y, tw, parts)
         y += fms.height() + 4
         p.setPen(C_DIM)
         p.drawText(QRect(tx, y, tw, fms.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
@@ -336,14 +318,39 @@ class ClipDelegate(QStyledItemDelegate):
         _frame(p, r, 8, selected, hover)
 
     def row_is_wide(self, width):
-        # 和 _paint_row 里的判断一致：行高 72，封面 16:9
-        pw = int((72 - 6 - 10) * 16 / 9)
-        return 22 + pw + self._row_need() <= width - 7
+        # v0.12 起列表行只有一种排版（宽窄都一样，只是省略多少），不再切换
+        return True
 
-    def _row_need(self):
-        return 86 + (70 + 86 + 70 + 128 + 106 + 50 + 80) + 34
+    def _meta(self, p, x, y, w, parts):
+        """一行元信息：各段用居中的「·」隔开，放不下就从后往前省略。"""
+        fms = QFontMetrics(self.f_sub)
+        p.setFont(self.f_sub)
+        sep_w = fms.horizontalAdvance('·') + 12
+        end = x + w
+        first = True
+        for t, col in parts:
+            if not t:
+                continue
+            if x > end - 8:
+                break
+            if not first:
+                p.setPen(C_SUB)
+                p.drawText(QRect(x, y, sep_w, fms.height() + 2), Qt.AlignCenter, '·')
+                x += sep_w
+            room = end - x
+            if room <= 8:
+                break
+            txt = fms.elidedText(t, Qt.ElideRight, room)
+            p.setPen(col)
+            box = QRect(x, y, room, fms.height() + 2)
+            p.drawText(box, Qt.AlignLeft | Qt.AlignVCenter, txt)
+            # 用实际排版宽度往后推（中文字体回退时 horizontalAdvance 会不准，间距忽大忽小）
+            x += p.boundingRect(box, Qt.AlignLeft | Qt.AlignVCenter, txt).width()
+            first = False
 
     def _paint_row(self, p, rect, c, selected, hover, wide=None):
+        """列表行：和卡片同一套文字——第一行 徽章 + 英雄 · 地图（右边胜负比分），
+        第二行 模式 · KDA · 日期；时长压在封面右下角。宽窄只影响省略多少，排版不变。"""
         r = rect.adjusted(6, 3, -6, -3)
         p.setPen(QPen(C_BORDER, 1))
         p.setBrush(_mix(C_BG, C_BG_HOVER, 1.0 if selected else hover))
@@ -351,63 +358,43 @@ class ClipDelegate(QStyledItemDelegate):
         ph = r.height() - 10
         pr = QRect(r.x() + 5, r.y() + 5, int(ph * 16 / 9), ph)
         self._poster(p, pr, c, 4)
-        x = pr.right() + 12
-        res_txt = ('胜 ' if c.won else '负 ') + c.score if c.won is not None else c.score
-        res_col = C_WIN if c.won else (C_LOSE if c.won is False else C_SUB)
-        cols = [
-            (c.agent, 70, C_TEXT, self.f_title),
-            (c.map, 86, C_TEXT, self.f_sub),
-            (res_txt, 70, res_col, self.f_sub),
-            (c.date_str, 128, C_SUB, self.f_sub),
-            ('KDA ' + c.kda if c.kda else '', 106, C_SUB, self.f_sub),
-            (data.fmt_dur(c.duration_s), 50, C_SUB, self.f_sub),
-            (c.mode, 80, C_SUB, self.f_sub),
-        ]
-        kc = badge_color(c)
-        fg = QColor('#ffffff')
-        need = 86 + sum(w for _, w, _, _ in cols) + 34
-        if (x + need <= r.right()) if wide is None else wide:
-            # 宽：一行排开
-            cy = r.y() + (r.height() - 22) // 2
-            bw = self._pill(p, x, cy, badge_text(c), kc, fg, h=22, glass=True)
-            x += max(bw, 76) + 10
-            for text, w, col, f in cols:
-                p.setFont(f)
-                p.setPen(col)
-                fm = QFontMetrics(f)
-                p.drawText(QRect(x, r.y(), w, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
-                           fm.elidedText(text or '', Qt.ElideRight, w - 6))
-                x += w
+        dur = data.fmt_dur(c.duration_s)
+        if dur:
+            fm = QFontMetrics(self.f_small)
+            dw = fm.horizontalAdvance(dur) + 10
+            self._pill(p, pr.right() - dw - 3, pr.bottom() - 19, dur, GLASS_DARK, font=self.f_small, h=17,
+                       glass=True, radius=4)
+
+        x = pr.right() + 14
+        fav = c.path in self.model.favs
+        right = r.right() - (34 if fav else 12)
+        mid = r.y() + r.height() // 2
+        fmt = QFontMetrics(self.f_title)
+        fms = QFontMetrics(self.f_sub)
+        # 第一行
+        bw = self._pill(p, x, mid - 25, badge_text(c), badge_color(c), QColor('#ffffff'), h=22, glass=True)
+        x1 = x + bw + 10
+        if c.won is not None:
+            res_txt = ('胜利 ' if c.won else '失败 ') + (c.score or '')
+            res_col = C_WIN if c.won else C_LOSE
         else:
-            # 窄：两行，信息一个不少
-            right = r.right() - 34
-            mid = r.y() + r.height() // 2
-            bw = self._pill(p, x, mid - 24, badge_text(c), kc, fg, font=self.f_small, h=20, glass=True)
-            x1 = x + bw + 8
-            fmt = QFontMetrics(self.f_title)
-            fms = QFontMetrics(self.f_sub)
-            rw = fms.horizontalAdvance(res_txt) + 4 if res_txt else 0
-            title = ' · '.join(b for b in (c.agent, c.map) if b) or c.name
-            p.setFont(self.f_title)
-            p.setPen(C_TEXT)
-            p.drawText(QRect(x1, mid - 26, max(0, right - x1 - rw - 8), 24), Qt.AlignLeft | Qt.AlignVCenter,
-                       fmt.elidedText(title, Qt.ElideRight, max(0, right - x1 - rw - 8)))
-            if res_txt:
-                p.setFont(self.f_sub)
-                p.setPen(res_col)
-                p.drawText(QRect(right - rw, mid - 26, rw, 24), Qt.AlignRight | Qt.AlignVCenter, res_txt)
-            right2 = r.right() - (34 if c.path in self.model.favs else 8)
-            parts = [c.date_str, 'KDA ' + c.kda if c.kda else '', data.fmt_dur(c.duration_s), c.mode]
-            line2 = ' · '.join(b for b in parts if b)
-            if fms.horizontalAdvance(line2) > right2 - x:
-                parts[1] = c.kda          # 太窄就去掉「KDA」字样
-                line2 = ' · '.join(b for b in parts if b)
+            res_txt, res_col = (c.score or ''), C_SUB
+        rw = fms.horizontalAdvance(res_txt) + 2 if res_txt else 0
+        title = ' · '.join(b for b in (c.agent, c.map) if b) or c.name
+        tw = max(0, right - x1 - rw - 12)
+        p.setFont(self.f_title)
+        p.setPen(C_TEXT)
+        p.drawText(QRect(x1, mid - 26, tw, 24), Qt.AlignLeft | Qt.AlignVCenter, fmt.elidedText(title, Qt.ElideRight, tw))
+        if res_txt and right - rw > x1 + 40:
             p.setFont(self.f_sub)
-            p.setPen(C_SUB)
-            p.drawText(QRect(x, mid + 2, max(0, right2 - x), 24), Qt.AlignLeft | Qt.AlignVCenter,
-                       fms.elidedText(line2, Qt.ElideRight, max(0, right2 - x)))
-        if c.path in self.model.favs:
-            self._star(p, r.right() - 17, r.center().y(), 16, QColor('#f5c451'))
+            p.setPen(res_col)
+            p.drawText(QRect(right - rw, mid - 26, rw, 24), Qt.AlignRight | Qt.AlignVCenter, res_txt)
+        # 第二行
+        parts = [(c.mode, C_SUB), (('KDA ' + c.kda.replace('/', ' / ')) if c.kda else '', C_SUB),
+                 (c.date_str or '', C_DIM)]
+        self._meta(p, x, mid + 3, max(0, right - x), parts)
+        if fav:
+            self._star(p, r.right() - 18, r.center().y(), 16, QColor('#f5c451'))
         _frame(p, r, 6, selected, hover)
 
 
