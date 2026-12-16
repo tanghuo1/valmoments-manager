@@ -120,6 +120,15 @@ def default_clip_dirs():
         os.path.join(_home(), 'AppData', 'LocalLow', 'Riot Games', 'Valorant'),
         os.path.join(_home(), 'AppData', 'LocalLow', 'Riot Games', 'Valorant', 'Saved', 'Clips'),
     ]
+    # 「视频」文件夹里和游戏有关的子目录（导出的视频常在这里）
+    vids = os.path.join(_home(), 'Videos')
+    try:
+        for n in os.listdir(vids):
+            low = n.lower()
+            if any(k in low for k in ('valorant', '无畏', '瓦', 'highlight', 'aclos', '精彩')):
+                cands.append(os.path.join(vids, n))
+    except OSError:
+        pass
     out = []
     for c in cands:
         if os.path.isdir(c) and c not in out:
@@ -207,7 +216,7 @@ def kills_from_type(t):
     t = (t or '').strip()
     if not t:
         return 0
-    if '五杀' in t or 'ace' in t.lower() or '5k' in t.lower():
+    if '五杀' in t or '团灭' in t or 'ace' in t.lower() or '5k' in t.lower():
         return 5
     if '四杀' in t or '4k' in t.lower():
         return 4
@@ -217,7 +226,7 @@ def kills_from_type(t):
 
 
 _NAME_PATTERNS = [
-    (5, re.compile(r'(五杀|ace|5k|penta|quintuple)', re.I)),
+    (5, re.compile(r'(五杀|团灭|ace|5k|penta|quintuple)', re.I)),
     (4, re.compile(r'(四杀|4k|quadra)', re.I)),
     (3, re.compile(r'(三杀|3k|triple)', re.I)),
 ]
@@ -254,13 +263,17 @@ def _db_clips(force=False):
             if not obj:
                 errors.append('%s: 无法解密' % p)
                 continue
-            dbs.append(p)
+            n_m, n_v, newest = 0, 0, 0
             for key, value in obj.items():
                 if not key.startswith('key_wonderful_list_') or not isinstance(value, list):
                     continue
                 for m in value:
                     if isinstance(m, dict):
+                        n_m += 1
+                        n_v += len(m.get('videos') or [])
+                        newest = max(newest, int(m.get('matches_time') or 0))
                         _merge(matches, m)
+            dbs.append((p, n_m, n_v, newest))
     clips, seen = [], set()
     for m in matches.values():
         for c in _clips_from_match(m):
@@ -341,25 +354,40 @@ def db_errors():
 
 # ------------------------------------------------------------------ 扫描
 
-SKIP_DIRS = {'edit', 'record', 'videoexporttmp', 'snapshot', 'cover', 'temp', 'tmp'}
+# 只跳过缓存/临时目录。剪辑导出（edit/export）和录制目录都要扫，导出的视频常放在那里。
+SKIP_DIRS = {'videoexporttmp', 'snapshot', 'cover', 'temp', 'tmp', 'cache', 'thumb', 'thumbs', 'poster'}
+EXPORT_HINTS = ('edit', 'export', '导出', '剪辑')
+
+# 扫描报告：给设置页的「扫描报告」用，方便排查视频没被识别的原因
+report = {}
+
+
+def _is_export(path):
+    low = path.lower()
+    return any(('\\%s' % h) in low or ('/%s' % h) in low for h in EXPORT_HINTS)
 
 
 def scan_clips(dirs, include_full_match=False):
     """返回 Clip 列表：优先用数据库信息，数据库里没有的视频按文件名判断。"""
-    db = {os.path.normcase(c.path): c for c in _db_clips()}
-    result = {}
-    for c in db.values():
-        result[os.path.normcase(c.path)] = c
+    db_list = _db_clips()
+    db = {os.path.normcase(c.path): c for c in db_list}
+    result = dict(db)
+    dir_stats = []
+    disk_keys = set()
     for root in dirs:
+        n = 0
         if not os.path.isdir(root):
+            dir_stats.append((root, -1))
             continue
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [x for x in dirnames if x.lower() not in SKIP_DIRS]
             for f in filenames:
                 if os.path.splitext(f)[1].lower() not in VIDEO_EXT:
                     continue
+                n += 1
                 p = os.path.normpath(os.path.join(dirpath, f))
                 key = os.path.normcase(p)
+                disk_keys.add(key)
                 if key in result:
                     continue
                 try:
@@ -367,12 +395,17 @@ def scan_clips(dirs, include_full_match=False):
                 except OSError:
                     continue
                 k = kills_from_name(f)
+                exp = _is_export(p)
                 result[key] = Clip(path=p, name=os.path.splitext(f)[0], kills=k,
+                                   type_name='导出视频' if exp else '',
                                    source='name' if k else 'scan',
                                    time_ms=int(st.st_mtime * 1000), size=st.st_size)
-    clips = []
+        dir_stats.append((root, n))
+    clips, missing = [], []
     for c in result.values():
         if not os.path.isfile(c.path):
+            if c.source == 'db':
+                missing.append(c)
             continue
         if not c.size:
             try:
@@ -381,7 +414,73 @@ def scan_clips(dirs, include_full_match=False):
                 pass
         clips.append(c)
     clips.sort(key=lambda c: c.time_ms, reverse=True)
+    types = {}
+    for c in db_list:
+        types[c.type_name or '（空）'] = types.get(c.type_name or '（空）', 0) + 1
+    report.clear()
+    report.update(
+        time=time.strftime('%Y-%m-%d %H:%M:%S'),
+        dirs=dir_stats,
+        dbs=list(_db_cache['dbs']),
+        db_dirs=[d for d, _ in db_dirs()],
+        errors=list(_db_cache['errors']),
+        db_videos=len(db_list),
+        missing=[(c.type_name, c.date_str, c.path) for c in sorted(missing, key=lambda c: -c.time_ms)],
+        disk_only=[c for c in clips if c.source != 'db'],
+        types=sorted(types.items(), key=lambda kv: -kv[1]),
+        newest=clips[0].date_str if clips else '',
+        multi=[(c.kills, c.date_str, c.agent, c.map, c.path) for c in clips if c.kills >= 5][:20],
+    )
     return clips
+
+
+def report_text():
+    r = report
+    if not r:
+        return '还没有扫描。'
+    L = ['扫描时间：%s' % r['time'], '']
+    L.append('【视频目录】')
+    for d, n in r['dirs']:
+        L.append('  %s  →  %s' % (d, '不存在' if n < 0 else '%d 个视频文件' % n))
+    if not r['dirs']:
+        L.append('  （一个都没找到）')
+    L.append('')
+    L.append('【无畏时刻记录（加密数据库）】')
+    for d in r['db_dirs']:
+        L.append('  目录：%s' % d)
+    for p, n_m, n_v, newest in r['dbs']:
+        t = time.strftime('%Y-%m-%d %H:%M', time.localtime(newest / 1000)) if newest else '无'
+        L.append('  %s：%d 场 / %d 个视频，最新一场 %s' % (os.path.basename(p), n_m, n_v, t))
+    if not r['dbs']:
+        L.append('  （没有读到任何记录）')
+    for e in r['errors'][:8]:
+        L.append('  读取失败：%s' % e)
+    L.append('')
+    L.append('【识别结果】')
+    L.append('  记录里的视频：%d 个；其中文件已不存在：%d 个' % (r['db_videos'], len(r['missing'])))
+    L.append('  只在硬盘上找到、记录里没有的视频：%d 个' % len(r['disk_only']))
+    L.append('  最新的视频：%s' % (r['newest'] or '无'))
+    L.append('  记录里的类型：' + '，'.join('%s %d' % kv for kv in r['types']))
+    if r['multi']:
+        L.append('')
+        L.append('【五杀】')
+        for k, d, a, m, p in r['multi']:
+            L.append('  %s  %s %s  %s' % (d, a, m, p))
+    if r['missing']:
+        L.append('')
+        L.append('【记录里有但文件找不到（前 15 个）】')
+        for t, d, p in r['missing'][:15]:
+            L.append('  %s  %s  %s' % (d, t, p))
+    if r['disk_only']:
+        L.append('')
+        L.append('【记录里没有、按文件名识别的视频（前 15 个）】')
+        for c in r['disk_only'][:15]:
+            L.append('  %s  %s  %s' % (c.date_str, data_label(c), c.path))
+    return '\n'.join(L)
+
+
+def data_label(c):
+    return KILL_LABELS.get(c.kills) or c.type_name or '未识别'
 
 
 def scan_replays(dirs, clips=None):

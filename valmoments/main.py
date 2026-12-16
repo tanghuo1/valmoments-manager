@@ -5,31 +5,38 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 from PySide6.QtCore import QByteArray, QFile, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QKeySequence, QPainter, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QComboBox, QDialog,
-                               QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox,
+                               QFileDialog, QFrame, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                               QMessageBox, QPushButton, QSplitter, QStackedWidget, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget, QStyle, QStyledItemDelegate)
+                               QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
+                               QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QStyle,
+                               QStyledItemDelegate)
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from valmoments import data
-    from valmoments.player import Player
+    from valmoments.player import Player, shot_dir
     from valmoments.thumbs import ThumbCache
     from valmoments.views import ClipView, badge_text
 else:
     from . import data
-    from .player import Player
+    from .player import Player, shot_dir
     from .thumbs import ThumbCache
     from .views import ClipView, badge_text
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.3'
+VERSION = '0.4'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
+
+TYPES = [('', '全部类型'), ('multi', '多杀（三杀及以上）'), ('5', '五杀'), ('4', '四杀'), ('3', '三杀'),
+         ('kill', '击杀集锦'), ('death', '死亡集锦'), ('other', '其他')]
+TIMES = [('', '全部时间'), ('d0', '今天'), ('d1', '昨天'), ('r3', '最近 3 天'), ('r7', '最近 7 天'),
+         ('r30', '最近 30 天')]
 
 SORTS = [('new', '最新在前'), ('old', '最早在前'), ('kills', '几杀最多'), ('long', '时长最长'), ('big', '文件最大')]
 
@@ -47,6 +54,8 @@ def load_cfg():
     c.setdefault('grid', True)
     c.setdefault('sort', 'new')
     c.setdefault('volume', 80)
+    c.setdefault('autoplay', True)
+    c.setdefault('auto_next', False)
     return c
 
 
@@ -133,64 +142,185 @@ class ScanWorker(QObject):
         self.done.emit(clips, replays, clip_dirs, replay_dirs)
 
 
-# ------------------------------------------------------------------ 目录设置
-class DirDialog(QDialog):
-    def __init__(self, cfg, auto_clip, auto_replay, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle('目录设置')
-        self.resize(680, 460)
-        lay = QVBoxLayout(self)
-        lay.addWidget(QLabel('自动找到的目录（不用设置）：'))
-        auto = QListWidget()
-        for d in auto_clip:
-            auto.addItem('精彩瞬间    ' + d)
-        for d in auto_replay:
-            auto.addItem('对局回放    ' + d)
-        if not auto_clip and not auto_replay:
-            auto.addItem('（没有自动找到，请在下面手动添加）')
-        auto.setMaximumHeight(120)
-        lay.addWidget(auto)
-        self.clip_list = self._section(lay, '手动添加的精彩瞬间目录：', cfg['clip_dirs'])
-        self.rep_list = self._section(lay, '手动添加的对局回放目录：', cfg['replay_dirs'])
-        errs = data.db_errors()
-        if errs:
-            e = QLabel('无畏时刻记录读取提示：\n' + '\n'.join(errs[:4]))
-            e.setObjectName('sub')
-            e.setWordWrap(True)
-            lay.addWidget(e)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText('保存并重新扫描')
-        bb.button(QDialogButtonBox.Cancel).setText('取消')
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+# ------------------------------------------------------------------ 设置页（嵌在主窗口里，不弹窗）
+class DirList(QWidget):
+    changed = Signal()
 
-    def _section(self, lay, label, items):
-        lay.addWidget(QLabel(label))
+    def __init__(self, title, items, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lab = QLabel(title)
+        lab.setObjectName('h3')
+        lay.addWidget(lab)
         row = QHBoxLayout()
-        lst = QListWidget()
-        lst.addItems(items)
-        lst.setMaximumHeight(90)
-        row.addWidget(lst, 1)
+        self.lst = QListWidget()
+        self.lst.setObjectName('dirs')
+        self.lst.addItems(items)
+        self.lst.setFixedHeight(96)
+        row.addWidget(self.lst, 1)
         col = QVBoxLayout()
-        add, rm = QPushButton('添加…'), QPushButton('移除')
-        add.clicked.connect(lambda: self._add(lst))
-        rm.clicked.connect(lambda: [lst.takeItem(lst.row(i)) for i in lst.selectedItems()])
+        add, rm = QPushButton('添加文件夹'), QPushButton('移除')
+        add.clicked.connect(self._add)
+        rm.clicked.connect(self._rm)
         col.addWidget(add)
         col.addWidget(rm)
         col.addStretch()
         row.addLayout(col)
         lay.addLayout(row)
-        return lst
 
-    def _add(self, lst):
+    def _add(self):
         d = QFileDialog.getExistingDirectory(self, '选择文件夹')
         if d:
-            lst.addItem(os.path.normpath(d))
+            d = os.path.normpath(d)
+            if d not in self.items():
+                self.lst.addItem(d)
+                self.changed.emit()
 
-    def result_dirs(self):
-        get = lambda l: [l.item(i).text() for i in range(l.count())]
-        return get(self.clip_list), get(self.rep_list)
+    def _rm(self):
+        for i in self.lst.selectedItems():
+            self.lst.takeItem(self.lst.row(i))
+        self.changed.emit()
+
+    def items(self):
+        return [self.lst.item(i).text() for i in range(self.lst.count())]
+
+
+class SettingsPage(QScrollArea):
+    rescanRequested = Signal()
+    back = Signal()
+
+    def __init__(self, main):
+        super().__init__()
+        self.main = main
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        body.setObjectName('settings')
+        self.setWidget(body)
+        lay = QVBoxLayout(body)
+        lay.setContentsMargins(28, 20, 28, 24)
+        lay.setSpacing(10)
+
+        top = QHBoxLayout()
+        h = QLabel('设置')
+        h.setObjectName('h1')
+        top.addWidget(h)
+        top.addStretch()
+        b = QPushButton('← 返回视频库')
+        b.clicked.connect(self.back)
+        top.addWidget(b)
+        lay.addLayout(top)
+
+        # ---- 目录
+        lay.addWidget(self._h2('视频目录'))
+        note = QLabel('下面「自动找到」的目录不用设置。导出、剪辑过的视频如果放在别的地方，在「手动添加」里加上它所在的文件夹。')
+        note.setObjectName('sub')
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        lab = QLabel('自动找到的目录')
+        lab.setObjectName('h3')
+        lay.addWidget(lab)
+        self.auto = QListWidget()
+        self.auto.setObjectName('dirs')
+        self.auto.setFixedHeight(110)
+        self.auto.setSelectionMode(QAbstractItemView.NoSelection)
+        lay.addWidget(self.auto)
+        self.clip_dirs = DirList('手动添加的精彩瞬间目录', main.cfg['clip_dirs'])
+        self.rep_dirs = DirList('手动添加的对局回放目录（.vrf）', main.cfg['replay_dirs'])
+        for w in (self.clip_dirs, self.rep_dirs):
+            w.changed.connect(self._dirs_changed)
+            lay.addWidget(w)
+        row = QHBoxLayout()
+        self.btn_rescan = QPushButton('重新扫描')
+        self.btn_rescan.setObjectName('primary')
+        self.btn_rescan.clicked.connect(self.rescanRequested)
+        row.addWidget(self.btn_rescan)
+        row.addStretch()
+        lay.addLayout(row)
+
+        # ---- 扫描报告
+        lay.addWidget(self._h2('扫描报告'))
+        note = QLabel('有视频没显示、或者几杀不对时，把这份报告复制发给 Hark。')
+        note.setObjectName('sub')
+        lay.addWidget(note)
+        self.report = QPlainTextEdit()
+        self.report.setReadOnly(True)
+        self.report.setObjectName('report')
+        self.report.setMinimumHeight(260)
+        lay.addWidget(self.report)
+        row = QHBoxLayout()
+        cp = QPushButton('复制报告')
+        cp.clicked.connect(lambda: (QApplication.clipboard().setText(self.report.toPlainText()),
+                                    main.status.showMessage('扫描报告已复制', 4000)))
+        row.addWidget(cp)
+        row.addStretch()
+        lay.addLayout(row)
+
+        # ---- 播放
+        lay.addWidget(self._h2('播放'))
+        self.cb_autoplay = QCheckBox('在列表里选中视频后自动开始播放')
+        self.cb_autoplay.setChecked(main.cfg['autoplay'])
+        self.cb_autoplay.toggled.connect(lambda v: self._set('autoplay', v))
+        self.cb_autonext = QCheckBox('默认打开「连播」（播完自动播下一个）')
+        self.cb_autonext.setChecked(main.cfg['auto_next'])
+        self.cb_autonext.toggled.connect(lambda v: (self._set('auto_next', v), main.player.btn_auto.setChecked(v)))
+        lay.addWidget(self.cb_autoplay)
+        lay.addWidget(self.cb_autonext)
+        keys = QLabel('快捷键：单击画面 暂停/播放 · 双击画面 全屏 · 滚轮 音量 · 空格 暂停 · ←/→ 5 秒（Shift 1 秒）· '
+                      'J/L 10 秒 · ↑/↓ 音量 · M 静音 · ,/. 逐帧 · [ / ] 变速 · \\ 恢复 1 倍速 · F/Enter 全屏 · '
+                      'Esc 退出全屏 · PageUp/PageDown 上一个/下一个 · 0~9 跳到 0%~90% · S 截图 · R 单个循环')
+        keys.setObjectName('sub')
+        keys.setWordWrap(True)
+        lay.addWidget(keys)
+        row = QHBoxLayout()
+        b1 = QPushButton('打开截图文件夹')
+        b1.clicked.connect(lambda: (os.makedirs(shot_dir(), exist_ok=True), open_dir(shot_dir())))
+        row.addWidget(b1)
+        row.addStretch()
+        lay.addLayout(row)
+
+        # ---- 关于
+        lay.addWidget(self._h2('关于'))
+        ab = QLabel('%s  v%s\n收藏、设置保存在 %s，覆盖安装新版本不会丢。' % (APP_NAME, VERSION, CFG_DIR))
+        ab.setObjectName('sub')
+        ab.setWordWrap(True)
+        lay.addWidget(ab)
+        lay.addStretch()
+
+    def _h2(self, t):
+        l = QLabel(t)
+        l.setObjectName('h2')
+        return l
+
+    def _set(self, k, v):
+        self.main.cfg[k] = v
+        save_cfg(self.main.cfg)
+
+    def _dirs_changed(self):
+        self.main.cfg['clip_dirs'] = self.clip_dirs.items()
+        self.main.cfg['replay_dirs'] = self.rep_dirs.items()
+        save_cfg(self.main.cfg)
+        self.rescanRequested.emit()
+
+    def refresh(self, auto_clip, auto_replay, scanning=False):
+        self.auto.clear()
+        for d in auto_clip:
+            self.auto.addItem('精彩瞬间    ' + d)
+        for d in auto_replay:
+            self.auto.addItem('对局回放    ' + d)
+        if not auto_clip and not auto_replay:
+            self.auto.addItem('（没有自动找到，请在下面手动添加）')
+        self.btn_rescan.setEnabled(not scanning)
+        self.btn_rescan.setText('扫描中…' if scanning else '重新扫描')
+        self.report.setPlainText('正在扫描…' if scanning else data.report_text())
+
+
+def open_dir(d):
+    if sys.platform.startswith('win'):
+        os.startfile(d)
+    else:
+        subprocess.Popen(['xdg-open', d])
 
 
 # ------------------------------------------------------------------ 主窗口
@@ -217,8 +347,6 @@ class Main(QMainWindow):
         self.btn_scan = QPushButton('重新扫描')
         self.btn_scan.setToolTip('F5')
         self.btn_scan.clicked.connect(self.rescan)
-        btn_dirs = QPushButton('目录设置')
-        btn_dirs.clicked.connect(self.edit_dirs)
         side = QFrame()
         side.setObjectName('side')
         side.setFixedWidth(184)
@@ -240,6 +368,8 @@ class Main(QMainWindow):
             self._add_nav(key, label)
         self._add_nav_header('游戏数据')
         self._add_nav('replays', '对局回放')
+        self._add_nav_header('其他')
+        self._add_nav('settings', '设置')
         self.nav.currentItemChanged.connect(self._nav_changed)
         sl.addWidget(self.nav, 1)
         self.side_info = QLabel('')
@@ -248,7 +378,7 @@ class Main(QMainWindow):
         sl.addWidget(self.side_info)
         sl.addSpacing(6)
         sl.addWidget(self.btn_scan)
-        sl.addWidget(btn_dirs)
+        self.side = side
 
         # ---------------- 顶栏
         top = QHBoxLayout()
@@ -264,6 +394,17 @@ class Main(QMainWindow):
         self.cb_agent = self._combo('全部英雄')
         self.cb_map = self._combo('全部地图')
         self.cb_result = self._combo('胜负不限', ['只看胜利', '只看失败'])
+        self.cb_type = QComboBox()
+        for k, label in TYPES:
+            self.cb_type.addItem(label, k)
+        self.cb_type.setMinimumWidth(120)
+        self.cb_type.setToolTip('按几杀 / 集锦类型筛选')
+        self.cb_type.currentIndexChanged.connect(self.apply_filters)
+        self.cb_time = QComboBox()
+        self.cb_time.setMinimumWidth(120)
+        self.cb_time.setToolTip('按日期筛选')
+        self._fill_times([])
+        self.cb_time.currentIndexChanged.connect(self.apply_filters)
         self.search.setMinimumWidth(160)
         self.cb_sort = QComboBox()
         for k, label in SORTS:
@@ -288,7 +429,7 @@ class Main(QMainWindow):
         frow = QHBoxLayout()
         frow.setContentsMargins(12, 0, 12, 6)
         frow.setSpacing(8)
-        for w in (self.cb_agent, self.cb_map, self.cb_result):
+        for w in (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result):
             frow.addWidget(w)
         frow.addStretch()
         lab = QLabel('排序')
@@ -370,7 +511,11 @@ class Main(QMainWindow):
         # ---------------- 播放器
         self.player = Player(self)
         self.player.vol.setValue(int(self.cfg.get('volume', 80)))
-        self.player.vol.valueChanged.connect(self._vol_changed)
+        self.player.volumeChanged.connect(self._vol_changed)
+        self.player.btn_auto.setChecked(bool(self.cfg.get('auto_next')))
+        self.player.fullscreenRequested.connect(self._fullscreen)
+        self.player.message.connect(lambda t: self.status.showMessage(t, 8000))
+        self._fs_state = None
         self.player.prevClip.connect(lambda: self._move(-1))
         self.player.nextClip.connect(lambda: self._move(1))
         self.player.pickClip.connect(self._pick)
@@ -384,14 +529,22 @@ class Main(QMainWindow):
         self.split.setSizes([820, 560])
         self.split.setChildrenCollapsible(False)
 
+        self.settings = SettingsPage(self)
+        self.settings.rescanRequested.connect(self.rescan)
+        self.settings.back.connect(lambda: self.nav.setCurrentItem(self._nav_items['all']))
+        self.root_stack = QStackedWidget()
+        self.root_stack.addWidget(self.split)
+        self.root_stack.addWidget(self.settings)
+
         root = QWidget()
         rlay = QHBoxLayout(root)
         rlay.setContentsMargins(0, 0, 0, 0)
         rlay.setSpacing(0)
         rlay.addWidget(side)
-        rlay.addWidget(self.split, 1)
+        rlay.addWidget(self.root_stack, 1)
         self.setCentralWidget(root)
         self.status = self.statusBar()
+        self.center = center
 
         QShortcut(QKeySequence('F5'), self, self.rescan)
         QShortcut(QKeySequence('Ctrl+F'), self, lambda: (self.search.setFocus(), self.search.selectAll()))
@@ -453,6 +606,7 @@ class Main(QMainWindow):
             return
         self.btn_scan.setEnabled(False)
         self.btn_scan.setText('扫描中…')
+        self.settings.refresh(self.auto_clip_dirs, self.auto_replay_dirs, scanning=True)
         self.status.showMessage('正在扫描…')
         self._thread = QThread(self)
         self._worker = ScanWorker(json.loads(json.dumps(self.cfg)))
@@ -470,14 +624,16 @@ class Main(QMainWindow):
         self.auto_replay_dirs = [d for d in replay_dirs if d not in self.cfg['replay_dirs']]
         self._fill_combo(self.cb_agent, self._by_count(c.agent for c in clips))
         self._fill_combo(self.cb_map, self._by_count(c.map for c in clips))
+        self._fill_times(clips)
         self.apply_filters()
+        self.settings.refresh(self.auto_clip_dirs, self.auto_replay_dirs)
         self.render_replays()
         n_db = sum(1 for c in clips if c.source in ('db', 'manual'))
         total = sum(c.size for c in clips)
         self.side_info.setText('%d 个视频 · %s\n%d 个对局回放' % (len(clips), data.fmt_size(total), len(replays)))
         msg = '共 %d 个精彩瞬间（%d 个带对局信息）· %d 个对局回放' % (len(clips), n_db, len(replays))
         if not clip_dirs:
-            msg += ' · 没找到视频目录，请点「目录设置」添加'
+            msg += ' · 没找到视频目录，请到「设置」里添加'
         elif data.db_errors() and not n_db:
             msg += ' · 无畏时刻记录读取失败，已按文件名识别'
         self.status.showMessage(msg)
@@ -500,14 +656,23 @@ class Main(QMainWindow):
         key = cur.data(Qt.UserRole)
         if key is None:
             return
+        if key == 'settings':
+            self.player.pause()
+            self.root_stack.setCurrentWidget(self.settings)
+            self.settings.refresh(self.auto_clip_dirs, self.auto_replay_dirs,
+                                  scanning=self._thread is not None and self._thread.isRunning())
+            return
+        self.root_stack.setCurrentWidget(self.split)
         self.category = key
         if key == 'replays':
             self.center_stack.setCurrentIndex(2)
-            for w in (self.cb_agent, self.cb_map, self.cb_result, self.cb_sort, self.btn_grid, self.btn_list):
+            for w in (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result, self.cb_sort,
+                      self.btn_grid, self.btn_list):
                 w.setEnabled(False)
             self.match_bar.hide()
             return
-        for w in (self.cb_agent, self.cb_map, self.cb_result, self.cb_sort, self.btn_grid, self.btn_list):
+        for w in (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result, self.cb_sort,
+                  self.btn_grid, self.btn_list):
             w.setEnabled(True)
         self.apply_filters()
 
@@ -521,8 +686,16 @@ class Main(QMainWindow):
     def apply_filters(self, *_):
         q = self.search.text().strip().lower()
         agent, mp, res = self.cb_agent.currentData(), self.cb_map.currentData(), self.cb_result.currentData()
+        typ = self.cb_type.currentData()
+        t_lo, t_hi = self._time_range(self.cb_time.currentData())
         base = []
         for c in self.clips:
+            if typ == 'multi' and c.kills < 3:
+                continue
+            if typ and typ != 'multi' and c.category != typ:
+                continue
+            if t_lo is not None and not (t_lo <= c.time_ms < t_hi):
+                continue
             if self.only_match and c.match_id != self.only_match:
                 continue
             if agent and c.agent != agent:
@@ -533,7 +706,8 @@ class Main(QMainWindow):
                 continue
             if res == '只看失败' and c.won is not False:
                 continue
-            if q and q not in ('%s %s %s %s %s' % (c.name, c.agent, c.map, c.type_name, c.mode)).lower():
+            if q and q not in ('%s %s %s %s %s %s %s' % (c.name, c.agent, c.map, c.type_name, c.mode, c.date_str,
+                                                       data.KILL_LABELS.get(c.kills, ''))).lower():
                 continue
             base.append(c)
         # 左侧数量跟着其他筛选条件走
@@ -582,6 +756,41 @@ class Main(QMainWindow):
         else:
             self.match_bar.hide()
 
+    def _fill_times(self, clips):
+        cur = self.cb_time.currentData()
+        self.cb_time.blockSignals(True)
+        self.cb_time.clear()
+        for k, label in TIMES:
+            self.cb_time.addItem(label, k)
+        days = {}
+        for c in clips:
+            if c.time_ms:
+                days[c.day_str] = days.get(c.day_str, 0) + 1
+        if days:
+            self.cb_time.insertSeparator(self.cb_time.count())
+            for d in sorted(days, reverse=True):
+                self.cb_time.addItem('%s（%d）' % (d, days[d]), 'day:' + d)
+        i = self.cb_time.findData(cur)
+        self.cb_time.setCurrentIndex(i if i >= 0 else 0)
+        self.cb_time.blockSignals(False)
+
+    @staticmethod
+    def _time_range(key):
+        if not key:
+            return None, None
+        lt = time.localtime()
+        today0 = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)) * 1000
+        day = 86400000
+        if key.startswith('day:'):
+            t0 = time.mktime(time.strptime(key[4:], '%Y-%m-%d')) * 1000
+            return t0, t0 + day
+        if key == 'd0':
+            return today0, today0 + day
+        if key == 'd1':
+            return today0 - day, today0
+        n = int(key[1:])
+        return today0 - (n - 1) * day, today0 + day
+
     def _sort_changed(self, *_):
         self.cfg['sort'] = self.cb_sort.currentData()
         save_cfg(self.cfg)
@@ -607,7 +816,9 @@ class Main(QMainWindow):
             return
         self._open(c)
 
-    def _open(self, c, autoplay=True):
+    def _open(self, c, autoplay=None):
+        if autoplay is None:
+            autoplay = bool(self.cfg.get('autoplay', True)) or self.player.is_fullscreen()
         self._current = c
         bits = [badge_text(c), c.agent, c.map]
         title = '  ·  '.join(b for b in bits if b) or c.name
@@ -648,12 +859,9 @@ class Main(QMainWindow):
 
     def _vol_changed(self, v):
         self.cfg['volume'] = v
-        self._vol_save = getattr(self, '_vol_save', None) or QTimer(self, singleShot=True, interval=800)
-        try:
-            self._vol_save.timeout.disconnect()
-        except Exception:
-            pass
-        self._vol_save.timeout.connect(lambda: save_cfg(self.cfg))
+        if not hasattr(self, '_vol_save'):
+            self._vol_save = QTimer(self, singleShot=True, interval=800)
+            self._vol_save.timeout.connect(lambda: save_cfg(self.cfg))
         self._vol_save.start()
 
     # ------------------------------------------------------------ 右键菜单
@@ -663,7 +871,7 @@ class Main(QMainWindow):
             return
         c = self.view.model_.clip(ix.row())
         m = QMenu(self)
-        m.addAction('播放', lambda: (self.view.setCurrentIndex(ix), self._open(c)))
+        m.addAction('播放', lambda: (self.view.setCurrentIndex(ix), self._open(c, True)))
         m.addAction('取消收藏' if c.path in self.favs else '收藏', lambda: self.toggle_fav(c))
         if c.match_id:
             m.addAction('只看这一场的视频', lambda: self._only_match(c.match_id))
@@ -797,12 +1005,26 @@ class Main(QMainWindow):
                 QMessageBox.warning(self, '备份失败', str(e))
 
     # ------------------------------------------------------------ 其他
-    def edit_dirs(self):
-        dlg = DirDialog(self.cfg, self.auto_clip_dirs, self.auto_replay_dirs, self)
-        if dlg.exec():
-            self.cfg['clip_dirs'], self.cfg['replay_dirs'] = dlg.result_dirs()
-            save_cfg(self.cfg)
-            self.rescan()
+    def _fullscreen(self, on):
+        """全屏：主窗口全屏，只留播放器（画面不离开原来的框，不会拆成独立窗口）。"""
+        if on:
+            self._fs_state = (self.isMaximized(), self.split.sizes())
+            self.side.hide()
+            self.center.hide()
+            self.status.hide()
+            self.showFullScreen()
+        else:
+            self.side.show()
+            self.center.show()
+            self.status.show()
+            maxed, sizes = self._fs_state or (False, None)
+            if maxed:
+                self.showMaximized()
+            else:
+                self.showNormal()
+            if sizes:
+                QTimer.singleShot(0, lambda: self.split.setSizes(sizes))
+            self._fs_state = None
 
     def _restore_geometry(self):
         g = self.cfg.get('geometry')
@@ -816,6 +1038,8 @@ class Main(QMainWindow):
             self.split.setSizes(s)
 
     def closeEvent(self, e):
+        if self.player.is_fullscreen():
+            self.player.set_fullscreen(False)
         self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
         self.cfg['split'] = self.split.sizes()
         save_cfg(self.cfg)
@@ -885,6 +1109,22 @@ QMenu::item:selected { background:#ff4655; }
 QMenu::separator { height:1px; background:#243441; margin:4px 6px; }
 QToolTip { background:#16222e; color:#ece8e1; border:1px solid #243441; }
 QDialog { background:#0f1923; }
+QWidget#settings { background:#0f1923; }
+QLabel#h1 { font-size:22px; font-weight:bold; }
+QLabel#h2 { font-size:16px; font-weight:bold; color:#ff4655; padding-top:14px; border-bottom:1px solid #1f2d3a; padding-bottom:4px; }
+QLabel#h3 { color:#c8ccd0; padding-top:4px; }
+QListWidget#dirs { background:#111c27; border:1px solid #1f2d3a; border-radius:6px; padding:4px; }
+QPlainTextEdit#report { background:#0b131b; border:1px solid #1f2d3a; border-radius:6px; color:#c8ccd0;
+  font-family:'Consolas','Microsoft YaHei UI'; font-size:12px; }
+QPushButton#primary { background:#ff4655; border-color:#ff4655; color:#fff; font-weight:bold; padding:7px 18px; }
+QPushButton#primary:disabled { background:#5a2a30; border-color:#5a2a30; color:#c8a0a4; }
+QWidget#playerBar { background:#0b131b; }
+QPushButton#tool { background:transparent; border:1px solid transparent; border-radius:6px; padding:4px 6px; color:#c8ccd0; }
+QPushButton#tool:hover { background:#16222e; border-color:#243441; }
+QPushButton#tool:checked { background:#3a1d24; border-color:#ff4655; color:#fff; }
+QPushButton#tool::menu-indicator { width:0; image:none; }
+QPushButton#playBtn { padding:4px 10px; }
+QLabel#osd { color:#f5c451; font-weight:bold; padding-left:6px; background:transparent; }
 """
 
 

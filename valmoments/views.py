@@ -244,8 +244,8 @@ class ClipDelegate(QStyledItemDelegate):
             (c.map, 86, C_TEXT, self.f_sub),
             (('胜 ' if c.won else '负 ') + c.score if c.won is not None else c.score, 70,
              C_WIN if c.won else (C_LOSE if c.won is False else C_SUB), self.f_sub),
-            ('KDA ' + c.kda if c.kda else '', 106, C_SUB, self.f_sub),
             (c.date_str, 128, C_SUB, self.f_sub),
+            ('KDA ' + c.kda if c.kda else '', 106, C_SUB, self.f_sub),
             (data.fmt_dur(c.duration_s), 50, C_SUB, self.f_sub),
             (c.mode, 80, C_SUB, self.f_sub),
         ]
