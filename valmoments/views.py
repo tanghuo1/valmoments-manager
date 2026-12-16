@@ -17,6 +17,7 @@ C_BORDER = QColor('#383838')
 C_POSTER = QColor('#1f1f1f')
 C_TEXT = QColor('#f2f2f2')
 C_SUB = QColor('#a8a8a8')
+C_DIM = QColor('#9a9a9a')
 C_RED = QColor('#ff4655')
 C_WIN = QColor('#4cc38a')
 C_LOSE = QColor('#f27d8a')
@@ -210,6 +211,8 @@ class ClipDelegate(QStyledItemDelegate):
         p.drawPolygon(QPolygonF(pts))
 
     def _paint_card(self, p, rect, c, selected, hover):
+        """卡片：16:9 封面（左下徽章 / 右上时长 / 右下收藏星 / 悬停播放钮），
+        下面三行：标题（英雄 几杀 · 地图）、模式 · 胜负 · KDA、日期。"""
         r = rect.adjusted(6, 6, -6, -6)
         p.setPen(QPen(C_BORDER, 1))
         p.setBrush(C_BG_HOVER if hover or selected else C_BG)
@@ -221,57 +224,76 @@ class ClipDelegate(QStyledItemDelegate):
         if hover:
             self._play_button(p, pr)
 
-        # 几杀角标
-        kc = badge_color(c)
-        self._pill(p, pr.x() + 8, pr.y() + 8, badge_text(c), kc, QColor('#ffffff'), h=22, glass=True)
-        # 收藏（封面右上）
-        if c.path in self.model.favs:
-            self._star(p, pr.right() - 16, pr.y() + 19, 16, QColor('#f5c451'))
-        # 时长
+        # ① 徽章：左下，弱玻璃，颜色按几杀
+        self._pill(p, pr.x() + 8, pr.bottom() - 31, badge_text(c), badge_color(c), QColor('#ffffff'),
+                   h=24, glass=True)
+        # ② 时长：右上，弱玻璃；「已上云」挨在它左边
         dur = data.fmt_dur(c.duration_s)
-        w = 0
+        x_right = pr.right() - 8
         if dur:
             fm = QFontMetrics(self.f_small)
             w = fm.horizontalAdvance(dur) + 14
-            self._pill(p, pr.right() - w - 6, pr.bottom() - 26, dur, GLASS_DARK,
-                       font=self.f_small, h=20, glass=True)
-        # 已上传云空间
+            self._pill(p, x_right - w, pr.y() + 8, dur, GLASS_DARK, font=self.f_small, h=22, glass=True)
+            x_right -= w + 6
         if getattr(c, 'uploaded', False):
             fm = QFontMetrics(self.f_small)
             uw = fm.horizontalAdvance('已上云') + 14
-            self._pill(p, pr.right() - w - uw - 12, pr.bottom() - 26, '已上云', QColor(40, 120, 190, 150),
-                       font=self.f_small, h=20, glass=True)
+            self._pill(p, x_right - uw, pr.y() + 8, '已上云', QColor(40, 120, 190, 150),
+                       font=self.f_small, h=22, glass=True)
+        # ③ 收藏星：右下，金色
+        if c.path in self.model.favs:
+            self._star(p, pr.right() - 18, pr.bottom() - 19, 18, QColor('#f5c451'))
 
-        # 文字区
-        tx = r.x() + 10
-        tw = r.width() - 20
+        # ④ 标题一行，超长省略
+        tx = r.x() + ip + 4
+        tw = r.width() - 2 * (ip + 4)
         y = pr.bottom() + 8
-        fm = QFontMetrics(self.f_title)
-        title = ' · '.join(b for b in (c.agent, c.map) if b) or c.name
-        res_w = 0
-        if c.won is not None:
-            txt = ('胜 ' if c.won else '负 ') + c.score
-            res_w = QFontMetrics(self.f_small).horizontalAdvance(txt) + 14
-            self._pill(p, r.right() - 10 - res_w, y + 1, txt,
-                               QColor(76, 195, 138, 38) if c.won else QColor(242, 125, 138, 38),
-                               C_WIN if c.won else C_LOSE, self.f_small, 20)
+        fmt = QFontMetrics(self.f_title)
+        kind = badge_text(c)
+        head = ' '.join(b for b in (c.agent, kind) if b)
+        title = ' · '.join(b for b in (head, c.map) if b) or c.name
         p.setFont(self.f_title)
         p.setPen(C_TEXT)
-        p.drawText(QRect(tx, y, tw - res_w - 6, fm.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm.elidedText(title, Qt.ElideRight, tw - res_w - 6))
-        y += fm.height() + 6
-        p.setFont(self.f_sub)
-        p.setPen(C_SUB)
-        bits = [c.date_str]
-        if c.kda:
-            bits.append('KDA ' + c.kda)
-        sub = '   '.join(b for b in bits if b)
-        fm2 = QFontMetrics(self.f_sub)
-        if fm2.horizontalAdvance(sub) > tw and len(bits) > 1:
-            sub = '  '.join(b for b in bits if b)     # 卡片很窄时压紧间距
-        p.drawText(QRect(tx, y, tw, fm2.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
-                   fm2.elidedText(sub, Qt.ElideRight, tw))
+        p.drawText(QRect(tx, y, tw, fmt.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
+                   fmt.elidedText(title, Qt.ElideRight, tw))
+        y += fmt.height() + 5
 
+        # ⑤ 元信息：模式 · 胜负 比分 · KDA（胜负带颜色），下一行日期
+        fms = QFontMetrics(self.f_sub)
+        parts = []
+        if c.mode:
+            parts.append((c.mode, C_SUB))
+        if c.won is not None:
+            parts.append((('胜利 ' if c.won else '失败 ') + (c.score or ''), C_WIN if c.won else C_LOSE))
+        elif c.score:
+            parts.append((c.score, C_SUB))
+        if c.kda:
+            parts.append(('KDA ' + c.kda.replace('/', ' / '), C_SUB))
+        p.setFont(self.f_sub)
+        x = tx
+        sep = '·'
+        sep_w = fms.horizontalAdvance(sep) + 12
+        for i, (t, col) in enumerate(parts):
+            if i:
+                if x + sep_w >= tx + tw:
+                    break
+                p.setPen(C_SUB)
+                p.drawText(QRect(x + 2, y, sep_w, fms.height() + 2), Qt.AlignCenter, sep)
+                x += 2
+                x += sep_w
+            room = tx + tw - x
+            if room <= 8:
+                break
+            txt = fms.elidedText(t, Qt.ElideRight, room)
+            p.setPen(col)
+            p.drawText(QRect(x, y, room, fms.height() + 2), Qt.AlignLeft | Qt.AlignVCenter, txt)
+            x += fms.horizontalAdvance(txt)
+        y += fms.height() + 4
+        p.setPen(C_DIM)
+        p.drawText(QRect(tx, y, tw, fms.height() + 2), Qt.AlignLeft | Qt.AlignVCenter,
+                   fms.elidedText(c.date_str or '', Qt.ElideRight, tw))
+
+        # ⑥ 选中：1px 红框
         if selected:
             p.setPen(QPen(C_RED, 1))
             p.setBrush(Qt.NoBrush)
@@ -391,7 +413,7 @@ class ClipView(QListView):
         cols = max(1, avail // self.MIN_CARD)
         w = max(160, avail // cols)
         fm = QFontMetrics(self.font())
-        h = int((w - 24) * 9 / 16) + 18 + fm.height() * 2 + 30
+        h = int((w - 24) * 9 / 16) + 18 + fm.height() * 3 + 34
         return QSize(w, h)
 
     def _relayout(self, force=False, vw=None):

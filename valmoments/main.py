@@ -25,6 +25,7 @@ if __package__ in (None, ''):
     from valmoments.flow import FlowBox
     from valmoments import applog
     from valmoments.icons import svg_pixmap, svg_icon
+    from valmoments import titlebar
 else:
     from . import data
     from .player import Player, shot_dir
@@ -33,9 +34,10 @@ else:
     from .flow import FlowBox
     from . import applog
     from .icons import svg_pixmap, svg_icon
+    from . import titlebar
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.9'
+VERSION = '0.10'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -62,6 +64,7 @@ def load_cfg():
     c.setdefault('volume', 80)
     c.setdefault('autoplay', True)
     c.setdefault('auto_next', False)
+    c.setdefault('native_titlebar', False)
     return c
 
 
@@ -297,6 +300,10 @@ class SettingsPage(QScrollArea):
         self.cb_autonext.toggled.connect(lambda v: (self._set('auto_next', v), main.player.btn_auto.setChecked(v)))
         c.addWidget(self.cb_autoplay)
         c.addWidget(self.cb_autonext)
+        self.cb_native = QCheckBox('使用系统标题栏（重启软件后生效，自绘标题栏有问题时再用）')
+        self.cb_native.setChecked(bool(main.cfg.get('native_titlebar')))
+        self.cb_native.toggled.connect(lambda v: self._set('native_titlebar', v))
+        c.addWidget(self.cb_native)
         row = QHBoxLayout()
         b1 = QPushButton('打开截图文件夹')
         b1.clicked.connect(lambda: (os.makedirs(shot_dir(), exist_ok=True), open_dir(shot_dir())))
@@ -448,9 +455,14 @@ class Main(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(titlebar.app_icon())
+        self.setObjectName('mainWin')
         self.resize(1500, 880)
         self.setMinimumSize(1000, 620)
         self.cfg = load_cfg()
+        self.custom_title = not self.cfg.get('native_titlebar')
+        if self.custom_title:
+            self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint)
         self.favs = set(self.cfg['favs'])
         self.clips, self.replays, self.visible = [], [], []
         self.auto_clip_dirs, self.auto_replay_dirs = [], []
@@ -484,8 +496,12 @@ class Main(QMainWindow):
         name_l.setObjectName('logo')
         lg.addWidget(mark)
         lg.addWidget(name_l, 1)
-        sl.addWidget(logo)
-        sl.addSpacing(8)
+        if self.custom_title:
+            logo.hide()      # Logo 放到标题栏里
+            sl.setContentsMargins(10, 4, 10, 12)
+        else:
+            sl.addWidget(logo)
+            sl.addSpacing(8)
         self.nav = QListWidget()
         self.nav.setObjectName('nav')
         self.nav.setFocusPolicy(Qt.NoFocus)
@@ -708,6 +724,12 @@ class Main(QMainWindow):
         rlay.addWidget(side)
         rlay.addWidget(self.root_stack, 1)
         self.setCentralWidget(root)
+        self.title_bar = None
+        if self.custom_title:
+            self.title_bar = titlebar.TitleBar(self, '精彩瞬间管理器', side.width())
+            self.setMenuWidget(self.title_bar)
+            self._edge = titlebar.EdgeResizer(self)
+            self._sync_frame()
         self.status = self.statusBar()
         self.center = center
 
@@ -1232,6 +1254,29 @@ class Main(QMainWindow):
             self.activateWindow()
             self.player.setFocus()
 
+    def _sync_frame(self):
+        if not self.custom_title:
+            return
+        m = 0 if (self.isMaximized() or self.isFullScreen()) else 1   # 普通窗口留 1px 细边
+        self.setContentsMargins(m, m, m, m)
+        if self.title_bar is not None:
+            self.title_bar.sync_state()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.WindowStateChange:
+            self._sync_frame()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not getattr(self, '_win_fixed', False):
+            self._win_fixed = True
+            if self.custom_title:
+                titlebar.win_fix_styles(self)
+            else:
+                titlebar.win_dark_caption(self)
+
     def _restore_geometry(self):
         g = self.cfg.get('geometry')
         if g:
@@ -1259,6 +1304,8 @@ class Main(QMainWindow):
 STYLE = """
 * { font-family:'Segoe UI Variable Text','Microsoft YaHei UI','Microsoft YaHei','Segoe UI'; font-size:13px; }
 QMainWindow, QWidget { background:#272727; color:#f2f2f2; }
+QMainWindow#mainWin { background:#383838; }
+QLabel#appName { font-size:15px; font-weight:bold; color:#f2f2f2; background:transparent; }
 QFrame#side { background:#202020; border-right:1px solid #333333; }
 QFrame#side QWidget { background:transparent; }
 QFrame#sep { background:#333333; border:none; }
@@ -1411,6 +1458,9 @@ def main():
                 res['ok'] = False
 
         def step1():
+            scr = w.screen() or QApplication.primaryScreen()
+            chk('最大化不盖任务栏 %s in %s' % (w.geometry(), scr.availableGeometry()),
+                scr.availableGeometry().contains(w.frameGeometry().adjusted(1, 1, -1, -1)) or not w.custom_title)
             res['state'] = w.windowState()
             res['geo'] = w.geometry()
             w.player._fs = True
