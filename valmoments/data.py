@@ -59,6 +59,7 @@ class Clip:
     score: str = ''
     won: object = None
     resolution: str = ''
+    uploaded: bool = False    # 无畏时刻记录里 is_upload（已上传到云空间）
 
     @property
     def category(self):
@@ -296,6 +297,9 @@ def _note_fields(m):
         if not isinstance(v, dict):
             continue
         _fields['video'].update(v.keys())
+        u = repr(v.get('is_upload'))
+        _fields.setdefault('upload', {})
+        _fields['upload'][u] = _fields['upload'].get(u, 0) + 1
         for k, val in v.items():
             if isinstance(val, str) and val.lower().startswith(('http://', 'https://')):
                 host = urlparse(val).netloc
@@ -362,8 +366,15 @@ def _clips_from_match(m):
             score=score,
             won=won,
             resolution=res,
+            uploaded=_truthy(v.get('is_upload')),
         ))
     return out
+
+
+def _truthy(x):
+    if isinstance(x, str):
+        return x.strip().lower() in ('1', 'true', 'yes')
+    return bool(x)
 
 
 def db_errors():
@@ -483,6 +494,8 @@ def report_text():
     L.append('【记录字段（排查云空间用）】')
     L.append('  对局字段：' + ', '.join(sorted(_fields['match'])))
     L.append('  视频字段：' + ', '.join(sorted(_fields['video'])))
+    if _fields.get('upload'):
+        L.append('  is_upload 取值：' + '，'.join('%s ×%d' % kv for kv in sorted(_fields['upload'].items())))
     if _fields['urls']:
         for k, n in sorted(_fields['urls'].items(), key=lambda kv: -kv[1]):
             L.append('  网络链接：%s（%d 个）' % (k, n))

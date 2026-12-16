@@ -185,10 +185,17 @@ class ClipDelegate(QStyledItemDelegate):
             p.drawText(QRect(pr.right() - 30, pr.y() + 4, 26, 24), Qt.AlignCenter, '★')
         # 时长
         dur = data.fmt_dur(c.duration_s)
+        w = 0
         if dur:
             fm = QFontMetrics(self.f_small)
             w = fm.horizontalAdvance(dur) + 12
             self._pill(p, pr.right() - w - 6, pr.bottom() - 26, dur, QColor(0, 0, 0, 170),
+                       font=self.f_small, h=20)
+        # 已上传云空间
+        if getattr(c, 'uploaded', False):
+            fm = QFontMetrics(self.f_small)
+            uw = fm.horizontalAdvance('已上云') + 12
+            self._pill(p, pr.right() - w - uw - 12, pr.bottom() - 26, '已上云', QColor(30, 120, 200, 200),
                        font=self.f_small, h=20)
 
         # 文字区

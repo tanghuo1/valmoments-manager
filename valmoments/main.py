@@ -29,7 +29,7 @@ else:
     from .views import ClipView, badge_text
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.5'
+VERSION = '0.6'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -316,6 +316,30 @@ class SettingsPage(QScrollArea):
         self.report.setPlainText('正在扫描…' if scanning else data.report_text())
 
 
+class _FullscreenHost(QWidget):
+    """铺满屏幕的无边框黑底窗口，全屏时临时装下播放器。"""
+
+    def __init__(self, owner):
+        super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
+        self._owner = owner
+        self.setWindowTitle(owner.windowTitle())
+        self.setWindowIcon(owner.windowIcon())
+        self.setStyleSheet(owner.styleSheet())
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setObjectName('fsHost')
+        self.setStyleSheet((owner.styleSheet() or '') + ' QWidget#fsHost { background:#000; }')
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+
+    def closeEvent(self, e):
+        if self._owner.player.is_fullscreen():
+            e.ignore()
+            self._owner.player.set_fullscreen(False)
+        else:
+            e.accept()
+
+
 def _shrinkable(cb):
     """下拉框可以被挤窄（不按最长的选项撑宽），这样视频墙和播放器之间的分割条能自由拖。"""
     cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -525,6 +549,7 @@ class Main(QMainWindow):
         self.player.fullscreenRequested.connect(self._fullscreen)
         self.player.message.connect(lambda t: self.status.showMessage(t, 8000))
         self._fs_state = None
+        self._fs_host = None
         self.player.prevClip.connect(lambda: self._move(-1))
         self.player.nextClip.connect(lambda: self._move(1))
         self.player.pickClip.connect(self._pick)
@@ -1018,26 +1043,40 @@ class Main(QMainWindow):
 
     # ------------------------------------------------------------ 其他
     def _fullscreen(self, on):
-        """全屏：主窗口全屏，只留播放器（画面不离开原来的框，不会拆成独立窗口）。"""
-        # 直接切换窗口状态（不经过「还原」），避免退出全屏时窗口先缩小再放大
-        self.setUpdatesEnabled(False)
+        """全屏：把播放器移到一个铺满屏幕的无边框窗口里，主窗口本身不动。
+        （v0.4/v0.5 让主窗口自己全屏，Windows 上会出现底部黑边、任务栏盖不住、退出后窗口框错位。）"""
         if on:
-            st = self.windowState() & ~Qt.WindowFullScreen & ~Qt.WindowMinimized
-            self._fs_state = (st, self.split.sizes())
-            self.side.hide()
-            self.center.hide()
-            self.status.hide()
-            self.setWindowState(st | Qt.WindowFullScreen)
+            if self._fs_host is not None:
+                return
+            self._fs_state = self.split.sizes()
+            idx = self.split.indexOf(self.player)
+            holder = QWidget()
+            self.split.replaceWidget(idx, holder)
+            host = _FullscreenHost(self)
+            host.layout().addWidget(self.player)
+            scr = self.screen() or QApplication.primaryScreen()
+            host.setGeometry(scr.geometry())
+            self._fs_host = (host, holder, idx)
+            host.showFullScreen()
+            host.raise_()
+            host.activateWindow()
+            self.player.setFocus()
         else:
-            st, sizes = self._fs_state or (Qt.WindowNoState, None)
-            self.setWindowState(st)
-            self.side.show()
-            self.center.show()
-            self.status.show()
-            if sizes:
-                self.split.setSizes(sizes)
+            if self._fs_host is None:
+                return
+            host, holder, idx = self._fs_host
+            self._fs_host = None
+            host.hide()
+            self.split.replaceWidget(idx, self.player)
+            holder.deleteLater()
+            self.player.show()
+            if self._fs_state:
+                self.split.setSizes(self._fs_state)
             self._fs_state = None
-        QTimer.singleShot(30, lambda: self.setUpdatesEnabled(True))
+            host.deleteLater()
+            self.raise_()
+            self.activateWindow()
+            self.player.setFocus()
 
     def _restore_geometry(self):
         g = self.cfg.get('geometry')
@@ -1156,7 +1195,47 @@ def main():
         from PySide6.QtCore import QTimer
         from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
         _p = QMediaPlayer(); _a = QAudioOutput(); _p.setAudioOutput(_a)
-        QTimer.singleShot(4000, app.quit)
+        w.showMaximized()
+        log = []
+        res = {'ok': True}
+
+        def chk(tag, cond):
+            log.append('%s %s' % ('OK  ' if cond else 'FAIL', tag))
+            if not cond:
+                res['ok'] = False
+
+        def step1():
+            res['state'] = w.windowState()
+            res['geo'] = w.geometry()
+            w.player._fs = True
+            w._fullscreen(True)
+
+        def step2():
+            h = w._fs_host[0] if w._fs_host else None
+            chk('全屏窗口出现', h is not None and h.isVisible())
+            if h is not None:
+                chk('全屏铺满屏幕 %s vs %s' % (h.geometry(), h.screen().geometry()),
+                    h.geometry() == h.screen().geometry())
+                chk('播放器在全屏窗口里', w.player.window() is h)
+            chk('主窗口状态没变', w.windowState() == res['state'])
+            w.player._fs = False
+            w._fullscreen(False)
+
+        def step3():
+            chk('播放器回到主窗口', w.player.window() is w and w.split.indexOf(w.player) == 1)
+            chk('主窗口状态没变', w.windowState() == res['state'])
+            chk('主窗口大小没变 %s vs %s' % (w.geometry(), res['geo']), w.geometry() == res['geo'])
+            try:
+                with open(os.path.join(os.path.dirname(sys.executable), 'selftest.log'), 'w', encoding='utf-8') as f:
+                    f.write('\n'.join(log))
+            except Exception:
+                pass
+            app.exit(0 if res['ok'] else 3)
+
+        QTimer.singleShot(1500, step1)
+        QTimer.singleShot(2500, step2)
+        QTimer.singleShot(3500, step3)
+        QTimer.singleShot(8000, lambda: app.exit(4))
     sys.exit(app.exec())
 
 

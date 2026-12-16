@@ -41,6 +41,7 @@ jobs:
           $p = Start-Process -FilePath dist\ValMoments\ValMoments.exe -ArgumentList '--selftest' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'selftest timeout' }
           echo "exit code: $($p.ExitCode)"
+          if (Test-Path dist\ValMoments\selftest.log) { Get-Content dist\ValMoments\selftest.log -Encoding UTF8; Remove-Item dist\ValMoments\selftest.log }
           if ($p.ExitCode -ne 0) { throw "selftest failed: $($p.ExitCode)" }
 
       - name: Inno Setup
