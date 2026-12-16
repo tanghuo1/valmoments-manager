@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """视频墙：虚拟化的列表模型 + 自绘卡片 / 列表行。几千个视频也只画看得见的那几个。"""
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
 try:
@@ -11,16 +11,21 @@ except ImportError:
 
 ClipRole = Qt.UserRole + 1
 
-C_BG = QColor('#16222e')
-C_BG_HOVER = QColor('#1c2b39')
-C_POSTER = QColor('#0b131b')
-C_TEXT = QColor('#ece8e1')
-C_SUB = QColor('#8a96a3')
+C_BG = QColor('#2b2b2b')
+C_BG_HOVER = QColor('#303030')
+C_BORDER = QColor('#383838')
+C_POSTER = QColor('#1f1f1f')
+C_TEXT = QColor('#f2f2f2')
+C_SUB = QColor('#a8a8a8')
 C_RED = QColor('#ff4655')
-C_WIN = QColor('#3ddc97')
-C_LOSE = QColor('#ff6b6b')
+C_WIN = QColor('#4cc38a')
+C_LOSE = QColor('#f27d8a')
+# 弱玻璃（只用在压着封面的控件上）：深色雾面 + 细边 + 顶部高光
+GLASS_DARK = QColor(26, 28, 32, 118)
+GLASS_EDGE = QColor(255, 255, 255, 38)
+GLASS_HI = QColor(255, 255, 255, 56)
 KILL_COLORS = {5: QColor('#f5c451'), 4: QColor('#ff4655'), 3: QColor('#33b5e5')}
-TYPE_COLORS = {'kill': QColor('#5b6b7a'), 'death': QColor('#4a4f57'), 'other': QColor('#4a5a68')}
+TYPE_COLORS = {'kill': QColor('#5a5f66'), 'death': QColor('#4e4a5c'), 'other': QColor('#505050')}
 
 
 def badge_text(c):
@@ -152,51 +157,90 @@ class ClipDelegate(QStyledItemDelegate):
             p.drawText(rect, Qt.AlignCenter, '加载中…' if c.poster else '无封面')
         p.restore()
 
-    def _pill(self, p, x, y, text, bg, fg=QColor('#ffffff'), font=None, h=20):
+    def _pill(self, p, x, y, text, bg, fg=QColor('#ffffff'), font=None, h=20, glass=False, radius=6):
+        """标签。glass=True 时是压在封面上的弱玻璃：半透明底 + 细边 + 顶部一条高光。"""
         f = font or self.f_badge
         fm = QFontMetrics(f)
         w = fm.horizontalAdvance(text) + 14
-        r = QRect(x, y, w, h)
-        p.setPen(Qt.NoPen)
-        p.setBrush(bg)
-        p.drawRoundedRect(r, h / 2, h / 2)
+        r = QRectF(x + 0.5, y + 0.5, w - 1, h - 1)
+        if glass:
+            g = QColor(bg)
+            if g.alpha() == 255:
+                g.setAlpha(160)
+            p.setPen(QPen(GLASS_EDGE, 1))
+            p.setBrush(g)
+            p.drawRoundedRect(r, radius, radius)
+            p.setPen(QPen(GLASS_HI, 1))
+            p.drawLine(QPointF(r.left() + radius, r.top() + 1), QPointF(r.right() - radius, r.top() + 1))
+        else:
+            p.setPen(Qt.NoPen)
+            p.setBrush(bg)
+            p.drawRoundedRect(r, radius, radius)
         p.setPen(fg)
         p.setFont(f)
-        p.drawText(r, Qt.AlignCenter, text)
+        p.drawText(QRect(x, y, w, h), Qt.AlignCenter, text)
         return w
+
+    def _play_button(self, p, pr):
+        c = QPointF(pr.center())
+        rad = max(16.0, min(24.0, pr.height() * 0.16))
+        circle = QRectF(c.x() - rad, c.y() - rad, 2 * rad, 2 * rad)
+        p.setPen(QPen(GLASS_EDGE, 1))
+        p.setBrush(GLASS_DARK)
+        p.drawEllipse(circle)
+        p.setPen(QPen(GLASS_HI, 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawArc(circle.adjusted(1, 1, -1, -1), 40 * 16, 100 * 16)
+        k = rad / 24.0
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor('#ffffff'))
+        p.drawPolygon(QPolygonF([QPointF(c.x() - 6 * k + 1, c.y() - 8 * k), QPointF(c.x() - 6 * k + 1, c.y() + 8 * k),
+                                 QPointF(c.x() + 8 * k + 1, c.y())]))
+
+    def _star(self, p, cx, cy, size, color):
+        """线条五角星（收藏）。"""
+        import math
+        pts = []
+        for i in range(10):
+            ang = -math.pi / 2 + i * math.pi / 5
+            rr = size / 2 if i % 2 == 0 else size / 4.6
+            pts.append(QPointF(cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+        p.setPen(QPen(color, 1.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(QColor(color.red(), color.green(), color.blue(), 70))
+        p.drawPolygon(QPolygonF(pts))
 
     def _paint_card(self, p, rect, c, selected, hover):
         r = rect.adjusted(6, 6, -6, -6)
-        p.setPen(Qt.NoPen)
+        p.setPen(QPen(C_BORDER, 1))
         p.setBrush(C_BG_HOVER if hover or selected else C_BG)
-        p.drawRoundedRect(r, 8, 8)
-        poster_h = int(r.width() * 9 / 16)
-        pr = QRect(r.x(), r.y(), r.width(), poster_h)
-        self._poster(p, pr, c, 8)
+        p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        ip = 6
+        poster_h = int((r.width() - 2 * ip) * 9 / 16)
+        pr = QRect(r.x() + ip, r.y() + ip, r.width() - 2 * ip, poster_h)
+        self._poster(p, pr, c, 5)
+        if hover:
+            self._play_button(p, pr)
 
         # 几杀角标
         kc = badge_color(c)
-        self._pill(p, pr.x() + 8, pr.y() + 8, badge_text(c), kc,
-                   QColor('#1a1200') if c.kills == 5 else QColor('#ffffff'))
-        # 收藏
+        self._pill(p, pr.x() + 8, pr.y() + 8, badge_text(c), kc, QColor('#ffffff'), h=22, glass=True)
+        # 收藏（封面右上）
         if c.path in self.model.favs:
-            p.setPen(QColor('#f5c451'))
-            p.setFont(self.f_title)
-            p.drawText(QRect(pr.right() - 30, pr.y() + 4, 26, 24), Qt.AlignCenter, '★')
+            self._star(p, pr.right() - 16, pr.y() + 19, 16, QColor('#f5c451'))
         # 时长
         dur = data.fmt_dur(c.duration_s)
         w = 0
         if dur:
             fm = QFontMetrics(self.f_small)
-            w = fm.horizontalAdvance(dur) + 12
-            self._pill(p, pr.right() - w - 6, pr.bottom() - 26, dur, QColor(0, 0, 0, 170),
-                       font=self.f_small, h=20)
+            w = fm.horizontalAdvance(dur) + 14
+            self._pill(p, pr.right() - w - 6, pr.bottom() - 26, dur, GLASS_DARK,
+                       font=self.f_small, h=20, glass=True)
         # 已上传云空间
         if getattr(c, 'uploaded', False):
             fm = QFontMetrics(self.f_small)
-            uw = fm.horizontalAdvance('已上云') + 12
-            self._pill(p, pr.right() - w - uw - 12, pr.bottom() - 26, '已上云', QColor(30, 120, 200, 200),
-                       font=self.f_small, h=20)
+            uw = fm.horizontalAdvance('已上云') + 14
+            self._pill(p, pr.right() - w - uw - 12, pr.bottom() - 26, '已上云', QColor(40, 120, 190, 150),
+                       font=self.f_small, h=20, glass=True)
 
         # 文字区
         tx = r.x() + 10
@@ -209,7 +253,7 @@ class ClipDelegate(QStyledItemDelegate):
             txt = ('胜 ' if c.won else '负 ') + c.score
             res_w = QFontMetrics(self.f_small).horizontalAdvance(txt) + 14
             self._pill(p, r.right() - 10 - res_w, y + 1, txt,
-                               QColor(61, 220, 151, 40) if c.won else QColor(255, 107, 107, 40),
+                               QColor(76, 195, 138, 38) if c.won else QColor(242, 125, 138, 38),
                                C_WIN if c.won else C_LOSE, self.f_small, 20)
         p.setFont(self.f_title)
         p.setPen(C_TEXT)
@@ -229,15 +273,15 @@ class ClipDelegate(QStyledItemDelegate):
                    fm2.elidedText(sub, Qt.ElideRight, tw))
 
         if selected:
-            p.setPen(QPen(C_RED, 2))
+            p.setPen(QPen(C_RED, 1))
             p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 8, 8)
+            p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
     def _paint_row(self, p, rect, c, selected, hover):
         r = rect.adjusted(6, 3, -6, -3)
-        p.setPen(Qt.NoPen)
+        p.setPen(QPen(C_BORDER, 1))
         p.setBrush(C_BG_HOVER if hover or selected else C_BG)
-        p.drawRoundedRect(r, 6, 6)
+        p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         ph = r.height() - 10
         pr = QRect(r.x() + 5, r.y() + 5, int(ph * 16 / 9), ph)
         self._poster(p, pr, c, 4)
@@ -254,12 +298,12 @@ class ClipDelegate(QStyledItemDelegate):
             (c.mode, 80, C_SUB, self.f_sub),
         ]
         kc = badge_color(c)
-        fg = QColor('#1a1200') if c.kills == 5 else QColor('#fff')
+        fg = QColor('#ffffff')
         need = 86 + sum(w for _, w, _, _ in cols) + 34
         if x + need <= r.right():
             # 宽：一行排开
             cy = r.y() + (r.height() - 22) // 2
-            bw = self._pill(p, x, cy, badge_text(c), kc, fg, h=22)
+            bw = self._pill(p, x, cy, badge_text(c), kc, fg, h=22, glass=True)
             x += max(bw, 76) + 10
             for text, w, col, f in cols:
                 p.setFont(f)
@@ -272,7 +316,7 @@ class ClipDelegate(QStyledItemDelegate):
             # 窄：两行，信息一个不少
             right = r.right() - 34
             mid = r.y() + r.height() // 2
-            bw = self._pill(p, x, mid - 24, badge_text(c), kc, fg, font=self.f_small, h=20)
+            bw = self._pill(p, x, mid - 24, badge_text(c), kc, fg, font=self.f_small, h=20, glass=True)
             x1 = x + bw + 8
             fmt = QFontMetrics(self.f_title)
             fms = QFontMetrics(self.f_sub)
@@ -297,13 +341,11 @@ class ClipDelegate(QStyledItemDelegate):
             p.drawText(QRect(x, mid + 2, max(0, right2 - x), 24), Qt.AlignLeft | Qt.AlignVCenter,
                        fms.elidedText(line2, Qt.ElideRight, max(0, right2 - x)))
         if c.path in self.model.favs:
-            p.setPen(QColor('#f5c451'))
-            p.setFont(self.f_title)
-            p.drawText(QRect(r.right() - 30, r.y(), 26, r.height()), Qt.AlignCenter, '★')
+            self._star(p, r.right() - 17, r.center().y(), 16, QColor('#f5c451'))
         if selected:
-            p.setPen(QPen(C_RED, 2))
+            p.setPen(QPen(C_RED, 1))
             p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 6, 6)
+            p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
 
 
 class ClipView(QListView):
@@ -349,7 +391,7 @@ class ClipView(QListView):
         cols = max(1, avail // self.MIN_CARD)
         w = max(160, avail // cols)
         fm = QFontMetrics(self.font())
-        h = int((w - 12) * 9 / 16) + 12 + fm.height() * 2 + 30
+        h = int((w - 24) * 9 / 16) + 18 + fm.height() * 2 + 30
         return QSize(w, h)
 
     def _relayout(self, force=False, vw=None):

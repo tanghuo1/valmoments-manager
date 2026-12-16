@@ -45,7 +45,7 @@ def shot_dir():
 
 
 # ------------------------------------------------------------------ 图标（自己画，不依赖图片文件）
-def icon(kind, color='#ece8e1', size=40):
+def icon(kind, color='#f2f2f2', size=40):
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
@@ -180,7 +180,7 @@ class PosterView(QLabel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAlignment(Qt.AlignCenter)
-        self.setStyleSheet('background:#000; color:#8a96a3; font-size:15px;')
+        self.setStyleSheet('background:#000; color:#9a9a9a; font-size:15px;')
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self._pm = None
         self._hint = '在左边选一个视频'
@@ -201,9 +201,13 @@ class PosterView(QLabel):
             p.setRenderHint(QPainter.Antialiasing)
             r = min(pm.width(), pm.height()) * 0.09
             cx, cy = pm.width() / 2, pm.height() / 2
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(0, 0, 0, 150))
+            p.setPen(QPen(QColor(255, 255, 255, 38), 1))
+            p.setBrush(QColor(26, 28, 32, 130))
             p.drawEllipse(QPointF(cx, cy), r, r)
+            p.setPen(QPen(QColor(255, 255, 255, 56), 1))
+            p.setBrush(Qt.NoBrush)
+            p.drawArc(QRectF(cx - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2), 40 * 16, 100 * 16)
+            p.setPen(Qt.NoPen)
             p.setBrush(QColor('#ffffff'))
             p.drawPolygon(QPolygonF([QPointF(cx - r * .3, cy - r * .45), QPointF(cx - r * .3, cy + r * .45),
                                      QPointF(cx + r * .5, cy)]))
