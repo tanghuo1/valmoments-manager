@@ -41,7 +41,7 @@ else:
     from .upload_ui import UploadPage, LanzouCard, web_login
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.14'
+VERSION = '0.15'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 

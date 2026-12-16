@@ -381,10 +381,14 @@ class Lanzou:
         from requests_toolbelt import MultipartEncoder, MultipartEncoderMonitor
         if 'phpdisk_info' not in self.s.cookies:
             raise NeedLogin('没有登录')
+        size = os.path.getsize(path)
         with open(path, 'rb') as f:
-            enc = MultipartEncoder({'task': '1', 'vie': '2', 've': '2', 'id': 'WU_FILE_0',
-                                    'folder_id_bb_n': str(folder_id), 'name': name,
-                                    'upload_file': (name, f, 'application/octet-stream')})
+            # 蓝奏网页版现在用 html5up.php（fileup.php 已 404），字段照网页上传器填
+            enc = MultipartEncoder([('task', '1'), ('vie', '2'), ('ve', '2'), ('id', 'WU_FILE_0'),
+                                    ('name', name), ('type', 'application/x-zip-compressed'),
+                                    ('lastModifiedDate', time.strftime('%a %b %d %Y %H:%M:%S GMT+0800 (中国标准时间)')),
+                                    ('size', str(size)), ('folder_id_bb_n', str(folder_id)),
+                                    ('upload_file', (name, f, 'application/x-zip-compressed'))])
 
             def cb(mon):
                 if cancel and cancel():
@@ -392,13 +396,13 @@ class Lanzou:
                 if progress:
                     progress(mon.bytes_read / max(1, mon.len))
             mon = MultipartEncoderMonitor(enc, cb)
-            r = self.s.post(self.PC + '/fileup.php', data=mon, headers={'Content-Type': mon.content_type},
+            url = self.PC + '/html5up.php' + (('?uid=' + self._uid()) if self._uid() else '')
+            r = self.s.post(url, data=mon, headers={'Content-Type': mon.content_type,
+                                                    'Origin': self.PC, 'Referer': self.PC + '/mydisk.php'},
                             timeout=(20, 3600))
         try:
             j = r.json()
         except ValueError:
-            if '登录' in r.text:
-                raise NeedLogin('登录已失效')
             applog.log.warning('上传返回（%d）：%s', r.status_code, re.sub(r'\s+', ' ', r.text)[:300])
             raise LanzouError('上传返回了看不懂的内容')
         if str(j.get('zt')) != '1':
