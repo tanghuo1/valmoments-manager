@@ -269,6 +269,7 @@ def _db_clips(force=False):
                     continue
                 for m in value:
                     if isinstance(m, dict):
+                        _note_fields(m)
                         n_m += 1
                         n_v += len(m.get('videos') or [])
                         newest = max(newest, int(m.get('matches_time') or 0))
@@ -283,6 +284,23 @@ def _db_clips(force=False):
                 clips.append(c)
     _db_cache.update(t=time.time(), clips=clips, errors=errors, dbs=dbs)
     return clips
+
+
+_fields = {'match': set(), 'video': set(), 'urls': {}}
+
+
+def _note_fields(m):
+    """记下记录里出现过的字段和网络链接（看有没有云空间的线索）。"""
+    _fields['match'].update(k for k in m.keys())
+    for v in m.get('videos') or []:
+        if not isinstance(v, dict):
+            continue
+        _fields['video'].update(v.keys())
+        for k, val in v.items():
+            if isinstance(val, str) and val.lower().startswith(('http://', 'https://')):
+                host = urlparse(val).netloc
+                key = '%s → %s' % (k, host)
+                _fields['urls'][key] = _fields['urls'].get(key, 0) + 1
 
 
 def _merge(store, m):
@@ -461,6 +479,15 @@ def report_text():
     L.append('  只在硬盘上找到、记录里没有的视频：%d 个' % len(r['disk_only']))
     L.append('  最新的视频：%s' % (r['newest'] or '无'))
     L.append('  记录里的类型：' + '，'.join('%s %d' % kv for kv in r['types']))
+    L.append('')
+    L.append('【记录字段（排查云空间用）】')
+    L.append('  对局字段：' + ', '.join(sorted(_fields['match'])))
+    L.append('  视频字段：' + ', '.join(sorted(_fields['video'])))
+    if _fields['urls']:
+        for k, n in sorted(_fields['urls'].items(), key=lambda kv: -kv[1]):
+            L.append('  网络链接：%s（%d 个）' % (k, n))
+    else:
+        L.append('  网络链接：没有')
     if r['multi']:
         L.append('')
         L.append('【五杀】')

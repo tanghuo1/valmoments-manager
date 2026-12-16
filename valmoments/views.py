@@ -62,8 +62,6 @@ class ClipModel(QAbstractListModel):
             return c
         if role == Qt.DisplayRole:
             return c.name
-        if role == Qt.ToolTipRole:
-            return c.path
         return None
 
     def clip(self, row):

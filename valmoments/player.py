@@ -256,6 +256,7 @@ class Player(QWidget):
         hl.setSpacing(2)
         self.title = QLabel('无畏契约精彩瞬间')
         self.title.setObjectName('playerTitle')
+        self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.btn_fav = QPushButton('☆ 收藏')
         self.btn_fav.setObjectName('ghost')
         self.btn_fav.setCursor(Qt.PointingHandCursor)
@@ -370,6 +371,7 @@ class Player(QWidget):
         r2.addWidget(self.vol)
         r2.addWidget(self.vol_lbl)
         r2.addWidget(self.btn_full)
+        self.bar.setMinimumWidth(300)   # 按钮会随宽度自动隐藏，不让控制条把播放器撑宽
         bl = QVBoxLayout(self.bar)
         bl.setContentsMargins(0, 0, 0, 0)
         bl.setSpacing(0)
@@ -407,9 +409,10 @@ class Player(QWidget):
         w = self.width()
         # 播放器窄的时候少放几个按钮，免得挤在一起（快捷键照样能用）
         for btn, need in ((self.btn_fprev, 760), (self.btn_fnext, 760), (self.btn_back, 680),
-                          (self.btn_fwd, 680), (self.btn_loop, 600), (self.btn_shot, 560)):
+                          (self.btn_fwd, 680), (self.btn_loop, 600), (self.btn_shot, 560),
+                          (self.btn_auto, 500), (self.vol_lbl, 470), (self.btn_speed, 440)):
             btn.setVisible(w >= need)
-        self.vol.setFixedWidth(90 if w >= 640 else 60)
+        self.vol.setFixedWidth(90 if w >= 640 else 56)
 
     # ------------------------------------------------------------ 事件
     def _over_video(self):

@@ -29,7 +29,7 @@ else:
     from .views import ClipView, badge_text
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.4'
+VERSION = '0.5'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -316,6 +316,14 @@ class SettingsPage(QScrollArea):
         self.report.setPlainText('正在扫描…' if scanning else data.report_text())
 
 
+def _shrinkable(cb):
+    """下拉框可以被挤窄（不按最长的选项撑宽），这样视频墙和播放器之间的分割条能自由拖。"""
+    cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    cb.setMinimumContentsLength(4)
+    cb.setMinimumWidth(72)
+    cb.view().setMinimumWidth(170)
+
+
 def open_dir(d):
     if sys.platform.startswith('win'):
         os.startfile(d)
@@ -397,21 +405,22 @@ class Main(QMainWindow):
         self.cb_type = QComboBox()
         for k, label in TYPES:
             self.cb_type.addItem(label, k)
-        self.cb_type.setMinimumWidth(120)
+        _shrinkable(self.cb_type)
         self.cb_type.setToolTip('按几杀 / 集锦类型筛选')
         self.cb_type.currentIndexChanged.connect(self.apply_filters)
         self.cb_time = QComboBox()
-        self.cb_time.setMinimumWidth(120)
+        _shrinkable(self.cb_time)
         self.cb_time.setToolTip('按日期筛选')
         self._fill_times([])
         self.cb_time.currentIndexChanged.connect(self.apply_filters)
-        self.search.setMinimumWidth(160)
+        self.search.setMinimumWidth(120)
         self.cb_sort = QComboBox()
         for k, label in SORTS:
             self.cb_sort.addItem(label, k)
         self.cb_sort.setCurrentIndex(max(0, [k for k, _ in SORTS].index(self.cfg['sort'])
                                          if self.cfg['sort'] in [k for k, _ in SORTS] else 0))
         self.cb_sort.currentIndexChanged.connect(self._sort_changed)
+        _shrinkable(self.cb_sort)
         self.btn_grid = QPushButton('卡片')
         self.btn_list = QPushButton('列表')
         vg = QButtonGroup(self)
@@ -528,6 +537,9 @@ class Main(QMainWindow):
         self.split.setStretchFactor(1, 2)
         self.split.setSizes([820, 560])
         self.split.setChildrenCollapsible(False)
+        self.split.setHandleWidth(6)
+        center.setMinimumWidth(420)
+        self.player.setMinimumWidth(380)
 
         self.settings = SettingsPage(self)
         self.settings.rescanRequested.connect(self.rescan)
@@ -579,7 +591,7 @@ class Main(QMainWindow):
         cb.addItem(first, '')
         for i in items:
             cb.addItem(i, i)
-        cb.setMinimumWidth(120)
+        _shrinkable(cb)
         cb.currentIndexChanged.connect(self.apply_filters)
         return cb
 
@@ -1007,24 +1019,25 @@ class Main(QMainWindow):
     # ------------------------------------------------------------ 其他
     def _fullscreen(self, on):
         """全屏：主窗口全屏，只留播放器（画面不离开原来的框，不会拆成独立窗口）。"""
+        # 直接切换窗口状态（不经过「还原」），避免退出全屏时窗口先缩小再放大
+        self.setUpdatesEnabled(False)
         if on:
-            self._fs_state = (self.isMaximized(), self.split.sizes())
+            st = self.windowState() & ~Qt.WindowFullScreen & ~Qt.WindowMinimized
+            self._fs_state = (st, self.split.sizes())
             self.side.hide()
             self.center.hide()
             self.status.hide()
-            self.showFullScreen()
+            self.setWindowState(st | Qt.WindowFullScreen)
         else:
+            st, sizes = self._fs_state or (Qt.WindowNoState, None)
+            self.setWindowState(st)
             self.side.show()
             self.center.show()
             self.status.show()
-            maxed, sizes = self._fs_state or (False, None)
-            if maxed:
-                self.showMaximized()
-            else:
-                self.showNormal()
             if sizes:
-                QTimer.singleShot(0, lambda: self.split.setSizes(sizes))
+                self.split.setSizes(sizes)
             self._fs_state = None
+        QTimer.singleShot(30, lambda: self.setUpdatesEnabled(True))
 
     def _restore_geometry(self):
         g = self.cfg.get('geometry')
@@ -1100,7 +1113,8 @@ QScrollBar::add-line, QScrollBar::sub-line { height:0; width:0; }
 QScrollBar::add-page, QScrollBar::sub-page { background:transparent; }
 QScrollBar:horizontal { background:transparent; height:10px; margin:2px; }
 QScrollBar::handle:horizontal { background:#2a3a48; border-radius:4px; min-width:40px; }
-QSplitter::handle { background:#1b2834; width:1px; }
+QSplitter::handle { background:#0f1923; border-left:1px solid #1b2834; }
+QSplitter::handle:hover { background:#ff4655; }
 QStatusBar { background:#0b131b; color:#8a96a3; border-top:1px solid #1b2834; }
 QStatusBar QLabel { background:transparent; }
 QMenu { background:#16222e; border:1px solid #243441; padding:4px; }
