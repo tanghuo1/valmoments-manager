@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -53,3 +56,12 @@ jobs:
           name: ValMoments_Setup_${{ steps.ver.outputs.version }}
           path: Output/*.exe
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: 无畏契约精彩瞬间管理器 v${{ steps.ver.outputs.version }}
+          body: 下载下面的 ValMoments_Setup_${{ steps.ver.outputs.version }}.exe，双击安装即可（覆盖安装会保留收藏和设置）。
+          files: Output/*.exe
+          make_latest: true
