@@ -26,6 +26,8 @@ if __package__ in (None, ''):
     from valmoments import applog
     from valmoments.icons import svg_pixmap, svg_icon
     from valmoments import titlebar
+    from valmoments import share
+    from valmoments.upload_ui import UploadPage, LanzouCard, web_login
 else:
     from . import data
     from .player import Player, shot_dir
@@ -35,9 +37,11 @@ else:
     from . import applog
     from .icons import svg_pixmap, svg_icon
     from . import titlebar
+    from . import share
+    from .upload_ui import UploadPage, LanzouCard, web_login
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.12'
+VERSION = '0.13'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -65,6 +69,12 @@ def load_cfg():
     c.setdefault('autoplay', True)
     c.setdefault('auto_next', False)
     c.setdefault('native_titlebar', False)
+    c.setdefault('share_links', {})
+    c.setdefault('lanzou_user', '')
+    c.setdefault('lanzou_pwd', '')
+    c.setdefault('lanzou_cookie', '')
+    c.setdefault('lanzou_folder', -1)
+    c.setdefault('lanzou_share_pwd', '')
     return c
 
 
@@ -98,6 +108,7 @@ NAV_ICONS = {
     'other': ('folder', '#bdbdbd', '#333333'),
     'replays': ('history', '#5ccb96', '#21382c'),
     'settings': ('settings', '#bdbdbd', '#333333'),
+    'uploads': ('upload', '#7fb0e8', '#26384c'),
 }
 
 
@@ -329,6 +340,12 @@ class SettingsPage(QScrollArea):
         grid.setColumnStretch(3, 1)
         c.addLayout(grid)
 
+        # ---- 蓝奏云
+        c = self._card(lay, '蓝奏云（生成下载链接）', '上传前把视频压到 100MB 以内，打成 zip 传到你的蓝奏云，'
+                       '生成的链接手机、电脑任何浏览器都能下载。')
+        self.lanzou = LanzouCard(main, c)
+        self.lanzou_frame = c.parentWidget()
+
         # ---- 日志
         c = self._card(lay, '日志', '扫描结果、播放出错等会自动记到日志里，一天一个文件，保留 30 天。遇到问题时把日志导出发给 Hark。')
         self.log_path = QLabel(applog.log_dir())
@@ -514,6 +531,7 @@ class Main(QMainWindow):
         self._add_nav_header('游戏数据')
         self._add_nav('replays', '对局回放')
         self._add_nav_header('其他')
+        self._add_nav('uploads', '上传任务')
         self._add_nav('settings', '设置')
         self.nav.currentItemChanged.connect(self._nav_changed)
         sl.addWidget(self.nav, 1)
@@ -597,6 +615,13 @@ class Main(QMainWindow):
         sgl.addWidget(self.btn_grid)
         sgl.addWidget(self.btn_list)
         top.addWidget(seg)
+        self.btn_upload = QPushButton('上传')
+        self.btn_upload.setObjectName('upload')
+        self.btn_upload.setIcon(svg_icon('upload', '#f2f2f2', 16))
+        self.btn_upload.setCheckable(True)
+        self.btn_upload.setToolTip('多选视频，压缩后上传蓝奏云并生成下载链接')
+        self.btn_upload.toggled.connect(self._pick_mode)
+        top.addWidget(self.btn_upload)
         # 筛选：固定一行。放不下时不换行也不挤，左右滑动（滚轮 / 两端箭头），拖播放器时这一行不动
         self.filter_box = ScrollStrip(margins=(12, 0, 12, 6), spacing=8)
         frow = self.filter_box
@@ -623,6 +648,30 @@ class Main(QMainWindow):
         mb.addStretch()
         self.match_bar.hide()
 
+        # 多选上传提示条
+        self.pick_bar = QFrame()
+        self.pick_bar.setObjectName('pickBar')
+        pb = QHBoxLayout(self.pick_bar)
+        pb.setContentsMargins(12, 6, 8, 6)
+        pb.setSpacing(6)
+        self.pick_lbl = QLabel('')
+        pb.addWidget(self.pick_lbl, 1)
+        for text, fn in (('全选', self._pick_all), ('全不选', lambda: self.view.set_picked([])),
+                         ('取消', lambda: self.btn_upload.setChecked(False))):
+            b = QPushButton(text)
+            b.setObjectName('chip')
+            b.clicked.connect(fn)
+            pb.addWidget(b)
+        self.pick_next = QPushButton('下一步')
+        self.pick_next.setObjectName('primary')
+        self.pick_next.clicked.connect(self._pick_next)
+        pb.addWidget(self.pick_next)
+        self.pick_wrap = QWidget()
+        pw = QVBoxLayout(self.pick_wrap)
+        pw.setContentsMargins(12, 0, 12, 6)
+        pw.addWidget(self.pick_bar)
+        self.pick_wrap.hide()
+
         # ---------------- 视频墙
         self.view = ClipView(self.thumbs)
         self.view.model_.favs = self.favs
@@ -631,6 +680,7 @@ class Main(QMainWindow):
         self.view.doubleClicked.connect(lambda *_: self.player.toggle_fullscreen())
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.clip_menu)
+        self.view.pickedChanged.connect(self._picked_changed)
         self._sel_timer = QTimer(self, singleShot=True, interval=180)   # 键盘快速翻时不每个都去开视频
         self._sel_timer.timeout.connect(self._open_current)
 
@@ -679,6 +729,7 @@ class Main(QMainWindow):
         cl.addLayout(top)
         cl.addWidget(self.filter_box)
         cl.addWidget(self.match_bar)
+        cl.addWidget(self.pick_wrap)
         cl.addWidget(self.center_stack, 1)
 
         # ---------------- 播放器
@@ -706,12 +757,21 @@ class Main(QMainWindow):
         center.setMinimumWidth(480)
         self.player.setMinimumWidth(380)
 
+        self.share_mgr = share.ShareManager(self)
+        self.share_mgr.finished.connect(self._share_finished)
+        self.share_mgr.changed.connect(lambda *_: self._upload_count())
+        self.share_mgr.needLogin.connect(self._need_login)
+        self._asking_login = False
+        self.view.model_.shared = self.share_mgr.shared_paths()
         self.settings = SettingsPage(self)
         self.settings.rescanRequested.connect(self.rescan)
         self.settings.back.connect(lambda: self.nav.setCurrentItem(self._nav_items['all']))
+        self.upload_page = UploadPage(self, self.share_mgr)
+        self.upload_page.back.connect(lambda: self.nav.setCurrentItem(self._nav_items['all']))
         self.root_stack = QStackedWidget()
         self.root_stack.addWidget(self.split)
         self.root_stack.addWidget(self.settings)
+        self.root_stack.addWidget(self.upload_page)
 
         root = QWidget()
         rlay = QHBoxLayout(root)
@@ -862,6 +922,12 @@ class Main(QMainWindow):
             return
         key = cur.data(Qt.UserRole)
         if key is None:
+            return
+        if key == 'uploads':
+            self.player.pause()
+            self.root_stack.setCurrentWidget(self.upload_page)
+            if self.upload_page.mode != 'confirm':
+                self.upload_page.show_tasks()
             return
         if key == 'settings':
             self.player.pause()
@@ -1085,6 +1151,16 @@ class Main(QMainWindow):
         if c.match_id:
             m.addAction('只看这一场的视频', lambda: self._only_match(c.match_id))
         m.addSeparator()
+        links = self.share_mgr.cached(c)
+        if links:
+            m.addAction('复制下载链接', lambda: (QApplication.clipboard().setText(share.links_text(links)),
+                                            self.status.showMessage('下载链接已复制', 5000)))
+            m.addAction('重新生成下载链接…', lambda: self.upload_confirm([c]))
+        else:
+            m.addAction('生成下载链接…', lambda: self.upload_confirm([c]))
+        if self.view.pick_mode and len(self.view.picked) > 1:
+            m.addAction('上传已选的 %d 个…' % len(self.view.picked), self._pick_next)
+        m.addSeparator()
         m.addAction('在文件夹中显示', lambda: reveal(c.path))
         m.addAction('复制到…（文件名带几杀）', lambda: self.copy_clip(c))
         m.addAction('复制文件路径', lambda: QApplication.clipboard().setText(c.path))
@@ -1096,6 +1172,88 @@ class Main(QMainWindow):
         m.addSeparator()
         m.addAction('删除到回收站…', lambda: self.trash(c))
         m.exec(self.view.viewport().mapToGlobal(pos))
+
+    # ------------------------------------------------------------ 上传 / 下载链接
+    def save(self):
+        save_cfg(self.cfg)
+
+    def _pick_mode(self, on):
+        self.view.set_pick_mode(on)
+        self.pick_wrap.setVisible(on)
+        if on:
+            self._sel_timer.stop()
+            cur = self.view.current_clip()
+            if cur is not None:
+                self.view.set_picked([cur.path])
+
+    def _picked_changed(self, n):
+        self.pick_lbl.setText('已选 %d 个 · 点视频勾选，按住 Shift 连选' % n if n else
+                              '点视频勾选要上传的，按住 Shift 可以连选')
+        self.pick_next.setEnabled(n > 0)
+        self.pick_next.setText('下一步（%d）' % n if n else '下一步')
+
+    def _pick_all(self):
+        self.view.set_picked(c.path for c in self.view.model_.items)
+
+    def _pick_next(self):
+        paths = self.view.picked
+        clips = [c for c in self.view.model_.items if c.path in paths]
+        if clips:
+            self.upload_confirm(clips)
+
+    def upload_confirm(self, clips):
+        self.player.pause()
+        self.upload_page.confirm(clips)
+        self.nav.blockSignals(True)
+        self.nav.setCurrentItem(self._nav_items['uploads'])
+        self.nav.blockSignals(False)
+        self.root_stack.setCurrentWidget(self.upload_page)
+        self.btn_upload.setChecked(False)
+
+    def goto_settings_lanzou(self):
+        self.nav.setCurrentItem(self._nav_items['settings'])
+        QTimer.singleShot(50, lambda: self.settings.ensureWidgetVisible(self.settings.lanzou_frame))
+        self.status.showMessage('先在这里填蓝奏云账号密码', 6000)
+
+    def _need_login(self, msg):
+        if self._asking_login:
+            return
+        self._asking_login = True
+        try:
+            if QMessageBox.question(self, '蓝奏云需要登录',
+                                    '蓝奏云登录失效了，自动重新登录也没成功（%s）。\n\n现在打开登录页重新登录吗？登录后失败的任务会自动重试。' % msg
+                                    ) == QMessageBox.Yes:
+                ck = web_login(self)
+                if ck:
+                    self.cfg['lanzou_cookie'] = share.protect(json.dumps(ck))
+                    self.share_mgr._lz = None
+                    save_cfg(self.cfg)
+                    QTimer.singleShot(300, self._retry_login_failed)
+        finally:
+            self._asking_login = False
+
+    def _retry_login_failed(self):
+        for t in self.share_mgr.tasks:
+            if t.state == 'fail' and '登录' in (t.error or ''):
+                self.share_mgr.retry(t)
+
+    def _upload_count(self):
+        n = sum(1 for t in self.share_mgr.tasks if t.state in ('wait', 'encode', 'upload'))
+        self._nav_items['uploads'].setData(Qt.UserRole + 2, n or None)
+
+    def _share_finished(self, t):
+        save_cfg(self.cfg)
+        self._upload_count()
+        if t.state == 'done':
+            self.view.model_.shared = self.share_mgr.shared_paths()
+            self.view.model_.refresh_row(t.clip.path)
+            if not self.share_mgr.busy():
+                done = [x for x in self.share_mgr.tasks if x.state == 'done']
+                if len(done) == 1:
+                    QApplication.clipboard().setText(share.links_text(done[0].links))
+                    self.status.showMessage('上传完成，下载链接已复制', 8000)
+                else:
+                    self.status.showMessage('全部上传完成，可在「上传任务」里复制链接', 8000)
 
     def toggle_fav(self, c):
         if c.path in self.favs:
@@ -1300,6 +1458,13 @@ class Main(QMainWindow):
             self.split.setSizes(s)
 
     def closeEvent(self, e):
+        if self.share_mgr.busy() and QMessageBox.question(
+                self, '还在上传', '还有视频在压缩或上传，退出会中断。确定退出？') != QMessageBox.Yes:
+            e.ignore()
+            return
+        for t in self.share_mgr.tasks:
+            if t.state in ('wait', 'encode', 'upload'):
+                self.share_mgr.cancel(t)
         if self.player.is_fullscreen():
             self.player.set_fullscreen(False)
         self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
@@ -1407,6 +1572,25 @@ QLabel#mono { color:#d0d0d0; background:#232323; border:1px solid #383838; borde
 QPushButton#primary { background:#c42b3c; border-color:#c42b3c; color:#fff; font-weight:600; padding:7px 18px; }
 QPushButton#primary:hover { background:#d63648; border-color:#d63648; }
 QPushButton#primary:disabled { background:#4a2a2e; border-color:#4a2a2e; color:#b09a9c; }
+QPushButton#upload { padding:5px 14px; }
+QPushButton#upload:checked { background:#c42b3c; border-color:#c42b3c; color:#fff; font-weight:600; }
+QFrame#pickBar { background:#2f2a2b; border:1px solid #4a3236; border-radius:6px; }
+QFrame#pickBar QLabel { background:transparent; color:#e8e8e8; }
+QWidget#uploadPage, QWidget#upBody { background:#272727; }
+QFrame#upRow { background:#2b2b2b; border:1px solid #383838; border-radius:8px; }
+QFrame#upRow QLabel { background:transparent; }
+QLabel#upThumb { background:#1f1f1f; border-radius:5px; color:#8a8a8a; }
+QLabel#upTitle { font-size:14px; font-weight:600; }
+QLabel#upStatus { color:#cfcfcf; }
+QLabel#upStatus[state="done"] { color:#4cc38a; }
+QLabel#upStatus[state="fail"] { color:#f27d8a; }
+QLabel#upStatus[state="cancel"] { color:#9a9a9a; }
+QLabel[warn="true"] { color:#f5c451; }
+QProgressBar { background:#3a3a3a; border:none; border-radius:2px; }
+QProgressBar::chunk { background:#ff4655; border-radius:2px; }
+QProgressBar[phase="up"]::chunk { background:#4cc38a; }
+QFrame#upFoot { background:#2b2b2b; border:1px solid #383838; border-radius:8px; }
+QFrame#upFoot QLabel { background:transparent; }
 QWidget#playerBar { background:#232323; }
 QPushButton#tool { background:transparent; border:1px solid transparent; border-radius:7px; padding:4px 6px; color:#e8e8e8; }
 QPushButton#tool:hover { background:rgba(255,255,255,0.10); }
@@ -1469,6 +1653,22 @@ def main():
                 res['ok'] = False
 
         def step1():
+            ff = share.ffmpeg_path()
+            chk('ffmpeg %s' % ff, bool(ff))
+            try:
+                import requests_toolbelt  # noqa: F401
+                chk('requests_toolbelt', True)
+            except Exception as ex:
+                chk('requests_toolbelt %s' % ex, False)
+            if ff:
+                chk('编码器 %s' % share.detect_encoder(ff), True)
+            try:
+                from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: F401
+                chk('网页登录组件', True)
+            except Exception as ex:
+                chk('网页登录组件 %s' % ex, False)
+            pl = share.plan_for(157, 316_000_000, 1080, 60)
+            chk('分档 %s' % pl, pl['mode'] == 'encode' and pl['height'] == 1080)
             scr = w.screen() or QApplication.primaryScreen()
             chk('最大化不盖任务栏 %s in %s' % (w.geometry(), scr.availableGeometry()),
                 scr.availableGeometry().adjusted(-2, -2, 2, 2).contains(w.geometry()) or not w.custom_title)

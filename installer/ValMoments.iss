@@ -38,6 +38,7 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 [InstallDelete]
 ; 覆盖安装前清掉旧程序文件，避免旧版本残留的库和新版本冲突（不影响用户数据）
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\ffmpeg"
 
 [Files]
 Source: "..\dist\ValMoments\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

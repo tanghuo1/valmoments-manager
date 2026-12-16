@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """视频墙：虚拟化的列表模型 + 自绘卡片 / 列表行。几千个视频也只画看得见的那几个。"""
+import os
+
 from PySide6.QtCore import (QAbstractListModel, QEasingCurve, QModelIndex, QPoint, QPointF, QRect, QRectF, QSize, Qt,
                             QTimer, QVariantAnimation, Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
@@ -45,6 +47,7 @@ class ClipModel(QAbstractListModel):
         super().__init__(parent)
         self.items = []
         self.favs = set()
+        self.shared = set()       # 已生成下载链接的视频（normcase 路径）
         self.thumbs = thumbs
         self._rows_by_poster = {}
         thumbs.updated.connect(self._thumb_ready)
@@ -151,7 +154,10 @@ class ClipDelegate(QStyledItemDelegate):
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        selected = bool(option.state & QStyle.State_Selected)
+        if self.view.pick_mode:
+            selected = c.path in self.view.picked
+        else:
+            selected = bool(option.state & QStyle.State_Selected)
         hover = self.view.hover_level(index.row())
         rect, op = self.view.anim_rect(index.row(), option.rect)
         if op < 1.0:
@@ -218,6 +224,22 @@ class ClipDelegate(QStyledItemDelegate):
         p.drawText(QRect(x, y, w, h), Qt.AlignCenter, text)
         return w
 
+    def _pick_or_shared(self, p, x, y, c, h):
+        """多选时左上角画勾选框；平时，已生成过下载链接的画一个「已分享」。"""
+        if self.view.pick_mode:
+            on = c.path in self.view.picked
+            r = QRectF(x + 0.5, y + 0.5, h - 1, h - 1)
+            p.setPen(QPen(QColor(255, 255, 255, 200) if not on else C_RED, 1.4))
+            p.setBrush(C_RED if on else GLASS_DARK)
+            p.drawRoundedRect(r, 5, 5)
+            if on:
+                k = h / 22.0
+                p.setPen(QPen(QColor('#ffffff'), 2.0 * k, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                p.drawPolyline(QPolygonF([QPointF(x + 6 * k, y + 11.5 * k), QPointF(x + 9.5 * k, y + 15 * k),
+                                          QPointF(x + 16 * k, y + 7.5 * k)]))
+        elif os.path.normcase(c.path) in self.model.shared and h >= 20:
+            self._pill(p, x, y, '已分享', QColor(60, 150, 100, 160), font=self.f_small, h=h, glass=True)
+
     def _play_button(self, p, pr):
         c = QPointF(pr.center())
         rad = max(16.0, min(24.0, pr.height() * 0.16))
@@ -246,7 +268,7 @@ class ClipDelegate(QStyledItemDelegate):
         p.setBrush(QColor(color.red(), color.green(), color.blue(), 70))
         p.drawPolygon(QPolygonF(pts))
 
-    def _paint_card(self, p, rect, c, selected, hover):
+    def _paint_card(self, p, rect, c, selected, hover):  # noqa: C901
         """卡片：16:9 封面（左下徽章 / 右上时长 / 右下收藏星 / 悬停播放钮），
         下面三行：标题（英雄 几杀 · 地图）、模式 · 胜负 · KDA、日期。"""
         r = rect.adjusted(6, 6, -6, -6)
@@ -263,6 +285,7 @@ class ClipDelegate(QStyledItemDelegate):
             self._play_button(p, pr)
             p.setOpacity(o)
 
+        self._pick_or_shared(p, pr.x() + 8, pr.y() + 8, c, 22)
         # ① 徽章：左下，弱玻璃，颜色按几杀
         self._pill(p, pr.x() + 8, pr.bottom() - 31, badge_text(c), badge_color(c), QColor('#ffffff'),
                    h=24, glass=True)
@@ -364,6 +387,7 @@ class ClipDelegate(QStyledItemDelegate):
             dw = fm.horizontalAdvance(dur) + 10
             self._pill(p, pr.right() - dw - 3, pr.bottom() - 19, dur, GLASS_DARK, font=self.f_small, h=17,
                        glass=True, radius=4)
+        self._pick_or_shared(p, pr.x() + 4, pr.y() + 4, c, 18)
 
         x = pr.right() + 14
         fav = c.path in self.model.favs
@@ -401,6 +425,7 @@ class ClipDelegate(QStyledItemDelegate):
 class ClipView(QListView):
     """卡片墙 / 列表两种显示，卡片宽度随窗口自动铺满。"""
     activatedClip = Signal(object)
+    pickedChanged = Signal(int)
 
     MIN_CARD = 270
 
@@ -446,6 +471,10 @@ class ClipView(QListView):
         self._fade.valueChanged.connect(self._fade_step)
         self._fade.finished.connect(self._fade_done)
         self.model_.modelReset.connect(self._model_reset)
+        # 多选（上传用）：点一下勾选 / 取消，不打开播放器
+        self.pick_mode = False
+        self.picked = set()
+        self._pick_anchor = -1
         self.set_grid(True)
 
     def _model_reset(self):
@@ -483,6 +512,45 @@ class ClipView(QListView):
                 self.viewport().update(self.visualRect(ix).adjusted(-2, -2, 2, 2))
         if done:
             self._hover_timer.stop()
+
+    def set_pick_mode(self, on):
+        self.pick_mode = bool(on)
+        if not on:
+            self.picked.clear()
+        self._pick_anchor = -1
+        self.viewport().update()
+        self.pickedChanged.emit(len(self.picked))
+
+    def set_picked(self, paths):
+        self.picked = set(paths)
+        self.viewport().update()
+        self.pickedChanged.emit(len(self.picked))
+
+    def mousePressEvent(self, e):
+        if not self.pick_mode or e.button() != Qt.LeftButton:
+            return super().mousePressEvent(e)
+        ix = self.indexAt(e.position().toPoint())
+        if not ix.isValid():
+            return
+        row = ix.row()
+        if (e.modifiers() & Qt.ShiftModifier) and self._pick_anchor >= 0:
+            a, b = sorted((self._pick_anchor, row))
+            for r in range(a, b + 1):
+                self.picked.add(self.model_.clip(r).path)
+        else:
+            path = self.model_.clip(row).path
+            if path in self.picked:
+                self.picked.discard(path)
+            else:
+                self.picked.add(path)
+            self._pick_anchor = row
+        self.viewport().update()
+        self.pickedChanged.emit(len(self.picked))
+
+    def mouseDoubleClickEvent(self, e):
+        if self.pick_mode:
+            return self.mousePressEvent(e)
+        return super().mouseDoubleClickEvent(e)
 
     def mouseMoveEvent(self, e):
         super().mouseMoveEvent(e)

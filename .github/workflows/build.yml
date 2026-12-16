@@ -33,7 +33,21 @@ jobs:
           echo "Version: $v"
 
       - name: PyInstaller
-        run: pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments run.py
+        run: pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments --collect-submodules requests_toolbelt --hidden-import requests --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebEngineCore run.py
+
+      - name: Bundle ffmpeg (BtbN gpl-shared)
+        shell: pwsh
+        run: |
+          $u = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip'
+          Invoke-WebRequest -Uri $u -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ffx
+          $bin = Get-ChildItem ffx -Recurse -Directory -Filter bin | Select-Object -First 1
+          New-Item -ItemType Directory -Force dist\ValMoments\ffmpeg | Out-Null
+          Copy-Item "$($bin.FullName)\*" dist\ValMoments\ffmpeg\ -Exclude ffplay.exe
+          $lic = Get-ChildItem ffx -Recurse -Filter LICENSE.txt | Select-Object -First 1
+          if ($lic) { Copy-Item $lic.FullName dist\ValMoments\ffmpeg\LICENSE-ffmpeg.txt }
+          Get-ChildItem dist\ValMoments\ffmpeg | Format-Table Name, Length
+          & dist\ValMoments\ffmpeg\ffmpeg.exe -hide_banner -version | Select-Object -First 1
 
       - name: Self test (exe starts and exits cleanly)
         shell: pwsh
