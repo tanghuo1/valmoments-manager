@@ -47,5 +47,8 @@ Name: "{group}\无畏契约精彩瞬间管理器"; Filename: "{app}\ValMoments.e
 Name: "{group}\卸载"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\无畏契约精彩瞬间管理器"; Filename: "{app}\ValMoments.exe"; Tasks: desktopicon
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\logs"
+
 [Run]
 Filename: "{app}\ValMoments.exe"; Description: "立即运行"; Flags: nowait postinstall skipifsilent

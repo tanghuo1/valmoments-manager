@@ -792,6 +792,8 @@ class Player(QWidget):
                 self._show_poster('播放完毕，单击重播')
 
     def _error(self, e, s):
+        import logging
+        logging.getLogger('valmoments').warning('播放失败 %s：%s (%s)', self._path, s, e)
         if self._fs:
             self.set_fullscreen(False)
         self._show_poster('无法播放这个视频：%s' % (s or '未知错误'))

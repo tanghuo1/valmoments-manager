@@ -10,7 +10,7 @@ import time
 from PySide6.QtCore import QByteArray, QFile, QObject, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox,
-                               QFileDialog, QFrame, QHBoxLayout, QHeaderView,
+                               QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QStyle,
@@ -23,15 +23,17 @@ if __package__ in (None, ''):
     from valmoments.thumbs import ThumbCache
     from valmoments.views import ClipView, badge_text
     from valmoments.flow import FlowBox
+    from valmoments import applog
 else:
     from . import data
     from .player import Player, shot_dir
     from .thumbs import ThumbCache
     from .views import ClipView, badge_text
     from .flow import FlowBox
+    from . import applog
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.7'
+VERSION = '0.8'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -192,17 +194,30 @@ class SettingsPage(QScrollArea):
     rescanRequested = Signal()
     back = Signal()
 
+    KEYS = [('单击画面 / 空格', '暂停 / 播放'), ('双击画面 / F / Enter', '全屏'), ('Esc', '退出全屏'),
+            ('← / →', '后退 / 前进 5 秒（Shift 1 秒）'), ('J / L', '后退 / 前进 10 秒'), (', / .', '逐帧'),
+            ('↑ / ↓ / 滚轮', '音量'), ('M', '静音'), ('[ / ]', '减速 / 加速'), ('\\', '恢复 1 倍速'),
+            ('PageUp / PageDown', '上一个 / 下一个'), ('0 ~ 9', '跳到 0% ~ 90%'), ('S', '截图'),
+            ('R', '单个循环'), ('Ctrl + F', '搜索')]
+
     def __init__(self, main):
         super().__init__()
         self.main = main
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
+        outer = QWidget()
+        outer.setObjectName('settings')
+        self.setWidget(outer)
+        ol = QHBoxLayout(outer)
+        ol.setContentsMargins(24, 20, 24, 28)
         body = QWidget()
-        body.setObjectName('settings')
-        self.setWidget(body)
+        body.setMaximumWidth(1000)
+        ol.addStretch(1)
+        ol.addWidget(body, 30)
+        ol.addStretch(1)
         lay = QVBoxLayout(body)
-        lay.setContentsMargins(28, 20, 28, 24)
-        lay.setSpacing(10)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(14)
 
         top = QHBoxLayout()
         h = QLabel('设置')
@@ -215,80 +230,118 @@ class SettingsPage(QScrollArea):
         lay.addLayout(top)
 
         # ---- 目录
-        lay.addWidget(self._h2('视频目录'))
-        note = QLabel('下面「自动找到」的目录不用设置。导出、剪辑过的视频如果放在别的地方，在「手动添加」里加上它所在的文件夹。')
-        note.setObjectName('sub')
-        note.setWordWrap(True)
-        lay.addWidget(note)
-        lab = QLabel('自动找到的目录')
+        c = self._card(lay, '视频目录', '自动找到的目录不用设置。导出、剪辑过的视频放在别的地方时，把它所在的文件夹手动加进来。')
+        lab = QLabel('自动找到')
         lab.setObjectName('h3')
-        lay.addWidget(lab)
+        c.addWidget(lab)
         self.auto = QListWidget()
         self.auto.setObjectName('dirs')
-        self.auto.setFixedHeight(110)
+        self.auto.setFixedHeight(96)
         self.auto.setSelectionMode(QAbstractItemView.NoSelection)
-        lay.addWidget(self.auto)
+        c.addWidget(self.auto)
         self.clip_dirs = DirList('手动添加的精彩瞬间目录', main.cfg['clip_dirs'])
         self.rep_dirs = DirList('手动添加的对局回放目录（.vrf）', main.cfg['replay_dirs'])
         for w in (self.clip_dirs, self.rep_dirs):
             w.changed.connect(self._dirs_changed)
-            lay.addWidget(w)
+            c.addWidget(w)
         row = QHBoxLayout()
         self.btn_rescan = QPushButton('重新扫描')
         self.btn_rescan.setObjectName('primary')
         self.btn_rescan.clicked.connect(self.rescanRequested)
         row.addWidget(self.btn_rescan)
         row.addStretch()
-        lay.addLayout(row)
-
-        # ---- 扫描报告
-        lay.addWidget(self._h2('扫描报告'))
-        note = QLabel('有视频没显示、或者几杀不对时，把这份报告复制发给 Hark。')
-        note.setObjectName('sub')
-        lay.addWidget(note)
-        self.report = QPlainTextEdit()
-        self.report.setReadOnly(True)
-        self.report.setObjectName('report')
-        self.report.setMinimumHeight(260)
-        lay.addWidget(self.report)
-        row = QHBoxLayout()
-        cp = QPushButton('复制报告')
-        cp.clicked.connect(lambda: (QApplication.clipboard().setText(self.report.toPlainText()),
-                                    main.status.showMessage('扫描报告已复制', 4000)))
-        row.addWidget(cp)
-        row.addStretch()
-        lay.addLayout(row)
+        c.addLayout(row)
 
         # ---- 播放
-        lay.addWidget(self._h2('播放'))
+        c = self._card(lay, '播放')
         self.cb_autoplay = QCheckBox('在列表里选中视频后自动开始播放')
         self.cb_autoplay.setChecked(main.cfg['autoplay'])
         self.cb_autoplay.toggled.connect(lambda v: self._set('autoplay', v))
         self.cb_autonext = QCheckBox('默认打开「连播」（播完自动播下一个）')
         self.cb_autonext.setChecked(main.cfg['auto_next'])
         self.cb_autonext.toggled.connect(lambda v: (self._set('auto_next', v), main.player.btn_auto.setChecked(v)))
-        lay.addWidget(self.cb_autoplay)
-        lay.addWidget(self.cb_autonext)
-        keys = QLabel('快捷键：单击画面 暂停/播放 · 双击画面 全屏 · 滚轮 音量 · 空格 暂停 · ←/→ 5 秒（Shift 1 秒）· '
-                      'J/L 10 秒 · ↑/↓ 音量 · M 静音 · ,/. 逐帧 · [ / ] 变速 · \\ 恢复 1 倍速 · F/Enter 全屏 · '
-                      'Esc 退出全屏 · PageUp/PageDown 上一个/下一个 · 0~9 跳到 0%~90% · S 截图 · R 单个循环')
-        keys.setObjectName('sub')
-        keys.setWordWrap(True)
-        lay.addWidget(keys)
+        c.addWidget(self.cb_autoplay)
+        c.addWidget(self.cb_autonext)
         row = QHBoxLayout()
         b1 = QPushButton('打开截图文件夹')
         b1.clicked.connect(lambda: (os.makedirs(shot_dir(), exist_ok=True), open_dir(shot_dir())))
         row.addWidget(b1)
         row.addStretch()
-        lay.addLayout(row)
+        c.addLayout(row)
+
+        # ---- 快捷键
+        c = self._card(lay, '快捷键')
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        half = (len(self.KEYS) + 1) // 2
+        for n, (k, d) in enumerate(self.KEYS):
+            r, col = n % half, (n // half) * 2
+            kl = QLabel(k)
+            kl.setObjectName('kbd')
+            dl = QLabel(d)
+            dl.setObjectName('sub')
+            grid.addWidget(kl, r, col, Qt.AlignLeft)
+            grid.addWidget(dl, r, col + 1)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+        c.addLayout(grid)
+
+        # ---- 日志
+        c = self._card(lay, '日志', '扫描结果、播放出错等会自动记到日志里，一天一个文件，保留 30 天。遇到问题时把日志导出发给 Hark。')
+        self.log_path = QLabel(applog.log_dir())
+        self.log_path.setObjectName('mono')
+        self.log_path.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.log_path.setWordWrap(True)
+        c.addWidget(self.log_path)
+        row = QHBoxLayout()
+        b_open = QPushButton('打开日志文件夹')
+        b_open.clicked.connect(lambda: open_dir(applog.log_dir()))
+        b_exp = QPushButton('导出日志…')
+        b_exp.clicked.connect(self._export_log)
+        row.addWidget(b_open)
+        row.addWidget(b_exp)
+        row.addStretch()
+        c.addLayout(row)
 
         # ---- 关于
-        lay.addWidget(self._h2('关于'))
-        ab = QLabel('%s  v%s\n收藏、设置保存在 %s，覆盖安装新版本不会丢。' % (APP_NAME, VERSION, CFG_DIR))
+        c = self._card(lay, '关于')
+        ab = QLabel('%s  v%s\n收藏和设置保存在 %s，覆盖安装新版本不会丢。' % (APP_NAME, VERSION, CFG_DIR))
         ab.setObjectName('sub')
         ab.setWordWrap(True)
-        lay.addWidget(ab)
+        ab.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        c.addWidget(ab)
         lay.addStretch()
+
+    def _card(self, parent_lay, title, desc=''):
+        f = QFrame()
+        f.setObjectName('card')
+        v = QVBoxLayout(f)
+        v.setContentsMargins(18, 14, 18, 16)
+        v.setSpacing(10)
+        t = QLabel(title)
+        t.setObjectName('h2')
+        v.addWidget(t)
+        if desc:
+            d = QLabel(desc)
+            d.setObjectName('sub')
+            d.setWordWrap(True)
+            v.addWidget(d)
+        parent_lay.addWidget(f)
+        return v
+
+    def _export_log(self):
+        start = os.path.join(os.path.expanduser('~'), 'Desktop', applog.export_name())
+        p, _ = QFileDialog.getSaveFileName(self, '导出日志', start, '日志 (*.log *.txt)')
+        if not p:
+            return
+        try:
+            n = applog.export(p)
+            self.main.status.showMessage('已导出最近 %d 天的日志：%s' % (n, p), 8000)
+            open_dir(os.path.dirname(p))
+        except Exception as ex:
+            applog.log.exception('导出日志失败')
+            self.main.status.showMessage('导出失败：%s' % ex, 8000)
 
     def _h2(self, t):
         l = QLabel(t)
@@ -315,7 +368,6 @@ class SettingsPage(QScrollArea):
             self.auto.addItem('（没有自动找到，请在下面手动添加）')
         self.btn_rescan.setEnabled(not scanning)
         self.btn_rescan.setText('扫描中…' if scanning else '重新扫描')
-        self.report.setPlainText('正在扫描…' if scanning else data.report_text())
 
 
 class _FullscreenHost(QWidget):
@@ -420,6 +472,8 @@ class Main(QMainWindow):
         self.search = QLineEdit()
         self.search.setPlaceholderText('搜索英雄、地图、类型、文件名')
         self.search.setClearButtonEnabled(True)
+        from PySide6.QtGui import QIcon
+        self.search.addAction(QIcon(ui_icon('search.svg')), QLineEdit.LeadingPosition)
         self.search.setMinimumWidth(200)
         self._search_timer = QTimer(self, singleShot=True, interval=220)
         self._search_timer.timeout.connect(self.apply_filters)
@@ -473,6 +527,12 @@ class Main(QMainWindow):
         lab.setObjectName('sub')
         sl2.addWidget(lab)
         sl2.addWidget(self.cb_sort)
+        self.btn_reset = QPushButton('清除筛选')
+        self.btn_reset.setObjectName('link')
+        self.btn_reset.setCursor(Qt.PointingHandCursor)
+        self.btn_reset.clicked.connect(self._reset_filters)
+        self.btn_reset.hide()
+        frow.addWidget(self.btn_reset)
         frow.addWidget(sort_box, right=True)
 
         # 只看某场的提示条
@@ -552,7 +612,7 @@ class Main(QMainWindow):
         self.player.volumeChanged.connect(self._vol_changed)
         self.player.btn_auto.setChecked(bool(self.cfg.get('auto_next')))
         self.player.fullscreenRequested.connect(self._fullscreen)
-        self.player.message.connect(lambda t: self.status.showMessage(t, 8000))
+        self.player.message.connect(lambda t: (self.status.showMessage(t, 8000), applog.log.info('播放器：%s', t)))
         self._fs_state = None
         self._fs_host = None
         self.player.prevClip.connect(lambda: self._move(-1))
@@ -625,6 +685,28 @@ class Main(QMainWindow):
         cb.currentIndexChanged.connect(self.apply_filters)
         return cb
 
+    def _filter_combos(self):
+        return (self.cb_type, self.cb_time, self.cb_agent, self.cb_map, self.cb_result)
+
+    def _mark_filters(self):
+        """选了条件的下拉框高亮，并显示「清除筛选」。"""
+        any_on = False
+        for cb in self._filter_combos():
+            on = cb.currentIndex() > 0
+            any_on = any_on or on
+            if cb.property('active') != on:
+                cb.setProperty('active', on)
+                cb.style().unpolish(cb)
+                cb.style().polish(cb)
+        self.btn_reset.setVisible(any_on)
+
+    def _reset_filters(self):
+        for cb in self._filter_combos():
+            cb.blockSignals(True)
+            cb.setCurrentIndex(0)
+            cb.blockSignals(False)
+        self.apply_filters()
+
     def _fill_combo(self, cb, values):
         cur = cb.currentData()
         cb.blockSignals(True)
@@ -679,6 +761,7 @@ class Main(QMainWindow):
         elif data.db_errors() and not n_db:
             msg += ' · 无畏时刻记录读取失败，已按文件名识别'
         self.status.showMessage(msg)
+        applog.log.info('扫描完成：%s\n%s', msg, data.report_text())
         if self._rescan_again:
             self._rescan_again = False
             QTimer.singleShot(0, self.rescan)
@@ -730,6 +813,7 @@ class Main(QMainWindow):
         agent, mp, res = self.cb_agent.currentData(), self.cb_map.currentData(), self.cb_result.currentData()
         typ = self.cb_type.currentData()
         t_lo, t_hi = self._time_range(self.cb_time.currentData())
+        self._mark_filters()
         base = []
         for c in self.clips:
             if typ == 'multi' and c.kills < 3:
@@ -1121,7 +1205,10 @@ QLabel#note { color:#8a96a3; padding:6px 2px 8px 2px; }
 QLabel#empty { color:#8a96a3; font-size:15px; }
 QLineEdit, QComboBox { background:#16222e; border:1px solid #243441; border-radius:6px; padding:6px 8px; min-height:18px; }
 QLineEdit:focus, QComboBox:focus { border-color:#ff4655; }
-QComboBox::drop-down { border:none; width:18px; }
+QComboBox { padding-right:26px; }
+QComboBox::drop-down { border:none; width:24px; subcontrol-origin:padding; subcontrol-position:center right; }
+QComboBox::down-arrow { image:url(@ARROW@); width:10px; height:10px; }
+QComboBox::down-arrow:on { image:url(@ARROW_UP@); }
 QComboBox QAbstractItemView { background:#16222e; border:1px solid #243441; selection-background-color:#ff4655; outline:none; }
 QComboBox:disabled, QPushButton:disabled { color:#4d5a66; }
 QPushButton { background:#16222e; border:1px solid #243441; border-radius:6px; padding:6px 12px; }
@@ -1169,10 +1256,17 @@ QToolTip { background:#16222e; color:#ece8e1; border:1px solid #243441; }
 QDialog { background:#0f1923; }
 QWidget#settings { background:#0f1923; }
 QLabel#h1 { font-size:22px; font-weight:bold; }
-QLabel#h2 { font-size:16px; font-weight:bold; color:#ff4655; padding-top:14px; border-bottom:1px solid #1f2d3a; padding-bottom:4px; }
+QLabel#h2 { font-size:15px; font-weight:bold; color:#ece8e1; background:transparent; }
+QFrame#card { background:#111c27; border:1px solid #1c2a37; border-radius:10px; }
+QFrame#card QLabel, QFrame#card QCheckBox { background:transparent; }
+QLabel#kbd { background:#1a2735; border:1px solid #2a3a48; border-bottom:2px solid #2a3a48; border-radius:5px;
+  padding:2px 8px; color:#ece8e1; font-family:'Consolas','Microsoft YaHei UI'; font-size:12px; }
+QComboBox[active="true"] { border-color:#ff4655; background:#2a1d25; color:#ffffff; }
+QPushButton#link { background:transparent; border:none; color:#ff6b78; padding:6px 4px; }
+QPushButton#link:hover { color:#ff97a0; text-decoration:underline; }
 QLabel#h3 { color:#c8ccd0; padding-top:4px; }
-QListWidget#dirs { background:#111c27; border:1px solid #1f2d3a; border-radius:6px; padding:4px; }
-QPlainTextEdit#report { background:#0b131b; border:1px solid #1f2d3a; border-radius:6px; color:#c8ccd0;
+QListWidget#dirs { background:#0c151e; border:1px solid #1f2d3a; border-radius:6px; padding:4px; }
+QLabel#mono { color:#c8ccd0; background:#0b131b; border:1px solid #1f2d3a; border-radius:6px; padding:6px 10px;
   font-family:'Consolas','Microsoft YaHei UI'; font-size:12px; }
 QPushButton#primary { background:#ff4655; border-color:#ff4655; color:#fff; font-weight:bold; padding:7px 18px; }
 QPushButton#primary:disabled { background:#5a2a30; border-color:#5a2a30; color:#c8a0a4; }
@@ -1186,13 +1280,42 @@ QLabel#osd { color:#f5c451; font-weight:bold; padding-left:6px; background:trans
 """
 
 
+_ICONS = {
+    'arrow.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1.5 3.5 5 7 8.5 3.5" '
+                 'fill="none" stroke="#8a96a3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    'arrow_up.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1.5 6.5 5 3 8.5 6.5" '
+                    'fill="none" stroke="#ff4655" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    'search.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" '
+                  'stroke="#8a96a3" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="#8a96a3" stroke-width="1.6" '
+                  'stroke-linecap="round"/></svg>',
+}
+
+
+def ui_icon(name):
+    d = os.path.join(CFG_DIR, 'ui')
+    p = os.path.join(d, name)
+    try:
+        os.makedirs(d, exist_ok=True)
+        if not os.path.exists(p) or open(p, encoding='utf-8').read() != _ICONS[name]:
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(_ICONS[name])
+    except Exception:
+        pass
+    return p.replace('\\', '/')
+
+
+def app_style():
+    return STYLE.replace('@ARROW@', ui_icon('arrow.svg')).replace('@ARROW_UP@', ui_icon('arrow_up.svg'))
+
+
 def main():
     if hasattr(Qt, 'HighDpiScaleFactorRoundingPolicy'):
         from PySide6.QtGui import QGuiApplication
         QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(app_style())
+    applog.setup(VERSION)
     w = Main()
     w.show()
     if '--selftest' in sys.argv:
