@@ -1,0 +1,55 @@
+name: build-installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $m = Select-String -Path valmoments/main.py -Pattern "^VERSION\s*=\s*'([^']+)'"
+          $v = $m.Matches[0].Groups[1].Value
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "Version: $v"
+
+      - name: PyInstaller
+        run: pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments run.py
+
+      - name: Self test (exe starts and exits cleanly)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\ValMoments\ValMoments.exe -ArgumentList '--selftest' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'selftest timeout' }
+          echo "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "selftest failed: $($p.ExitCode)" }
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\ValMoments.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ValMoments_Setup_${{ steps.ver.outputs.version }}
+          path: Output/*.exe
+          retention-days: 30
