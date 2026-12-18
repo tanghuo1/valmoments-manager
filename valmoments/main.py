@@ -37,7 +37,7 @@ else:
     from . import titlebar
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.16'
+VERSION = '0.17'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -241,7 +241,7 @@ class SettingsPage(QScrollArea):
     KEYS = [('单击画面 / 空格', '暂停 / 播放'), ('双击画面 / F / Enter', '全屏'), ('Esc', '退出全屏'),
             ('← / →', '后退 / 前进 5 秒（Shift 1 秒）'), ('J / L', '后退 / 前进 10 秒'), (', / .', '逐帧'),
             ('↑ / ↓ / 滚轮', '音量'), ('M', '静音'), ('[ / ]', '减速 / 加速'), ('\\', '恢复 1 倍速'),
-            ('PageUp / PageDown', '上一个 / 下一个'), ('0 ~ 9', '跳到 0% ~ 90%'), ('S', '截图'),
+            ('PageUp / PageDown', '上一个 / 下一个'), ('0 ~ 9', '跳到 0% ~ 90%'), ('S', '截图'), ('A', '拉伸显示（4:3 拉满）'),
             ('R', '单个循环'), ('Ctrl + F', '搜索')]
 
     def __init__(self, main):
@@ -692,6 +692,9 @@ class Main(QMainWindow):
         self.player.vol.setValue(int(self.cfg.get('volume', 80)))
         self.player.volumeChanged.connect(self._vol_changed)
         self.player.btn_auto.setChecked(bool(self.cfg.get('auto_next')))
+        self.player.set_stretch(bool(self.cfg.get('stretch', False)))
+        self.player.stretchChanged.connect(lambda v: (self.cfg.__setitem__('stretch', bool(v)), save_cfg(self.cfg)))
+        self.player.videoSize.connect(self._real_size)
         self.player.fullscreenRequested.connect(self._fullscreen)
         self.player.message.connect(lambda t: (self.status.showMessage(t, 8000), applog.log.info('播放器：%s', t)))
         self._fs_state = None
@@ -1037,6 +1040,13 @@ class Main(QMainWindow):
         self._current = c
         bits = [badge_text(c), c.agent, c.map]
         title = '  ·  '.join(b for b in bits if b) or c.name
+        self.player.load(c.path, title, self._info_html(c), self.thumbs.get(c.poster), autoplay)
+        self.player.set_fav(c.path in self.favs)
+        same = [x for x in self.clips if c.match_id and x.match_id == c.match_id]
+        same.sort(key=lambda x: (-x.kills, x.type_name, x.name))
+        self.player.set_same_match([(x.path, badge_text(x)) for x in same], c.path)
+
+    def _info_html(self, c):
         info = []
         if c.won is not None:
             info.append('<span style="color:%s;font-weight:bold">%s</span>' %
@@ -1045,11 +1055,19 @@ class Main(QMainWindow):
                   data.fmt_dur(c.duration_s), c.resolution, data.fmt_size(c.size)):
             if b:
                 info.append(b)
-        self.player.load(c.path, title, '&nbsp;&nbsp;·&nbsp;&nbsp;'.join(info), self.thumbs.get(c.poster), autoplay)
-        self.player.set_fav(c.path in self.favs)
-        same = [x for x in self.clips if c.match_id and x.match_id == c.match_id]
-        same.sort(key=lambda x: (-x.kills, x.type_name, x.name))
-        self.player.set_same_match([(x.path, badge_text(x)) for x in same], c.path)
+        return '&nbsp;&nbsp;·&nbsp;&nbsp;'.join(info)
+
+    def _real_size(self, path, w, h):
+        """记录里的分辨率不一定准：以解码出来的真实画面大小为准。"""
+        real = '%dx%d' % (w, h)
+        for c in self.clips:
+            if c.path == path:
+                if c.resolution.replace('×', 'x') != real:
+                    applog.log.info('分辨率以文件为准：%s 记录 %s，实际 %s', os.path.basename(path), c.resolution, real)
+                    c.resolution = real
+                    if self._current is not None and self._current.path == path:
+                        self.player.info.setText(self._info_html(c))
+                break
 
     def _pick(self, path):
         for c in self.clips:
@@ -1488,6 +1506,14 @@ def main():
             pm = svg_pixmap('settings', '#ffffff', 16)
             chk('SVG 图标', not pm.isNull())
             chk('播放器错误 %s' % _p.errorString(), _p.error() == QMediaPlayer.NoError)
+            w.player.set_stretch(True)
+            vb = w.player.vbox
+            vb.resize(800, 600)
+            vb._place()
+            g = vb.view.geometry()
+            chk('拉伸画面比例 %s 目标 %.3f' % (g, vb.target_aspect()),
+                g.height() > 0 and abs(g.width() / g.height() - vb.target_aspect()) < 0.02)
+            w.player.set_stretch(False)
             scr = w.screen() or QApplication.primaryScreen()
             chk('最大化不盖任务栏 %s in %s' % (w.geometry(), scr.availableGeometry()),
                 scr.availableGeometry().adjusted(-2, -2, 2, 2).contains(w.geometry()) or not w.custom_title)

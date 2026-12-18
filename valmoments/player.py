@@ -224,6 +224,48 @@ class PosterView(QLabel):
             self.setText(self._hint)
 
 
+class VideoBox(QWidget):
+    """装 QVideoWidget 的黑底容器。拉伸模式下按显示器比例摆放画面并忽略原始比例，
+    让 4:3 录像像游戏里一样横向拉满（1440×1080 拉伸到 16:9 屏）。"""
+
+    def __init__(self, view, parent=None):
+        super().__init__(parent)
+        self.view = view
+        view.setParent(self)
+        self.stretch = False
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet('background:#000;')
+        self.setMinimumSize(320, 180)
+
+    def target_aspect(self):
+        scr = self.screen() or QApplication.primaryScreen()
+        g = scr.geometry() if scr else None
+        if g is None or g.height() <= 0:
+            return 16 / 9
+        return g.width() / g.height()
+
+    def set_stretch(self, on):
+        self.stretch = bool(on)
+        self.view.setAspectRatioMode(Qt.IgnoreAspectRatio if self.stretch else Qt.KeepAspectRatio)
+        self._place()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place()
+
+    def _place(self):
+        w, h = self.width(), self.height()
+        if not self.stretch or w <= 0 or h <= 0:
+            self.view.setGeometry(0, 0, w, h)
+            return
+        a = self.target_aspect()
+        if w / h > a:
+            vw, vh = int(round(h * a)), h
+        else:
+            vw, vh = w, int(round(w / a))
+        self.view.setGeometry((w - vw) // 2, (h - vh) // 2, vw, vh)
+
+
 class Player(QWidget):
     prevClip = Signal()
     nextClip = Signal()
@@ -232,6 +274,8 @@ class Player(QWidget):
     fullscreenRequested = Signal(bool)
     volumeChanged = Signal(int)
     message = Signal(str)
+    stretchChanged = Signal(bool)
+    videoSize = Signal(str, int, int)   # 路径、真实宽、高（从解码出来的画面读）
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -248,14 +292,16 @@ class Player(QWidget):
 
         # ---- 画面
         self.view = QVideoWidget(self)
-        self.view.setMinimumSize(320, 180)
         self.view.setStyleSheet('background:#000;')
         self.view.setAspectRatioMode(Qt.KeepAspectRatio)
         self.player.setVideoOutput(self.view)
+        self.vbox = VideoBox(self.view, self)
+        self._size_sent = ''
+        self.view.videoSink().videoFrameChanged.connect(self._frame)
         self.poster = PosterView(self)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.poster)
-        self.stack.addWidget(self.view)
+        self.stack.addWidget(self.vbox)
         self.stack.setStyleSheet('background:#000;')
 
         # ---- 标题区（全屏时隐藏）
@@ -340,6 +386,13 @@ class Player(QWidget):
         self.btn_auto.setToolTip('播完自动播下一个')
         self.btn_auto.setFocusPolicy(Qt.NoFocus)
         self.btn_auto.setCursor(Qt.PointingHandCursor)
+        self.btn_stretch = QPushButton('拉伸')
+        self.btn_stretch.setObjectName('tool')
+        self.btn_stretch.setCheckable(True)
+        self.btn_stretch.setToolTip('按显示器比例拉伸画面，4:3 录像显示成游戏里的拉伸效果（A）')
+        self.btn_stretch.setFocusPolicy(Qt.NoFocus)
+        self.btn_stretch.setCursor(Qt.PointingHandCursor)
+        self.btn_stretch.toggled.connect(self._stretch_toggled)
         self.btn_shot = tb('shot', '截图（S），保存到「图片\\无畏契约精彩瞬间截图」', self.screenshot)
         self.osd = QLabel('')
         self.osd.setObjectName('osd')
@@ -365,9 +418,10 @@ class Player(QWidget):
         r2.setContentsMargins(10, 2, 10, 8)
         r2.setSpacing(4)
         for w in (self.btn_play, self.btn_prevc, self.btn_nextc, self.btn_back, self.btn_fwd,
-                  self.btn_fprev, self.btn_fnext, self.btn_speed, self.btn_loop, self.btn_auto, self.btn_shot):
+                  self.btn_fprev, self.btn_fnext, self.btn_speed, self.btn_loop, self.btn_auto, self.btn_stretch,
+                  self.btn_shot):
             r2.addWidget(w)
-        for w in (self.btn_fprev, self.btn_fnext, self.btn_speed, self.btn_auto):
+        for w in (self.btn_fprev, self.btn_fnext, self.btn_speed, self.btn_auto, self.btn_stretch):
             w.setFixedHeight(30)
         self.btn_speed.setFixedWidth(48)
         self.vol_lbl.setFixedWidth(30)
@@ -416,7 +470,7 @@ class Player(QWidget):
         # 播放器窄的时候少放几个按钮，免得挤在一起（快捷键照样能用）
         for btn, need in ((self.btn_fprev, 760), (self.btn_fnext, 760), (self.btn_back, 680),
                           (self.btn_fwd, 680), (self.btn_loop, 600), (self.btn_shot, 560),
-                          (self.btn_auto, 500), (self.vol_lbl, 470), (self.btn_speed, 440)):
+                          (self.btn_stretch, 520), (self.btn_auto, 500), (self.vol_lbl, 470), (self.btn_speed, 440)):
             btn.setVisible(w >= need)
         self.vol.setFixedWidth(90 if w >= 640 else 56)
 
@@ -506,6 +560,7 @@ class Player(QWidget):
             Qt.Key_BracketRight: lambda: self.change_rate(1),
             Qt.Key_Backslash: lambda: self.set_rate(1.0),
             Qt.Key_S: self.screenshot,
+            Qt.Key_A: self.btn_stretch.toggle,
             Qt.Key_R: lambda: (self.btn_loop.toggle(), self._loop_changed()),
             Qt.Key_PageUp: self.prevClip.emit,
             Qt.Key_PageDown: self.nextClip.emit,
@@ -558,7 +613,7 @@ class Player(QWidget):
         self.layout().setSpacing(0 if on else 4)
         self.fullscreenRequested.emit(on)
         if on:
-            self.stack.setCurrentWidget(self.view)
+            self.stack.setCurrentWidget(self.vbox)
             self.setFocus()
             self._wake()
         else:
@@ -604,8 +659,27 @@ class Player(QWidget):
         if self._fs:
             self._wake()
 
+    # ------------------------------------------------------------ 拉伸 / 真实分辨率
+    def set_stretch(self, on):
+        self.btn_stretch.setChecked(bool(on))
+        self.vbox.set_stretch(on)
+
+    def _stretch_toggled(self, on):
+        self.vbox.set_stretch(on)
+        self.show_osd('拉伸显示' if on else '原始比例')
+        self.stretchChanged.emit(on)
+
+    def _frame(self, f):
+        if not self._path or self._size_sent == self._path or not f.isValid():
+            return
+        sz = f.size()
+        if sz.width() > 0 and sz.height() > 0:
+            self._size_sent = self._path
+            self.videoSize.emit(self._path, sz.width(), sz.height())
+
     def load(self, path, title, info_html, poster_pm, autoplay=True):
         self._path = path
+        self._size_sent = ''
         self.title.setText(title)
         self.info.setText(info_html)
         self.btn_fav.show()
@@ -672,7 +746,7 @@ class Player(QWidget):
             return
         if self.player.mediaStatus() == QMediaPlayer.EndOfMedia:
             self.player.setPosition(0)
-        self.stack.setCurrentWidget(self.view)
+        self.stack.setCurrentWidget(self.vbox)
         self.player.play()
 
     def pause(self):
@@ -695,7 +769,7 @@ class Player(QWidget):
     def _seek_to(self, ms):
         if self.player.source().isEmpty():
             return
-        self.stack.setCurrentWidget(self.view)
+        self.stack.setCurrentWidget(self.vbox)
         self.player.setPosition(max(0, min(self.player.duration(), int(ms))))
 
     def step(self, ms):
@@ -759,6 +833,11 @@ class Player(QWidget):
         if img is None or img.isNull():
             self.show_osd('截图失败：画面还没出来')
             return
+        if self.vbox.stretch:   # 拉伸模式下截图也按显示器比例拉伸，和看到的一样
+            a = self.vbox.target_aspect()
+            nw = int(round(img.height() * a))
+            if abs(nw - img.width()) > 2:
+                img = img.scaled(nw, img.height(), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
         d = shot_dir()
         os.makedirs(d, exist_ok=True)
         base = os.path.splitext(os.path.basename(self._path))[0]
