@@ -17,12 +17,12 @@ data class Pairing(val name: String, val urls: List<String>, val token: String) 
 
     companion object {
         fun parse(text: String): Pairing? = try {
-            var t = text.trim()
-            if (t.startsWith("valmoments://")) {
-                val d = android.net.Uri.parse(t).getQueryParameter("d") ?: ""
-                t = String(android.util.Base64.decode(d, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING), Charsets.UTF_8)
+            var raw = text.trim()
+            if (raw.startsWith("valmoments://")) {
+                val d = android.net.Uri.parse(raw).getQueryParameter("d") ?: ""
+                raw = String(android.util.Base64.decode(d, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING), Charsets.UTF_8)
             }
-            val o = JSONObject(t)
+            val o = JSONObject(raw)
             val u = o.getJSONArray("u")
             val urls = (0 until u.length()).map { u.getString(it).trimEnd('/') }.filter { it.startsWith("http") }
             val t = o.getString("t")
