@@ -1,0 +1,28 @@
+name: size-report
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        default: v0.15
+jobs:
+  sizes:
+    runs-on: windows-latest
+    steps:
+      - name: Install release and report sizes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download ${{ inputs.tag }} -R ${{ github.repository }} -p "*.exe" -D rel
+          $exe = Get-ChildItem rel\*.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\vm' -PassThru
+          $p.WaitForExit()
+          Start-Sleep 5
+          $all = Get-ChildItem C:\vm -Recurse -File
+          "TOTAL_MB {0:N1} files {1}" -f (($all | Measure-Object Length -Sum).Sum/1MB), $all.Count
+          "=== by top dir (and _internal subdirs) ==="
+          $all | Group-Object { $r = $_.FullName.Substring(6); $s = $r.Split('\'); if ($s[0] -eq '_internal' -and $s.Count -gt 2) { $s[0]+'\'+$s[1]+$(if($s[1] -eq 'PySide6' -and $s.Count -gt 3){'\'+$s[2]}else{''}) } elseif ($s.Count -gt 1) { $s[0] } else { '(root)' } } |
+            ForEach-Object { [pscustomobject]@{MB=[math]::Round((($_.Group | Measure-Object Length -Sum).Sum/1MB),1); N=$_.Count; Dir=$_.Name} } |
+            Sort-Object MB -Descending | Select-Object -First 40 | Format-Table -AutoSize | Out-String -Width 300
+          "=== top 70 files ==="
+          $all | Sort-Object Length -Descending | Select-Object -First 70 | ForEach-Object { "{0,8:N1}  {1}" -f ($_.Length/1MB), $_.FullName.Substring(6) }
