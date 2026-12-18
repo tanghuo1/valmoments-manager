@@ -90,6 +90,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Transfers.app = applicationContext
+        installCrashLog()
+        showLastCrash()
         window.statusBarColor = BG
         window.navigationBarColor = BG
         filter = Store.filter(this)
@@ -101,6 +103,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+        if (intent.action == Intent.ACTION_VIEW) { render(); connect() }
     }
 
     override fun onResume() {
@@ -123,8 +126,38 @@ class MainActivity : Activity() {
         if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 7)
     }
 
+    private fun installCrashLog() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val sw = java.io.StringWriter()
+                e.printStackTrace(java.io.PrintWriter(sw))
+                File(filesDir, "crash.txt").writeText("版本 ${packageManager.getPackageInfo(packageName, 0).versionName} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}\n\n$sw")
+            } catch (_: Exception) {}
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    private fun showLastCrash() {
+        val f = File(filesDir, "crash.txt")
+        if (!f.exists()) return
+        val txt = f.readText()
+        f.delete()
+        AlertDialog.Builder(this).setTitle("上次闪退了").setMessage(txt.take(3000))
+            .setPositiveButton("复制错误信息") { _, _ ->
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("crash", txt))
+                toast("已复制，发给开发者")
+            }.setNegativeButton("关闭", null).show()
+    }
+
     private fun handleShare(i: Intent?) {
         if (i == null) return
+        if (i.action == Intent.ACTION_VIEW && i.data?.scheme == "valmoments") {
+            val p = Pairing.parse(i.data.toString())
+            if (p != null) { Store.setPairing(this, p); Transfers.api = null; toast("已配对：" + p.name) }
+            else toast("配对码无效")
+            return
+        }
         val uris = mutableListOf<Uri>()
         if (i.action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")
@@ -206,8 +239,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(24))
         })
         root.addView(button("扫码配对", true) {
-            IntentIntegrator(this).setPrompt("扫描电脑「手机互传」页面上的配对二维码")
-                .setBeepEnabled(false).setOrientationLocked(false).initiateScan()
+            try {
+                IntentIntegrator(this).setPrompt("扫描电脑「手机互传」页面上的配对二维码")
+                    .setBeepEnabled(false).setOrientationLocked(false).initiateScan()
+            } catch (e: Throwable) {
+                toast("打不开扫码：" + e.javaClass.simpleName + "，可用手机相机扫配对码，或粘贴配对信息")
+            }
+        })
+        root.addView(text("也可以直接用手机自带的相机/扫一扫扫配对码，会自动打开本 App。", 12f, SUB).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0)
         })
         root.addView(button("粘贴配对信息") { pastePair() }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })

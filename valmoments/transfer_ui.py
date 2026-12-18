@@ -169,8 +169,10 @@ class TransferManager(QObject):
             urls.append('https://' + host)
         port = self.server.port if self.server.httpd else remote.DEFAULT_PORT
         urls += ['http://%s:%d' % (ip, port) for ip in remote.lan_ips()]
-        return json.dumps({'app': 'valmoments', 'v': 1, 'n': self.hub.pc_name, 'u': urls,
-                           't': self.hub.token}, separators=(',', ':'), ensure_ascii=False)
+        js = json.dumps({'app': 'valmoments', 'v': 1, 'n': self.hub.pc_name, 'u': urls,
+                         't': self.hub.token}, separators=(',', ':'), ensure_ascii=False)
+        import base64
+        return 'valmoments://pair?d=' + base64.urlsafe_b64encode(js.encode('utf-8')).decode().rstrip('=')
 
     # ---- 一键设置（后台线程）
     def run_setup(self, hostname):
@@ -324,6 +326,9 @@ class TransferPage(QScrollArea):
         self.addr.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.addr.setWordWrap(True)
         col.addWidget(self.addr)
+        b = QPushButton('复制配对信息（扫不了码时，在 App 里点「粘贴配对信息」）')
+        b.clicked.connect(self._copy_pair)
+        col.addWidget(b, 0, Qt.AlignLeft)
         b = QPushButton('重置配对（已配对的手机要重新扫码）')
         b.clicked.connect(self._reset_pair)
         col.addWidget(b, 0, Qt.AlignLeft)
@@ -523,6 +528,11 @@ class TransferPage(QScrollArea):
                 self.step.setText('已使用本地的 cloudflared。现在点「一键设置」。')
             except Exception as ex:
                 self.step.setText('复制失败：%s' % ex)
+
+    def _copy_pair(self):
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.mgr.pair_payload())
+        self.step.setText('配对信息已复制。可以通过微信/QQ 发给自己的手机，复制后在 App 里点「粘贴配对信息」。')
 
     def _reset_pair(self):
         if QMessageBox.question(self, '重置配对', '重置后，已经配对的手机都连不上了，需要重新扫码。继续？') != QMessageBox.Yes:
