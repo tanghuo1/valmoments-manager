@@ -38,7 +38,6 @@
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="fullSensor"
             android:stateNotNeeded="true"
-            android:theme="@android:style/Theme.Material.NoActionBar"
             android:windowSoftInputMode="stateAlwaysHidden"
             tools:replace="android:screenOrientation"
             xmlns:tools="http://schemas.android.com/tools" />
