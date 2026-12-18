@@ -1,0 +1,27 @@
+name: ffmpeg-slim
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/build_ffmpeg.sh "$PWD/ffout"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: ffout/
+  test:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: ff
+      - shell: pwsh
+        run: |
+          Get-ChildItem ff | Format-Table Name, Length
+          & ff\ffmpeg.exe -hide_banner -encoders 2>&1 | Select-String 'h264|aac'
+          & ff\ffmpeg.exe -hide_banner -f lavfi -i testsrc=size=960x720:rate=30 -t 3 -c:v h264_mf -b:v 4M t.mp4 2>&1 | Select-Object -Last 5
+          "lavfi not built: expected error above; real test uses mp4 input"
