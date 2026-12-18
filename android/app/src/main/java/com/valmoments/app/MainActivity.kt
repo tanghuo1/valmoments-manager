@@ -293,7 +293,8 @@ class MainActivity : Activity() {
     private fun menu() {
         val p = Store.pairing(this) ?: return
         val api = Transfers.api
-        val items = arrayOf("刷新", "清除已完成的记录", "重新配对（换电脑或电脑重置了配对）")
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
+        val items = arrayOf("刷新", "清除已完成的记录", "重新配对（换电脑或电脑重置了配对）", "App 版本 $ver")
         AlertDialog.Builder(this)
             .setTitle(p.name + if (api != null) (if (api.viaLan) "（局域网）" else "（外网）") else "")
             .setItems(items) { _, w ->

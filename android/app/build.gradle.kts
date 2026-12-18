@@ -3,7 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val appVer = (project.findProperty("appVersion") as String?) ?: "0.0"
+// 手机 App 自己的版本号（和电脑端分开），写在 android/version.txt
+val appVer = rootProject.file("version.txt").readText().trim().ifBlank { "1.0" }
 val parts = appVer.split(".").map { it.toIntOrNull() ?: 0 }
 val vCode = (parts.getOrElse(0) { 0 } * 10000) + (parts.getOrElse(1) { 0 } * 100) + parts.getOrElse(2) { 0 }
 
@@ -45,5 +46,7 @@ android {
 
 dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // 扫码库申请相机权限要用 ContextCompat / ActivityCompat，它自己不带
+    implementation("androidx.core:core:1.13.1")
     implementation("com.google.zxing:core:3.5.3")
 }

@@ -78,6 +78,14 @@ def apk_path():
     return p if os.path.isfile(p) else None
 
 
+def apk_version():
+    try:
+        with open(os.path.join(app_dir(), 'android', 'version.txt'), 'r', encoding='utf-8') as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
 def lan_ips():
     ips = []
     try:
@@ -517,13 +525,13 @@ class Handler(BaseHTTPRequestHandler):
             apk = apk_path()
             if not apk:
                 return self._err(404, '安装包里没有手机 App')
-            return self._send_file(apk, 'ValMoments_Phone_%s.apk' % (self.hub.version or ''),
+            return self._send_file(apk, 'ValMoments_Phone_%s.apk' % (apk_version() or ''),
                                    'application/vnd.android.package-archive')
         if not self._authed():
             return self._err(401, '未配对或配对已失效')
         h = self.hub
         if path == '/api/info':
-            return self._json({'name': h.pc_name, 'version': h.version, 'clips': len(h.order),
+            return self._json({'name': h.pc_name, 'version': h.version, 'appVersion': apk_version(), 'clips': len(h.order),
                                'ffmpeg': bool(ffmpeg_path()), 'maxChunk': MAX_CHUNK})
         if path == '/api/clips':
             return self._json({'clips': h.clip_list()})

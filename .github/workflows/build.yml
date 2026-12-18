@@ -39,17 +39,28 @@ jobs:
           gradle-version: '8.11.1'
       - name: Build APK
         run: |
-          VER=$(grep -oP "^VERSION = '\K[^']+" valmoments/main.py)
-          echo "version $VER"
-          gradle -p android --no-daemon assembleRelease -PappVersion=$VER
-          mkdir -p apkout
+          VER=$(cat android/version.txt | tr -d '[:space:]')
+          echo "app version $VER"
+          echo "APP_VER=$VER" >> $GITHUB_ENV
+          gradle -p android --no-daemon assembleRelease
+          mkdir -p apkout apkrel
           cp android/app/build/outputs/apk/release/app-release.apk apkout/ValMoments.apk
-          ls -l apkout
+          echo -n "$VER" > apkout/version.txt
+          cp apkout/ValMoments.apk "apkrel/ValMoments_Phone_$VER.apk"
+          ls -l apkout apkrel
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
           path: apkout/
           retention-days: 7
+      - name: Release phone app
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ env.APP_VER }}
+          name: 精彩瞬间 手机 App v${{ env.APP_VER }}
+          body: 安卓手机 App。一般不用单独下载：电脑端「手机互传」页面扫「安装 App」二维码即可安装（覆盖安装，配对不丢）。
+          files: apkrel/*.apk
+          make_latest: false
 
   build:
     needs: [ffmpeg, android]
@@ -145,7 +156,6 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\ValMoments.iss
           if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
-          Copy-Item dist\ValMoments\android\ValMoments.apk "Output\ValMoments_Phone_${{ steps.ver.outputs.version }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -159,7 +169,5 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: 无畏契约精彩瞬间管理器 v${{ steps.ver.outputs.version }}
           body: 下载下面的 ValMoments_Setup_${{ steps.ver.outputs.version }}.exe，双击安装即可（覆盖安装会保留收藏和设置）。
-          files: |
-            Output/*.exe
-            Output/ValMoments_Phone_*.apk
+          files: Output/*.exe
           make_latest: true

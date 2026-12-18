@@ -2,3 +2,5 @@
 -dontwarn com.journeyapps.**
 -dontwarn com.google.zxing.**
 -keep class com.google.zxing.** { *; }
+-keep class androidx.core.content.ContextCompat { *; }
+-keep class androidx.core.app.ActivityCompat { *; }
