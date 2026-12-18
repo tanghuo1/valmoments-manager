@@ -33,21 +33,42 @@ jobs:
           echo "Version: $v"
 
       - name: PyInstaller
-        run: pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments --collect-submodules requests_toolbelt --hidden-import requests --hidden-import PySide6.QtWebEngineWidgets --hidden-import PySide6.QtWebEngineCore run.py
+        run: >-
+          pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments
+          --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module setuptools
+          --exclude-module requests --exclude-module urllib3 --exclude-module certifi --exclude-module charset_normalizer
+          --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.QtWebChannel
+          --exclude-module PySide6.QtQuick --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuickWidgets
+          --exclude-module PySide6.QtOpenGL --exclude-module PySide6.QtOpenGLWidgets --exclude-module PySide6.QtPdf
+          run.py
 
-      - name: Bundle ffmpeg (BtbN gpl-shared)
+      - name: Slim (drop unused Qt parts)
         shell: pwsh
         run: |
-          $u = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip'
-          Invoke-WebRequest -Uri $u -OutFile ff.zip
-          Expand-Archive ff.zip -DestinationPath ffx
-          $bin = Get-ChildItem ffx -Recurse -Directory -Filter bin | Select-Object -First 1
-          New-Item -ItemType Directory -Force dist\ValMoments\ffmpeg | Out-Null
-          Copy-Item "$($bin.FullName)\*" dist\ValMoments\ffmpeg\ -Exclude ffplay.exe
-          $lic = Get-ChildItem ffx -Recurse -Filter LICENSE.txt | Select-Object -First 1
-          if ($lic) { Copy-Item $lic.FullName dist\ValMoments\ffmpeg\LICENSE-ffmpeg.txt }
-          Get-ChildItem dist\ValMoments\ffmpeg | Format-Table Name, Length
-          & dist\ValMoments\ffmpeg\ffmpeg.exe -hide_banner -version | Select-Object -First 1
+          $q = 'dist\ValMoments\_internal\PySide6'
+          $before = (Get-ChildItem dist\ValMoments -Recurse -File | Measure-Object Length -Sum).Sum
+          # 没用到 QML / 网页 / 3D / 图表 等：整块删
+          foreach ($d in 'qml','resources','translations\qtwebengine_locales','plugins\qmltooling','plugins\sceneparsers',
+                         'plugins\geometryloaders','plugins\renderers','plugins\renderplugins','plugins\assetimporters',
+                         'plugins\sqldrivers','plugins\position','plugins\sensors','plugins\texttospeech','plugins\designer',
+                         'plugins\tls','plugins\networkinformation','plugins\canbus','plugins\scxmldatamodel','plugins\virtualkeyboard',
+                         'plugins\webview','plugins\qmllint','plugins\help') {
+            if (Test-Path "$q\$d") { Remove-Item "$q\$d" -Recurse -Force }
+          }
+          $pat = 'Qt6WebEngine*','QtWebEngineProcess.exe','Qt6Quick*','Qt6Qml*','Qt63D*','Qt6Pdf*','Qt6Charts*','Qt6Graphs*',
+                 'Qt6DataVisualization*','Qt6Location*','Qt6Positioning*','Qt6WebChannel*','Qt6WebSockets*','Qt6WebView*',
+                 'Qt6ShaderTools*','Qt6LabsStyleKit*','Qt6Labs*','Qt6VirtualKeyboard*','Qt6Sensors*','Qt6SerialPort*','Qt6SerialBus*',
+                 'Qt6Bluetooth*','Qt6Nfc*','Qt6RemoteObjects*','Qt6Scxml*','Qt6StateMachine*','Qt6TextToSpeech*','Qt6Designer*',
+                 'Qt6Help*','Qt6Sql*','Qt6Test*','Qt6SpatialAudio*','Qt6HttpServer*','Qt6Protobuf*','Qt6Grpc*','Qt6UiTools*',
+                 'Qt6Quick3D*','Qt6Charts*','Qt6Pdf*',
+                 'opengl32sw.dll','QtOpenGL.pyd','QtQuick*.pyd','QtQml.pyd','QtWebEngine*.pyd','QtPdf*.pyd'
+          foreach ($p in $pat) { Get-ChildItem $q -Filter $p -File -ErrorAction SilentlyContinue | Remove-Item -Force }
+          # 翻译只留简体中文
+          Get-ChildItem "$q\translations" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*zh_CN*' } | Remove-Item -Force
+          $after = (Get-ChildItem dist\ValMoments -Recurse -File | Measure-Object Length -Sum).Sum
+          "slim: {0:N1} MB -> {1:N1} MB" -f ($before/1MB), ($after/1MB)
+          Get-ChildItem $q -File | Sort-Object Length -Descending | Select-Object -First 30 | ForEach-Object { "{0,8:N1}  {1}" -f ($_.Length/1MB), $_.Name }
+          Get-ChildItem "$q\plugins" -Directory | ForEach-Object { $_.Name }
 
       - name: Self test (exe starts and exits cleanly)
         shell: pwsh
