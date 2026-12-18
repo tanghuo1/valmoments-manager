@@ -73,6 +73,11 @@ def ffmpeg_path():
     return shutil.which('ffmpeg')
 
 
+def apk_path():
+    p = os.path.join(app_dir(), 'android', 'ValMoments.apk')
+    return p if os.path.isfile(p) else None
+
+
 def lan_ips():
     ips = []
     try:
@@ -453,7 +458,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path)
         return u.path.rstrip('/') or '/', urllib.parse.parse_qs(u.query)
 
-    def _send_file(self, path, name):
+    def _send_file(self, path, name, ctype=None):
         try:
             size = os.path.getsize(path)
         except OSError:
@@ -478,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 code = 206
         self.send_response(code)
-        self.send_header('Content-Type', 'video/mp4' if name.lower().endswith('.mp4') else 'application/octet-stream')
+        self.send_header('Content-Type', ctype or ('video/mp4' if name.lower().endswith('.mp4') else 'application/octet-stream'))
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Length', str(end - start + 1))
         if code == 206:
@@ -508,6 +513,12 @@ class Handler(BaseHTTPRequestHandler):
         path, q = self._route()
         if path == '/api/ping':
             return self._json({'ok': True, 'app': 'ValMoments'})
+        if path in ('/app', '/app/ValMoments.apk'):
+            apk = apk_path()
+            if not apk:
+                return self._err(404, '安装包里没有手机 App')
+            return self._send_file(apk, 'ValMoments_Phone_%s.apk' % (self.hub.version or ''),
+                                   'application/vnd.android.package-archive')
         if not self._authed():
             return self._err(401, '未配对或配对已失效')
         h = self.hub

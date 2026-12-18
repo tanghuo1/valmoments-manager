@@ -44,7 +44,7 @@ def remote_ffmpeg():
 
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.18'
+VERSION = '0.19'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -1628,6 +1628,7 @@ def main():
                 chk('二维码', qr_pixmap('{"t":"x"}') is not None)
             except Exception as ex:
                 chk('二维码 %s' % ex, False)
+            chk('手机 App 安装包 %s' % _rm.apk_path(), bool(_rm.apk_path()))
             hub = _rm.Hub()
             hub.token = 'selftest'
             srv = _rm.Server(hub, 53499)

@@ -1,0 +1,3 @@
+-keep class com.journeyapps.barcodescanner.** { *; }
+-dontwarn com.journeyapps.**
+-dontwarn com.google.zxing.**

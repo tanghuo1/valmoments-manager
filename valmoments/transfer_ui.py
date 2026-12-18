@@ -291,13 +291,33 @@ class TransferPage(QScrollArea):
         c.addLayout(row)
 
         # ---- 配对
-        c = self._card(lay, '配对手机', '在手机 App 里点「扫码配对」扫下面的二维码，只需要一次。别人拿到二维码就能连你的电脑，不要外传。')
+        c = self._card(lay, '配对手机', '① 手机相机或浏览器扫左边的码，下载安装「精彩瞬间」App（安卓）。'
+                                    '② 打开 App 点「扫码配对」扫右边的码，只需要一次。配对码别外传，拿到它就能连你的电脑。')
         row = QHBoxLayout()
+        acol = QVBoxLayout()
+        self.qr_app = QLabel()
+        self.qr_app.setFixedSize(QSize(160, 160))
+        self.qr_app.setAlignment(Qt.AlignCenter)
+        self.qr_app.setStyleSheet('background:#fff;border-radius:8px;color:#333;')
+        acol.addWidget(self.qr_app)
+        l = QLabel('① 安装 App')
+        l.setAlignment(Qt.AlignCenter)
+        acol.addWidget(l)
+        acol.addStretch()
+        row.addLayout(acol)
+        row.addSpacing(12)
+        pcol = QVBoxLayout()
         self.qr = QLabel()
         self.qr.setFixedSize(QSize(220, 220))
         self.qr.setAlignment(Qt.AlignCenter)
-        self.qr.setStyleSheet('background:#fff;border-radius:8px;')
-        row.addWidget(self.qr)
+        self.qr.setStyleSheet('background:#fff;border-radius:8px;color:#333;')
+        pcol.addWidget(self.qr)
+        l = QLabel('② 配对')
+        l.setAlignment(Qt.AlignCenter)
+        pcol.addWidget(l)
+        pcol.addStretch()
+        row.addLayout(pcol)
+        row.addSpacing(12)
         col = QVBoxLayout()
         self.addr = QLabel('')
         self.addr.setObjectName('mono')
@@ -383,6 +403,14 @@ class TransferPage(QScrollArea):
 
     # ---- 刷新
     def refresh(self):
+        url = self.app_url()
+        apm = qr_pixmap(url, 160) if (self.mgr.on and url) else None
+        if apm is not None:
+            self.qr_app.setPixmap(apm)
+            self.qr_app.setToolTip(url)
+        else:
+            self.qr_app.setPixmap(QPixmap())
+            self.qr_app.setText('先开启手机互传' if not self.mgr.on else '安装包里\n没有手机 App')
         pm = qr_pixmap(self.mgr.pair_payload()) if self.mgr.on else None
         if pm is not None:
             self.qr.setPixmap(pm)
@@ -398,6 +426,16 @@ class TransferPage(QScrollArea):
             lines.append('局域网：http://%s:%d' % (ip, port))
         self.addr.setText('\n'.join(lines) or '—')
         self._fill_queue()
+
+    def app_url(self):
+        if not remote.apk_path():
+            return ''
+        host = self.main.cfg.get('remote_host')
+        if host and self.mgr.tunnel.state == 'connected':
+            return 'https://%s/app' % host
+        ips = remote.lan_ips()
+        port = self.mgr.server.port if self.mgr.server.httpd else remote.DEFAULT_PORT
+        return ('http://%s:%d/app' % (ips[0], port)) if ips else ('https://%s/app' % host if host else '')
 
     def _fill_queue(self):
         for qid in [k for k in self._rows if k.startswith('q:')]:
@@ -430,6 +468,9 @@ class TransferPage(QScrollArea):
             txt = detail or {'starting': '正在连接…', 'error': '连接出错'}.get(s, '只在局域网可用')
         self.state.setText(txt)
         self.main.set_transfer_badge(s if self.mgr.on else 'off')
+        if s == 'connected' and getattr(self, '_last_s', '') != s:
+            self.refresh()
+        self._last_s = s
 
     # ---- 动作
     def _toggle(self, on):
