@@ -26,6 +26,7 @@ if __package__ in (None, ''):
     from valmoments import applog
     from valmoments.icons import svg_pixmap, svg_icon
     from valmoments import titlebar
+    from valmoments.transfer_ui import TransferManager, TransferPage
 else:
     from . import data
     from .player import Player, shot_dir
@@ -35,9 +36,15 @@ else:
     from . import applog
     from .icons import svg_pixmap, svg_icon
     from . import titlebar
+    from .transfer_ui import TransferManager, TransferPage
+
+def remote_ffmpeg():
+    from valmoments.remote import ffmpeg_path
+    return ffmpeg_path()
+
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.17'
+VERSION = '0.18'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -103,6 +110,7 @@ NAV_ICONS = {
     'death': ('skull', '#b3a8cc', '#322e42'),
     'other': ('folder', '#bdbdbd', '#333333'),
     'replays': ('history', '#5ccb96', '#21382c'),
+    'transfer': ('smartphone', '#7fb0e8', '#26384c'),
     'settings': ('settings', '#bdbdbd', '#333333'),
 }
 
@@ -520,6 +528,7 @@ class Main(QMainWindow):
         self._add_nav_header('游戏数据')
         self._add_nav('replays', '对局回放')
         self._add_nav_header('其他')
+        self._add_nav('transfer', '手机互传')
         self._add_nav('settings', '设置')
         self.nav.currentItemChanged.connect(self._nav_changed)
         sl.addWidget(self.nav, 1)
@@ -721,6 +730,14 @@ class Main(QMainWindow):
         self.root_stack = QStackedWidget()
         self.root_stack.addWidget(self.split)
         self.root_stack.addWidget(self.settings)
+        self.tray = None
+        self._quitting = False
+        self.transfer = TransferManager(self)
+        self.transfer.hub.version = VERSION
+        self.transfer.event.connect(self._transfer_event)
+        self.transfer_page = TransferPage(self, self.transfer)
+        self.transfer_page.back.connect(lambda: self.nav.setCurrentItem(self._nav_items['all']))
+        self.root_stack.addWidget(self.transfer_page)
 
         root = QWidget()
         rlay = QHBoxLayout(root)
@@ -744,6 +761,9 @@ class Main(QMainWindow):
 
         self._restore_geometry()
         self.nav.setCurrentItem(self._nav_items['all'])
+        if self.transfer.on:
+            QTimer.singleShot(300, self.transfer.start)
+            QTimer.singleShot(0, self.update_tray)
         self._show_empty('正在扫描视频…')
         QTimer.singleShot(0, self.rescan)
 
@@ -834,6 +854,7 @@ class Main(QMainWindow):
         self.btn_scan.setEnabled(True)
         self.btn_scan.setText('重新扫描')
         self.clips, self.replays = clips, replays
+        self.transfer.set_clips(clips)
         self.auto_clip_dirs = [d for d in clip_dirs if d not in self.cfg['clip_dirs']]
         self.auto_replay_dirs = [d for d in replay_dirs if d not in self.cfg['replay_dirs']]
         self._fill_combo(self.cb_agent, self._by_count(c.agent for c in clips))
@@ -871,6 +892,10 @@ class Main(QMainWindow):
             return
         key = cur.data(Qt.UserRole)
         if key is None:
+            return
+        if key == 'transfer':
+            self.root_stack.setCurrentWidget(self.transfer_page)
+            self.transfer_page.refresh()
             return
         if key == 'settings':
             self.player.pause()
@@ -1109,6 +1134,11 @@ class Main(QMainWindow):
         if c.match_id:
             m.addAction('只看这一场的视频', lambda: self._only_match(c.match_id))
         m.addSeparator()
+        sub = m.addMenu('发到手机')
+        sub.addAction('原视频', lambda: self.send_to_phone(c, 'orig'))
+        a = sub.addAction('拉伸版（16:9，和游戏里一样）', lambda: self.send_to_phone(c, 'stretch'))
+        a.setEnabled(bool(remote_ffmpeg()))
+        m.addSeparator()
         m.addAction('在文件夹中显示', lambda: reveal(c.path))
         m.addAction('复制到…（文件名带几杀）', lambda: self.copy_clip(c))
         m.addAction('复制文件路径', lambda: QApplication.clipboard().setText(c.path))
@@ -1123,6 +1153,63 @@ class Main(QMainWindow):
 
     def save(self):
         save_cfg(self.cfg)
+
+    # ------------------------------------------------------------ 手机互传
+    def send_to_phone(self, c, variant):
+        if not self.transfer.on:
+            if QMessageBox.question(self, '手机互传没开', '要先开启手机互传并配对手机。现在去设置？') == QMessageBox.Yes:
+                self.nav.setCurrentItem(self._nav_items['transfer'])
+            return
+        x = self.transfer.enqueue(c, variant)
+        if x is None:
+            self.status.showMessage('拉伸版需要 ffmpeg，安装包里没找到', 8000)
+            return
+        self.transfer_page._queue_row(x)
+        self.status.showMessage('已加入「发到手机」：手机打开 App 时会自动下载%s' %
+                                ('（拉伸版正在电脑上转码）' if variant == 'stretch' else ''), 8000)
+
+    def _transfer_event(self, kind, d):
+        if kind == 'received':
+            self.status.showMessage('收到手机传来的文件：%s' % d['path'], 10000)
+            if self.tray is not None and not self.isVisible():
+                self.tray.showMessage('收到手机文件', os.path.basename(d['path']))
+
+    def set_transfer_badge(self, state):
+        if self.tray is not None:
+            self.tray.setToolTip('精彩瞬间管理器 · 手机互传：%s' %
+                                 {'connected': '外网已连通', 'starting': '连接中', 'error': '出错'}.get(state, '局域网'))
+
+    def update_tray(self):
+        from PySide6.QtWidgets import QSystemTrayIcon
+        want = self.transfer.on and QSystemTrayIcon.isSystemTrayAvailable()
+        if want and self.tray is None:
+            self.tray = QSystemTrayIcon(self.windowIcon(), self)
+            menu = QMenu()
+            menu.addAction('打开精彩瞬间管理器', self.show_from_tray)
+            menu.addSeparator()
+            menu.addAction('退出', self.quit_app)
+            self.tray.setContextMenu(menu)
+            self._tray_menu = menu
+            self.tray.activated.connect(lambda r: r in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick)
+                                        and self.show_from_tray())
+            self.tray.setToolTip('精彩瞬间管理器 · 手机互传')
+            self.tray.show()
+        elif not want and self.tray is not None:
+            self.tray.hide()
+            self.tray.deleteLater()
+            self.tray = None
+
+    def show_from_tray(self):
+        self.show()
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_app(self):
+        self._quitting = True
+        self.close()
+        QApplication.instance().quit()
 
     def toggle_fav(self, c):
         if c.path in self.favs:
@@ -1180,6 +1267,7 @@ class Main(QMainWindow):
             QMessageBox.warning(self, '删除失败', '没能移到回收站，文件可能正在被占用。')
             return
         self.clips = [x for x in self.clips if x.path != c.path]
+        self.transfer.set_clips(self.clips)
         self.apply_filters()
         self.status.showMessage('已移到回收站', 5000)
 
@@ -1327,6 +1415,18 @@ class Main(QMainWindow):
             self.split.setSizes(s)
 
     def closeEvent(self, e):
+        if (not self._quitting and self.transfer.on and self.cfg.get('close_to_tray', True)
+                and self.tray is not None):
+            self.player.pause()
+            self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
+            save_cfg(self.cfg)
+            e.ignore()
+            self.hide()
+            if not self.cfg.get('tray_tip_shown'):
+                self.cfg['tray_tip_shown'] = True
+                self.tray.showMessage('还在后台运行', '手机互传保持开着。要彻底退出，右键托盘图标选「退出」。')
+            return
+        self.transfer.stop()
         if self.player.is_fullscreen():
             self.player.set_fullscreen(False)
         self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
@@ -1484,7 +1584,10 @@ def main():
     app.setStyleSheet(app_style())
     applog.setup(VERSION)
     w = Main()
-    w.show()
+    if '--tray' in sys.argv and w.transfer.on:
+        w.update_tray()          # 开机自启：只在托盘里跑
+    else:
+        w.show()
     if '--selftest' in sys.argv:
         # 打包后自检：窗口能起来、多媒体插件能加载，4 秒后自动退出
         from PySide6.QtCore import QTimer
@@ -1514,6 +1617,29 @@ def main():
             chk('拉伸画面比例 %s 目标 %.3f' % (g, vb.target_aspect()),
                 g.height() > 0 and abs(g.width() / g.height() - vb.target_aspect()) < 0.02)
             w.player.set_stretch(False)
+            from valmoments import remote as _rm
+            ff = _rm.ffmpeg_path()
+            chk('ffmpeg %s' % ff, bool(ff))
+            if ff:
+                encs = _rm.Stretcher()._encoders(ff)
+                chk('拉伸编码器 %s' % encs, 'h264_mf' in encs)
+            try:
+                from valmoments.transfer_ui import qr_pixmap
+                chk('二维码', qr_pixmap('{"t":"x"}') is not None)
+            except Exception as ex:
+                chk('二维码 %s' % ex, False)
+            hub = _rm.Hub()
+            hub.token = 'selftest'
+            srv = _rm.Server(hub, 53499)
+            chk('互传服务启动', srv.start())
+            try:
+                import urllib.request as _ur
+                op = _ur.build_opener(_ur.ProxyHandler({}))
+                body = op.open('http://127.0.0.1:%d/api/ping' % srv.port, timeout=5).read()
+                chk('互传服务 ping %s' % body[:40], b'ValMoments' in body)
+            except Exception as ex:
+                chk('互传服务 ping %s' % ex, False)
+            srv.stop()
             scr = w.screen() or QApplication.primaryScreen()
             chk('最大化不盖任务栏 %s in %s' % (w.geometry(), scr.availableGeometry()),
                 scr.availableGeometry().adjusted(-2, -2, 2, 2).contains(w.geometry()) or not w.custom_title)

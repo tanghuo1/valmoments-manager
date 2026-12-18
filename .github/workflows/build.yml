@@ -9,7 +9,25 @@ permissions:
   contents: write
 
 jobs:
+  ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffout
+          key: ffmpeg-slim-${{ hashFiles('.github/scripts/build_ffmpeg.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash .github/scripts/build_ffmpeg.sh "$PWD/ffout"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: ffout/
+          retention-days: 3
+
   build:
+    needs: ffmpeg
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +52,7 @@ jobs:
 
       - name: PyInstaller
         run: >-
-          pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments
+          pyinstaller --noconfirm --windowed --name ValMoments --collect-submodules valmoments --collect-submodules qrcode
           --exclude-module tkinter --exclude-module unittest --exclude-module pydoc --exclude-module setuptools
           --exclude-module requests --exclude-module urllib3 --exclude-module certifi --exclude-module charset_normalizer
           --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.QtWebChannel
@@ -69,6 +87,17 @@ jobs:
           "slim: {0:N1} MB -> {1:N1} MB" -f ($before/1MB), ($after/1MB)
           Get-ChildItem $q -File | Sort-Object Length -Descending | Select-Object -First 30 | ForEach-Object { "{0,8:N1}  {1}" -f ($_.Length/1MB), $_.Name }
           Get-ChildItem "$q\plugins" -Directory | ForEach-Object { $_.Name }
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: dist/ValMoments/ffmpeg
+
+      - name: Check ffmpeg
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\ValMoments\ffmpeg | Format-Table Name, Length
+          & dist\ValMoments\ffmpeg\ffmpeg.exe -hide_banner -encoders 2>&1 | Select-String 'h264'
 
       - name: Self test (exe starts and exits cleanly)
         shell: pwsh
