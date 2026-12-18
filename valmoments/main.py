@@ -44,7 +44,7 @@ def remote_ffmpeg():
 
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.21'
+VERSION = '0.22'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -647,7 +647,8 @@ class Main(QMainWindow):
         self.view.setContextMenuPolicy(Qt.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.clip_menu)
         self._sel_timer = QTimer(self, singleShot=True, interval=180)   # 键盘快速翻时不每个都去开视频
-        self._sel_timer.timeout.connect(self._open_current)
+        self._sel_timer.timeout.connect(self._sel_fired)
+        self.view.clicked.connect(self._clicked)
 
         self.empty = QLabel('')
         self.empty.setObjectName('empty')
@@ -738,6 +739,26 @@ class Main(QMainWindow):
         self.transfer_page = TransferPage(self, self.transfer)
         self.transfer_page.back.connect(lambda: self.nav.setCurrentItem(self._nav_items['all']))
         self.root_stack.addWidget(self.transfer_page)
+
+        # 窗口较窄时：列表占满，点视频进单独的播放页（避免播放器挤在旁边出现黑线、错位）
+        self._compact = False
+        self._pholder = QWidget()
+        self.player_page = QWidget()
+        pv = QVBoxLayout(self.player_page)
+        pv.setContentsMargins(12, 10, 12, 10)
+        pv.setSpacing(8)
+        bar = QHBoxLayout()
+        b = QPushButton('← 返回列表')
+        b.setToolTip('Esc')
+        b.clicked.connect(self._close_player_page)
+        bar.addWidget(b)
+        bar.addStretch()
+        pv.addLayout(bar)
+        self.page_lay = pv
+        self.root_stack.addWidget(self.player_page)
+        sc = QShortcut(QKeySequence(Qt.Key_Escape), self.player_page)
+        sc.setContext(Qt.WidgetWithChildrenShortcut)
+        sc.activated.connect(self._close_player_page)
 
         root = QWidget()
         rlay = QHBoxLayout(root)
@@ -1094,6 +1115,64 @@ class Main(QMainWindow):
                         self.player.info.setText(self._info_html(c))
                 break
 
+    COMPACT_W = 1240   # 内容区（不含左栏）比这个窄就用「单独播放页」
+
+    def _sel_fired(self):
+        if self._compact and self.root_stack.currentWidget() is not self.player_page:
+            return
+        self._open_current()
+
+    def _clicked(self, ix):
+        if not self._compact:
+            return
+        c = self.view.current_clip()
+        if c is None:
+            return
+        self._sel_timer.stop()
+        self.root_stack.setCurrentWidget(self.player_page)
+        if self._current is not None and self._current.path == c.path:
+            self.player.play()
+        else:
+            self._open(c, True)
+        self.player.setFocus()
+
+    def _close_player_page(self):
+        if self.root_stack.currentWidget() is self.player_page:
+            self.player.pause()
+            self.root_stack.setCurrentWidget(self.split)
+            self.view.setFocus()
+
+    def _apply_layout_mode(self):
+        if self._fs_host is not None or not hasattr(self, 'root_stack'):
+            return
+        compact = self.root_stack.width() < self.COMPACT_W
+        if compact == self._compact:
+            return
+        self._compact = compact
+        applog.log.info('布局：%s（内容区宽 %d）', '窄窗口·单独播放页' if compact else '宽窗口·右侧播放器',
+                        self.root_stack.width())
+        if compact:
+            self._wide_sizes = self.split.sizes()
+            idx = self.split.indexOf(self.player)
+            self.split.replaceWidget(idx, self._pholder)
+            self._pholder.hide()
+            self.page_lay.addWidget(self.player, 1)
+            self.player.show()
+        else:
+            on_page = self.root_stack.currentWidget() is self.player_page
+            self.page_lay.removeWidget(self.player)
+            idx = self.split.indexOf(self._pholder)
+            self.split.replaceWidget(idx, self.player)
+            self.player.show()
+            if getattr(self, '_wide_sizes', None) and self._wide_sizes[1] > 0:
+                self.split.setSizes(self._wide_sizes)
+            if on_page:
+                self.root_stack.setCurrentWidget(self.split)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        QTimer.singleShot(0, self._apply_layout_mode)
+
     def _pick(self, path):
         for c in self.clips:
             if c.path == path:
@@ -1338,7 +1417,10 @@ class Main(QMainWindow):
             self._fs_state = self.split.sizes()
             idx = self.split.indexOf(self.player)
             holder = QWidget()
-            self.split.replaceWidget(idx, holder)
+            if idx >= 0:
+                self.split.replaceWidget(idx, holder)
+            else:
+                self.page_lay.replaceWidget(self.player, holder)
             host = _FullscreenHost(self)
             host.layout().addWidget(self.player)
             scr = self.screen() or QApplication.primaryScreen()
@@ -1354,10 +1436,13 @@ class Main(QMainWindow):
             host, holder, idx = self._fs_host
             self._fs_host = None
             host.hide()
-            self.split.replaceWidget(idx, self.player)
+            if idx >= 0:
+                self.split.replaceWidget(idx, self.player)
+            else:
+                self.page_lay.replaceWidget(holder, self.player)
             holder.deleteLater()
             self.player.show()
-            if self._fs_state:
+            if self._fs_state and idx >= 0:
                 self.split.setSizes(self._fs_state)
             self._fs_state = None
             host.deleteLater()
@@ -1430,7 +1515,8 @@ class Main(QMainWindow):
         if self.player.is_fullscreen():
             self.player.set_fullscreen(False)
         self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
-        self.cfg['split'] = self.split.sizes()
+        if not self._compact:
+            self.cfg['split'] = self.split.sizes()
         save_cfg(self.cfg)
         self.player.stop()
         if self._thread is not None and self._thread.isRunning():
@@ -1663,7 +1749,7 @@ def main():
             w._fullscreen(False)
 
         def step3():
-            chk('播放器回到主窗口', w.player.window() is w and w.split.indexOf(w.player) == 1)
+            chk('播放器回到主窗口', w.player.window() is w and (w.split.indexOf(w.player) == 1 or w.page_lay.indexOf(w.player) >= 0))
             chk('主窗口状态没变', w.windowState() == res['state'])
             chk('主窗口大小没变 %s vs %s' % (w.geometry(), res['geo']), w.geometry() == res['geo'])
             w.showNormal()
@@ -1672,6 +1758,11 @@ def main():
 
         def step4():
             chk('还原后大小正确 %s' % w.size(), abs(w.width() - 900) <= 2 and abs(w.height() - 640) <= 2)
+            w._apply_layout_mode()
+            chk('窄窗口用单独播放页 %d' % w.root_stack.width(), w._compact and w.page_lay.indexOf(w.player) >= 0)
+            w.COMPACT_W = 300     # CI 屏幕小，用改阈值的方式模拟宽窗口
+            w._apply_layout_mode()
+            chk('宽窗口播放器回右侧 %d' % w.root_stack.width(), (not w._compact) and w.split.indexOf(w.player) == 1)
             try:
                 with open(os.path.join(os.path.dirname(sys.executable), 'selftest.log'), 'w', encoding='utf-8') as f:
                     f.write('\n'.join(log))

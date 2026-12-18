@@ -55,11 +55,24 @@ class Api(private val p: Pairing) {
     @Volatile var viaLan = false
         private set
 
+    /** 所有地址同时探测：局域网 1.5 秒内通了就用局域网，否则用最先通的外网地址。 */
     fun pickBase(): String {
-        val lan = p.urls.filter { it.startsWith("http://") }
-        val wan = p.urls.filter { it.startsWith("https://") }
-        for (u in lan) if (ping(u, 1200)) { base = u; viaLan = true; return u }
-        for (u in wan) if (ping(u, 8000)) { base = u; viaLan = false; return u }
+        val q = java.util.concurrent.LinkedBlockingQueue<String>()
+        for (u in p.urls) Thread { if (ping(u, if (u.startsWith("https")) 10000 else 1500)) q.offer(u) else q.offer("") }.start()
+        val deadline = System.currentTimeMillis() + 11000
+        var firstWan: String? = null
+        var answered = 0
+        val t0 = System.currentTimeMillis()
+        while (answered < p.urls.size && System.currentTimeMillis() < deadline) {
+            val wait = if (firstWan != null) maxOf(1L, t0 + 1500 - System.currentTimeMillis()) else deadline - System.currentTimeMillis()
+            val u = q.poll(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (u == null) { if (firstWan != null) break else continue }
+            answered++
+            if (u.isEmpty()) continue
+            if (u.startsWith("http://")) { base = u; viaLan = true; return u }
+            if (firstWan == null) firstWan = u
+        }
+        firstWan?.let { base = it; viaLan = false; return it }
         throw ApiException(0, "连不上电脑：确认电脑开着、软件开着、手机互传已开启")
     }
 
@@ -120,39 +133,51 @@ class Api(private val p: Pairing) {
         null
     }
 
-    /** 断点续传下载到 dest，progress(已下, 总大小)。返回文件名（电脑给的）。 */
+    /** 分段下载（每段 8MB，用 Range），断了从已下载的位置接着下。progress(已下, 总大小)。返回文件名。 */
     fun download(id: String, variant: String, dest: File, cancel: () -> Boolean, progress: (Long, Long) -> Unit): String {
-        val have = if (dest.exists()) dest.length() else 0L
-        val c = open("/api/file/$id?v=$variant", timeout = 20000)
-        if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-        val code = c.responseCode
-        if (code == 416) { c.disconnect(); return dest.name }
-        check(c)
-        val append = code == 206
-        val total = if (append) {
-            c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: -1
-        } else c.contentLengthLong
-        var got = if (append) have else 0L
-        val name = c.getHeaderField("Content-Disposition")?.substringAfter("UTF-8''", "")
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: "$id.mp4"
-        c.inputStream.use { ins ->
-            java.io.FileOutputStream(dest, append).use { out ->
-                val buf = ByteArray(256 * 1024)
-                var last = 0L
-                while (true) {
-                    if (cancel()) throw InterruptedException("已取消")
-                    val n = ins.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    got += n
-                    val now = System.currentTimeMillis()
-                    if (now - last > 300) { last = now; progress(got, total) }
+        val chunk = 8L shl 20
+        var got = if (dest.exists()) dest.length() else 0L
+        var total = -1L
+        var name = "$id.mp4"
+        val buf = ByteArray(256 * 1024)
+        while (total < 0 || got < total) {
+            if (cancel()) throw InterruptedException("已取消")
+            val c = open("/api/file/$id?v=$variant", timeout = 20000)
+            c.readTimeout = 30000
+            c.setRequestProperty("Accept-Encoding", "identity")
+            c.setRequestProperty("Range", "bytes=$got-${got + chunk - 1}")
+            val code = c.responseCode
+            if (code == 416) { c.disconnect(); break }
+            check(c)
+            if (code == 206) {
+                total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: total
+            } else {
+                // 服务器不支持分段：整个重下
+                total = c.contentLengthLong
+                got = 0
+                dest.delete()
+            }
+            c.getHeaderField("Content-Disposition")?.substringAfter("UTF-8''", "")
+                ?.takeIf { it.isNotBlank() }?.let { name = java.net.URLDecoder.decode(it, "UTF-8") }
+            c.inputStream.use { ins ->
+                java.io.FileOutputStream(dest, true).use { out ->
+                    var last = 0L
+                    while (true) {
+                        if (cancel()) throw InterruptedException("已取消")
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        got += n
+                        val now = System.currentTimeMillis()
+                        if (now - last > 300) { last = now; progress(got, total) }
+                    }
                 }
             }
+            c.disconnect()
+            progress(got, total)
+            if (code != 206) break
         }
-        c.disconnect()
         if (total > 0 && got < total) throw ApiException(0, "下载中断")
-        progress(got, total)
         return name
     }
 

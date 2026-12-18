@@ -36,6 +36,20 @@ class Task(
     @Volatile var prep = 0.0
     @Volatile var msg = ""
     @Volatile var cancelled = false
+    @Volatile var speed = 0.0          // 字节/秒
+    private var spT = 0L
+    private var spB = 0L
+
+    fun tick(got: Long, tot: Long) {
+        val now = System.currentTimeMillis()
+        if (spT == 0L) { spT = now; spB = got }
+        else if (now - spT >= 1500) {
+            val s = (got - spB) * 1000.0 / (now - spT)
+            speed = if (speed == 0.0) s else speed * 0.5 + s * 0.5
+            spT = now; spB = got
+        }
+        done = got; total = tot
+    }
 
     val percent: Int get() = if (total > 0) ((done * 100) / total).toInt() else 0
 }
@@ -153,7 +167,7 @@ object Transfers {
             val tmp = File(dir, "${t.clipId}_${t.variant}.part")
             val name = withRetry(t) {
                 a.download(t.clipId, t.variant, tmp, { t.cancelled }) { got, total ->
-                    t.done = got; t.total = total; changed()
+                    t.tick(got, total); t.msg = ""; changed()
                 }
             }
             saveToGallery(tmp, name)
@@ -180,7 +194,7 @@ object Transfers {
             t.state = "run"; changed()
             val path = withRetry(t) {
                 a.upload(t.title, t.total, { app.contentResolver.openInputStream(uri) ?: throw ApiException(0, "打不开文件") },
-                    { t.cancelled }) { got, total -> t.done = got; t.total = total; changed() }
+                    { t.cancelled }) { got, total -> t.tick(got, total); t.msg = ""; changed() }
             }
             t.state = "done"; t.msg = "已存到电脑：" + path.substringAfterLast('\\').substringAfterLast('/')
         } catch (e: InterruptedException) {

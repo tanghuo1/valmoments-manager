@@ -138,7 +138,7 @@ class Stretcher:
     def _key(path):
         try:
             st = os.stat(path)
-            return clip_id(path) + '_%d_%d' % (int(st.st_mtime), st.st_size)
+            return clip_id(path) + '_%d_%d_v2' % (int(st.st_mtime), st.st_size)
         except OSError:
             return None
 
@@ -217,7 +217,8 @@ class Stretcher:
             return
         tw = int(round(h * 16 / 9 / 2)) * 2
         th = h - h % 2
-        bitrate = int(min(max((br or 6_000_000) * 1.35 * (tw / max(1, w)), 4_000_000), 24_000_000))
+        # 拉伸不增加画面信息，码率和原视频差不多即可（原来乘了 1.8 倍，3 分钟视频 355MB）
+        bitrate = int(min(max((br or 6_000_000) * 1.05, 3_000_000), 12_000_000))
         tmp = out + '.part.mp4'
         last_err = ''
         for enc in self._encoders(ff) or ['h264_mf']:
@@ -497,21 +498,33 @@ class Handler(BaseHTTPRequestHandler):
         if code == 206:
             self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
         self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
+        self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         if self.command == 'HEAD':
             return
-        left = end - start + 1
+        want = end - start + 1
+        left = want
+        who = self.headers.get('CF-Connecting-IP') or self.client_address[0]
+        via = '外网' if self.headers.get('CF-Connecting-IP') else '局域网'
+        t0 = time.time()
+        err = ''
         try:
             with open(path, 'rb') as f:
                 f.seek(start)
                 while left > 0:
-                    buf = f.read(min(1024 * 1024, left))
+                    buf = f.read(min(512 * 1024, left))
                     if not buf:
                         break
                     self.wfile.write(buf)
                     left -= len(buf)
-        except (ConnectionError, OSError):
-            pass
+        except (ConnectionError, OSError) as ex:
+            err = str(ex)
+        sent = want - left
+        dt = max(0.001, time.time() - t0)
+        if want > 2 * 1024 * 1024 or err:
+            log('info' if not err else 'warning', '发到手机[%s %s]：%s 区间 %d-%d，发出 %.1f MB / %.1f MB，%.1f 秒，%.2f MB/s%s',
+                via, who, name, start, end, sent / 1e6, want / 1e6, dt, sent / 1e6 / dt,
+                ('，中断：' + err) if err else '')
 
     # ---- GET
     def do_HEAD(self):

@@ -95,6 +95,13 @@ class MainActivity : Activity() {
         window.statusBarColor = BG
         window.navigationBarColor = BG
         filter = Store.filter(this)
+        try {
+            val f = File(filesDir, "clips.json")
+            if (f.exists()) {
+                val arr = JSONObject(f.readText()).getJSONArray("clips")
+                clips = (0 until arr.length()).map { Clip(arr.getJSONObject(it)) }
+            }
+        } catch (_: Exception) {}
         askPermissions()
         handleShare(intent)
         render()
@@ -191,6 +198,28 @@ class MainActivity : Activity() {
     private fun render() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         setContentView(root)
+        // targetSdk 35 起应用默认铺到状态栏下面，这里把状态栏、导航栏的高度让出来
+        val base = intArrayOf(0, 0, 0, 0)
+        root.setOnApplyWindowInsetsListener { v, ins ->
+            val e = IntArray(4)   // 左 上 右 下
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                e[0] = b.left; e[1] = b.top; e[2] = b.right; e[3] = b.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                e[0] = ins.systemWindowInsetLeft
+                @Suppress("DEPRECATION")
+                e[1] = ins.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                e[2] = ins.systemWindowInsetRight
+                @Suppress("DEPRECATION")
+                e[3] = ins.systemWindowInsetBottom
+            }
+            v.setPadding(base[0] + e[0], base[1] + e[1], base[2] + e[2], base[3] + e[3])
+            ins
+        }
+        root.tag = base
+        root.requestApplyInsets()
         val p = Store.pairing(this)
         if (p == null) { renderPair(); return }
 
@@ -233,7 +262,8 @@ class MainActivity : Activity() {
 
     private fun renderPair() {
         root.gravity = Gravity.CENTER
-        root.setPadding(dp(28), dp(28), dp(28), dp(28))
+        (root.tag as IntArray).fill(dp(28))
+        root.requestApplyInsets()
         root.addView(text("精彩瞬间", 26f, bold = true).apply { gravity = Gravity.CENTER })
         root.addView(text("在电脑上打开「精彩瞬间管理器 → 手机互传」，扫那里的配对二维码。只需要一次。", 14f, SUB).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(24))
@@ -357,7 +387,8 @@ class MainActivity : Activity() {
             val st = when (t.state) {
                 "wait" -> "排队中"
                 "prepare" -> "电脑转码 ${(t.prep * 100).toInt()}%"
-                "run" -> if (t.total > 0) "${t.percent}%  ${mb(t.done)}/${mb(t.total)}" else mb(t.done)
+                "run" -> (if (t.total > 0) "${t.percent}%  ${mb(t.done)}/${mb(t.total)}" else mb(t.done)) +
+                    (if (t.speed > 0) "  ${mb(t.speed.toLong())}/s" else "")
                 "done" -> "完成"
                 "cancel" -> "已取消"
                 else -> "失败"
@@ -386,14 +417,19 @@ class MainActivity : Activity() {
         val p = Store.pairing(this) ?: return
         if (connecting) return
         connecting = true
-        if (::status.isInitialized) status.text = p.name + " · 连接中…"
+        if (::status.isInitialized) {
+            status.text = p.name + if (Transfers.api == null) " · 连接中…" else " · 刷新中…"
+            status.setTextColor(SUB)
+        }
         io.execute {
             try {
                 val api = Api(p)
                 api.pickBase()
                 Transfers.api = api
                 val info = api.getJson("/api/info")
-                val arr = api.getJson("/api/clips").getJSONArray("clips")
+                val clipsJson = api.getJson("/api/clips")
+                try { File(filesDir, "clips.json").writeText(clipsJson.toString()) } catch (_: Exception) {}
+                val arr = clipsJson.getJSONArray("clips")
                 val cs = (0 until arr.length()).map { Clip(arr.getJSONObject(it)) }
                 val queue = api.getJson("/api/queue").getJSONArray("items")
                 ui.post {
@@ -412,6 +448,7 @@ class MainActivity : Activity() {
                     if (pendingShare.isNotEmpty()) { startUploads(pendingShare); pendingShare = emptyList() }
                 }
             } catch (e: Exception) {
+                Transfers.api = null
                 ui.post {
                     if (::status.isInitialized) { status.text = e.message ?: "连接失败"; status.setTextColor(RED) }
                     if (::empty.isInitialized && clips.isEmpty()) empty.text = (e.message ?: "连接失败") + "\n\n点右上角 ⋯ 刷新"
