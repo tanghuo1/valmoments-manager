@@ -30,6 +30,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCAL = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
@@ -105,6 +106,26 @@ def lan_ips():
     return ips
 
 
+def ipv6_addrs():
+    """本机的公网 IPv6（2xxx/3xxx 开头）。手机在外面用 5G 时可以直接连，不绕 Cloudflare。"""
+    out = []
+    try:
+        s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        s.connect(('2400:3200::1', 53))      # 不会真的发包，只是让系统选一个出口地址
+        out.append(s.getsockname()[0].split('%')[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET6):
+            ip = info[4][0].split('%')[0]
+            if ip not in out:
+                out.append(ip)
+    except OSError:
+        pass
+    return [ip for ip in out if ip[:1] in '23' and ':' in ip][:4]
+
+
 def safe_name(name):
     name = os.path.basename(name or '').strip() or 'file'
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '_', name)
@@ -132,13 +153,16 @@ class Stretcher:
         self.lock = threading.Lock()
         self.jobs = {}          # key -> {'state','progress','error','out'}
         self._enc = None
+        self._bsf = None
         self._sem = threading.Semaphore(1)
+        # fast：不重新编码，只改视频的显示比例（几秒出结果，画质和原视频一模一样）
+        # encode：真正把画面拉宽重新编码（所有播放器都认，但慢）
+        self.mode = 'fast'
 
-    @staticmethod
-    def _key(path):
+    def _key(self, path):
         try:
             st = os.stat(path)
-            return clip_id(path) + '_%d_%d_v2' % (int(st.st_mtime), st.st_size)
+            return clip_id(path) + '_%d_%d_%s' % (int(st.st_mtime), st.st_size, 'f1' if self.mode == 'fast' else 'v2')
         except OSError:
             return None
 
@@ -188,6 +212,50 @@ class Stretcher:
             br = int(m.group(1)) * 1000
         return w, h, dur, br
 
+    def _has_bsf(self, ff, name):
+        if self._bsf is None:
+            r = subprocess.run([ff, '-hide_banner', '-bsfs'], capture_output=True, text=True,
+                               encoding='utf-8', errors='ignore', creationflags=NO_WIN)
+            self._bsf = r.stdout.split()
+        return name in self._bsf
+
+    def _codec(self, ff, path):
+        r = subprocess.run([ff, '-hide_banner', '-i', path], capture_output=True, text=True,
+                           encoding='utf-8', errors='ignore', creationflags=NO_WIN)
+        m = re.search(r'Video: (\w+)', r.stderr)
+        return m.group(1) if m else ''
+
+    def _fast(self, ff, path, out, w, h):
+        """只改 SPS 里的像素宽高比 + mp4 的 pasp，流复制，几秒完成。"""
+        codec = self._codec(ff, path)
+        bsf = {'h264': 'h264_metadata', 'hevc': 'hevc_metadata'}.get(codec)
+        if not bsf or not self._has_bsf(ff, bsf):
+            return '不支持快速拉伸（%s）' % (codec or '未知编码')
+        from fractions import Fraction
+        sar = Fraction(16 * h, 9 * w).limit_denominator(1000)
+        tmp = out + '.part.mp4'
+        cmd = [ff, '-hide_banner', '-y', '-i', path, '-map', '0', '-c', 'copy',
+               '-bsf:v', '%s=sample_aspect_ratio=%d/%d' % (bsf, sar.numerator, sar.denominator),
+               '-aspect', '16:9', '-movflags', '+faststart', tmp]
+        self._set(out, state='working', progress=0.3, encoder='快速（不重编码）')
+        t0 = time.time()
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='ignore',
+                           creationflags=NO_WIN)
+        if r.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 1000:
+            os.replace(tmp, out)
+            log('info', '拉伸（快速）：%s 显示比例改成 16:9（SAR %s），%.1f 秒',
+                os.path.basename(path), sar, time.time() - t0)
+            self._set(out, state='ready', progress=1.0, size=os.path.getsize(out))
+            self._cleanup()
+            return ''
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        err = (r.stderr or '').strip().splitlines()[-3:]
+        log('warning', '快速拉伸失败，改用重新编码：%s', ' | '.join(err)[-300:])
+        return ' | '.join(err) or '失败'
+
     def _encoders(self, ff):
         if self._enc is None:
             r = subprocess.run([ff, '-hide_banner', '-encoders'], capture_output=True, text=True,
@@ -215,6 +283,9 @@ class Stretcher:
         if not h:
             self._set(out, state='error', error='读不出视频分辨率')
             return
+        if self.mode == 'fast' and w:
+            if not self._fast(ff, path, out, w, h):
+                return
         tw = int(round(h * 16 / 9 / 2)) * 2
         th = h - h % 2
         # 拉伸不增加画面信息，码率和原视频差不多即可（原来乘了 1.8 倍，3 分钟视频 355MB）
@@ -301,6 +372,17 @@ class Hub:
         self.stretcher = Stretcher()
         self.queue = self._load_queue()
         self.uploads = {}
+        self.stats = deque(maxlen=60)     # 最近的发送记录（给维护助手看速度）
+        self.direct_urls = []             # 手机可以直连的地址（局域网 / IPv6），由界面定时刷新
+
+    def add_stat(self, **kw):
+        kw['ts'] = int(time.time())
+        with self.lock:
+            self.stats.append(kw)
+
+    def recent_stats(self, n=20):
+        with self.lock:
+            return list(self.stats)[-n:]
 
     # ---- 视频
     def set_clips(self, clips):
@@ -429,6 +511,15 @@ class Hub:
 
 # ====================================================================== HTTP 服务
 
+def route_of(headers, ip):
+    if headers.get('CF-Connecting-IP'):
+        return '外网'
+    ip = (ip or '').replace('::ffff:', '')
+    if ':' in ip and ip[:1] in '23':
+        return 'IPv6直连'
+    return '局域网'
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'ValMoments'
     protocol_version = 'HTTP/1.1'
@@ -505,7 +596,7 @@ class Handler(BaseHTTPRequestHandler):
         want = end - start + 1
         left = want
         who = self.headers.get('CF-Connecting-IP') or self.client_address[0]
-        via = '外网' if self.headers.get('CF-Connecting-IP') else '局域网'
+        via = route_of(self.headers, self.client_address[0])
         t0 = time.time()
         err = ''
         try:
@@ -521,7 +612,11 @@ class Handler(BaseHTTPRequestHandler):
             err = str(ex)
         sent = want - left
         dt = max(0.001, time.time() - t0)
-        if want > 2 * 1024 * 1024 or err:
+        if want >= 1024 * 1024 or err:
+            self.hub.add_stat(name=name, via=via, bytes=sent, secs=round(dt, 2), mbps=round(sent / 1e6 / dt, 2),
+                              start=start, error=err[:120])
+        # 手机是 4 条连接、每段 4MB 并发下载：每 64MB 记一行，出错必记，避免日志刷屏
+        if err or want >= 16 * 1024 * 1024 or (want >= 1024 * 1024 and start % (64 * 1024 * 1024) < want):
             log('info' if not err else 'warning', '发到手机[%s %s]：%s 区间 %d-%d，发出 %.1f MB / %.1f MB，%.1f 秒，%.2f MB/s%s',
                 via, who, name, start, end, sent / 1e6, want / 1e6, dt, sent / 1e6 / dt,
                 ('，中断：' + err) if err else '')
@@ -545,7 +640,8 @@ class Handler(BaseHTTPRequestHandler):
         h = self.hub
         if path == '/api/info':
             return self._json({'name': h.pc_name, 'version': h.version, 'appVersion': apk_version(), 'clips': len(h.order),
-                               'ffmpeg': bool(ffmpeg_path()), 'maxChunk': MAX_CHUNK})
+                               'ffmpeg': bool(ffmpeg_path()), 'maxChunk': MAX_CHUNK, 'direct': list(h.direct_urls),
+                               'stretchMode': h.stretcher.mode})
         if path == '/api/clips':
             return self._json({'clips': h.clip_list()})
         if path == '/api/queue':
@@ -583,10 +679,16 @@ class Handler(BaseHTTPRequestHandler):
             st = h.stretcher.status(src)
             if st['state'] != 'ready':
                 return self._json(st, 409)
-            h.emit('sent', id=cid, variant=variant)
+            if self._first_range():
+                h.emit('sent', id=cid, variant=variant)
             return self._send_file(h.stretcher.out_path(src), base + '_16x9.mp4')
-        h.emit('sent', id=cid, variant=variant)
+        if self._first_range():
+            h.emit('sent', id=cid, variant=variant)
         return self._send_file(src, os.path.basename(src))
+
+    def _first_range(self):
+        r = self.headers.get('Range') or ''
+        return self.command == 'GET' and (not r or r.startswith('bytes=0-'))
 
     # ---- POST / PUT
     def _body(self, limit=1 << 20):
@@ -657,6 +759,21 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({'offset': have})
 
 
+class _DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        try:
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        except (OSError, AttributeError):
+            pass
+        try:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 * 1024 * 1024)
+        except OSError:
+            pass
+        super().server_bind()
+
+
 class Server:
     def __init__(self, hub, port=DEFAULT_PORT):
         self.hub = hub
@@ -671,7 +788,10 @@ class Server:
         last = None
         for port in (self.port, self.port + 1, self.port + 2, 0):
             try:
-                self.httpd = ThreadingHTTPServer(('0.0.0.0', port), handler)
+                try:
+                    self.httpd = _DualStackServer(('::', port), handler)   # IPv4 + IPv6 一起听
+                except OSError:
+                    self.httpd = ThreadingHTTPServer(('0.0.0.0', port), handler)
                 self.httpd.daemon_threads = True
                 self.port = self.httpd.server_address[1]
                 break
@@ -823,7 +943,8 @@ class Tunnel:
 
     def write_config(self, hostname, port):
         tid = self.tunnel_id()
-        txt = ('tunnel: %s\ncredentials-file: %s\nno-autoupdate: true\n'
+        # 国内 UDP（QUIC）经常被限速，固定用 http2（TCP）
+        txt = ('tunnel: %s\ncredentials-file: %s\nno-autoupdate: true\nprotocol: http2\n'
                'ingress:\n  - hostname: %s\n    service: http://127.0.0.1:%d\n  - service: http_status:404\n'
                % (tid, json.dumps(self.cred), hostname, port))
         os.makedirs(CF_DIR, exist_ok=True)

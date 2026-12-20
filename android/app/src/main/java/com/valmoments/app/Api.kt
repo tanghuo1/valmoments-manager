@@ -44,36 +44,67 @@ object Store {
     fun isDone(c: Context, id: String, v: String) = sp(c).getBoolean("dl:$id:$v", false)
     fun setDone(c: Context, id: String, v: String) = sp(c).edit().putBoolean("dl:$id:$v", true).apply()
 
+    /** 电脑上次告诉我们的直连地址（局域网 / IPv6），下次连接时一起探测。 */
+    fun direct(c: Context): List<String> =
+        (sp(c).getString("direct", "") ?: "").split('\n').filter { it.startsWith("http") }
+    fun setDirect(c: Context, urls: List<String>) = sp(c).edit().putString("direct", urls.joinToString("\n")).apply()
+
     fun filter(c: Context) = sp(c).getString("filter", "all") ?: "all"
     fun setFilter(c: Context, f: String) = sp(c).edit().putString("filter", f).apply()
 }
 
-/** 和电脑通信。先试局域网地址（快），不通再走外网域名。 */
-class Api(private val p: Pairing) {
+/** 和电脑通信。所有地址同时探测：局域网 / IPv6 直连优先（快），都不通再走外网域名。 */
+class Api(private val p: Pairing, extra: List<String> = emptyList()) {
+    private val urls = (p.urls + extra).distinct()
     @Volatile var base: String = p.urls.first()
         private set
     @Volatile var viaLan = false
         private set
 
-    /** 所有地址同时探测：局域网 1.5 秒内通了就用局域网，否则用最先通的外网地址。 */
+    /** 现在走的线路：局域网 / IPv6直连 / 外网 */
+    val route: String get() = routeOf(base)
+
+    companion object {
+        fun routeOf(u: String) = when {
+            u.startsWith("https://") -> "外网"
+            u.startsWith("http://[") -> "IPv6直连"
+            else -> "局域网"
+        }
+    }
+
     fun pickBase(): String {
         val q = java.util.concurrent.LinkedBlockingQueue<String>()
-        for (u in p.urls) Thread { if (ping(u, if (u.startsWith("https")) 10000 else 1500)) q.offer(u) else q.offer("") }.start()
+        for (u in urls) Thread { q.offer(if (ping(u, if (u.startsWith("https")) 10000 else 2500)) u else "") }.start()
         val deadline = System.currentTimeMillis() + 11000
         var firstWan: String? = null
+        var wanAt = 0L
         var answered = 0
-        val t0 = System.currentTimeMillis()
-        while (answered < p.urls.size && System.currentTimeMillis() < deadline) {
-            val wait = if (firstWan != null) maxOf(1L, t0 + 1500 - System.currentTimeMillis()) else deadline - System.currentTimeMillis()
+        while (answered < urls.size && System.currentTimeMillis() < deadline) {
+            // 外网先通了也再等 1.5 秒，给局域网 / 直连一个机会
+            val wait = if (firstWan != null) maxOf(1L, wanAt + 1500 - System.currentTimeMillis()) else deadline - System.currentTimeMillis()
             val u = q.poll(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
             if (u == null) { if (firstWan != null) break else continue }
             answered++
             if (u.isEmpty()) continue
             if (u.startsWith("http://")) { base = u; viaLan = true; return u }
-            if (firstWan == null) firstWan = u
+            if (firstWan == null) { firstWan = u; wanAt = System.currentTimeMillis() }
         }
         firstWan?.let { base = it; viaLan = false; return it }
         throw ApiException(0, "连不上电脑：确认电脑开着、软件开着、手机互传已开启")
+    }
+
+    /** 连上以后，用电脑给的直连地址再试一次；通了就切过去。返回是否切换。 */
+    fun tryDirect(cands: List<String>): Boolean {
+        if (!base.startsWith("https://")) return false
+        val q = java.util.concurrent.LinkedBlockingQueue<String>()
+        val list = cands.filter { it.startsWith("http://") }.distinct()
+        if (list.isEmpty()) return false
+        for (u in list) Thread { q.offer(if (ping(u, 3000)) u else "") }.start()
+        repeat(list.size) {
+            val u = q.poll(3500, java.util.concurrent.TimeUnit.MILLISECONDS) ?: return false
+            if (u.isNotEmpty()) { base = u; viaLan = true; return true }
+        }
+        return false
     }
 
     private fun ping(u: String, timeout: Int): Boolean = try {
@@ -133,52 +164,140 @@ class Api(private val p: Pairing) {
         null
     }
 
-    /** 分段下载（每段 8MB，用 Range），断了从已下载的位置接着下。progress(已下, 总大小)。返回文件名。 */
+    /**
+     * 多线程分段下载：文件按 4MB 切块，4 条连接同时下（外网单条连接慢，并发能成倍提速）。
+     * 已完成的块记在 dest.parts 里，断了 / 重启 App 后只补没下完的块。progress(已下, 总大小)。返回文件名。
+     */
     fun download(id: String, variant: String, dest: File, cancel: () -> Boolean, progress: (Long, Long) -> Unit): String {
-        val chunk = 8L shl 20
-        var got = if (dest.exists()) dest.length() else 0L
-        var total = -1L
-        var name = "$id.mp4"
-        val buf = ByteArray(256 * 1024)
-        while (total < 0 || got < total) {
-            if (cancel()) throw InterruptedException("已取消")
-            val c = open("/api/file/$id?v=$variant", timeout = 20000)
-            c.readTimeout = 30000
-            c.setRequestProperty("Accept-Encoding", "identity")
-            c.setRequestProperty("Range", "bytes=$got-${got + chunk - 1}")
-            val code = c.responseCode
-            if (code == 416) { c.disconnect(); break }
-            check(c)
-            if (code == 206) {
-                total = c.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: total
-            } else {
-                // 服务器不支持分段：整个重下
-                total = c.contentLengthLong
-                got = 0
-                dest.delete()
+        val path = "/api/file/$id?v=$variant"
+        // 先拿总大小和文件名
+        val c0 = open(path, timeout = 20000)
+        c0.setRequestProperty("Accept-Encoding", "identity")
+        c0.setRequestProperty("Range", "bytes=0-0")
+        val code0 = c0.responseCode
+        check(c0)
+        val name = c0.getHeaderField("Content-Disposition")?.substringAfter("UTF-8''", "")
+            ?.takeIf { it.isNotBlank() }?.let { java.net.URLDecoder.decode(it, "UTF-8") } ?: "$id.mp4"
+        val total = if (code0 == 206) c0.getHeaderField("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: -1L else -1L
+        try { c0.inputStream.use { it.readBytes() } } catch (_: Exception) {}
+        c0.disconnect()
+        if (total <= 0) return downloadWhole(path, dest, cancel, progress).let { name }
+
+        val chunk = 4L shl 20
+        val n = ((total + chunk - 1) / chunk).toInt()
+        val partsFile = File(dest.path + ".parts")
+        val done = BooleanArray(n)
+        val saved = try { partsFile.readText() } catch (_: Exception) { "" }
+        if (dest.exists() && dest.length() == total && saved.length == n) {
+            for (i in 0 until n) done[i] = saved[i] == '1'
+        } else {
+            dest.delete()
+            java.io.RandomAccessFile(dest, "rw").use { it.setLength(total) }
+        }
+        fun size(i: Int) = minOf(chunk, total - i * chunk)
+        val got = java.util.concurrent.atomic.AtomicLong((0 until n).filter { done[it] }.sumOf { size(it) })
+        val todo = (0 until n).filter { !done[it] }
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        val failed = java.util.concurrent.atomic.AtomicReference<Exception?>(null)
+        val lock = Object()
+        var lastSave = 0L
+        var lastProg = 0L
+        fun saveParts(force: Boolean) {
+            synchronized(lock) {
+                val now = System.currentTimeMillis()
+                if (!force && now - lastSave < 1000) return
+                lastSave = now
+                partsFile.writeText(String(CharArray(n) { if (done[it]) '1' else '0' }))
             }
-            c.getHeaderField("Content-Disposition")?.substringAfter("UTF-8''", "")
-                ?.takeIf { it.isNotBlank() }?.let { name = java.net.URLDecoder.decode(it, "UTF-8") }
-            c.inputStream.use { ins ->
-                java.io.FileOutputStream(dest, true).use { out ->
-                    var last = 0L
-                    while (true) {
-                        if (cancel()) throw InterruptedException("已取消")
-                        val n = ins.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        got += n
-                        val now = System.currentTimeMillis()
-                        if (now - last > 300) { last = now; progress(got, total) }
+        }
+        fun report() {
+            val now = System.currentTimeMillis()
+            synchronized(lock) { if (now - lastProg < 300) return; lastProg = now }
+            progress(got.get(), total)
+        }
+        val workers = (1..minOf(4, maxOf(1, todo.size))).map {
+            Thread {
+                val buf = ByteArray(128 * 1024)
+                java.io.RandomAccessFile(dest, "rw").use { raf ->
+                    while (failed.get() == null && !cancel()) {
+                        val k = next.getAndIncrement()
+                        if (k >= todo.size) break
+                        val i = todo[k]
+                        val from = i * chunk
+                        val to = from + size(i) - 1
+                        var tries = 0
+                        while (true) {
+                            var wrote = 0L
+                            try {
+                                val c = open(path, timeout = 15000)
+                                c.readTimeout = 20000
+                                c.setRequestProperty("Accept-Encoding", "identity")
+                                c.setRequestProperty("Range", "bytes=$from-$to")
+                                if (c.responseCode != 206) { check(c); throw ApiException(0, "电脑没按分段返回") }
+                                c.inputStream.use { ins ->
+                                    var pos = from
+                                    while (true) {
+                                        if (cancel()) throw InterruptedException("已取消")
+                                        val r = ins.read(buf)
+                                        if (r < 0) break
+                                        synchronized(raf) { raf.seek(pos); raf.write(buf, 0, r) }
+                                        pos += r; wrote += r
+                                        got.addAndGet(r.toLong())
+                                        report()
+                                    }
+                                }
+                                c.disconnect()
+                                if (wrote != size(i)) throw ApiException(0, "这一段没下完整")
+                                synchronized(lock) { done[i] = true }
+                                saveParts(false)
+                                break
+                            } catch (e: InterruptedException) {
+                                got.addAndGet(-wrote)
+                                failed.compareAndSet(null, e); break
+                            } catch (e: Exception) {
+                                got.addAndGet(-wrote)
+                                if (e is ApiException && e.code in listOf(401, 404, 409)) { failed.compareAndSet(null, e); break }
+                                if (++tries >= 5) { failed.compareAndSet(null, e); break }
+                                try { Thread.sleep(800L * tries) } catch (_: InterruptedException) {}
+                            }
+                        }
                     }
                 }
-            }
-            c.disconnect()
-            progress(got, total)
-            if (code != 206) break
+            }.apply { start() }
         }
-        if (total > 0 && got < total) throw ApiException(0, "下载中断")
+        workers.forEach { it.join() }
+        saveParts(true)
+        progress(got.get(), total)
+        failed.get()?.let { throw it }
+        if (cancel()) throw InterruptedException("已取消")
+        if (done.any { !it }) throw ApiException(0, "下载中断")
+        partsFile.delete()
         return name
+    }
+
+    /** 电脑不支持分段时的退路：整个文件一条连接下。 */
+    private fun downloadWhole(path: String, dest: File, cancel: () -> Boolean, progress: (Long, Long) -> Unit) {
+        val c = check(open(path, timeout = 20000))
+        val total = c.contentLengthLong
+        var got = 0L
+        dest.delete()
+        c.inputStream.use { ins ->
+            java.io.FileOutputStream(dest).use { out ->
+                val buf = ByteArray(256 * 1024)
+                var last = 0L
+                while (true) {
+                    if (cancel()) throw InterruptedException("已取消")
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    got += n
+                    val now = System.currentTimeMillis()
+                    if (now - last > 300) { last = now; progress(got, total) }
+                }
+            }
+        }
+        c.disconnect()
+        if (total > 0 && got < total) throw ApiException(0, "下载中断")
     }
 
     /** 分片上传：每片不超过 maxChunk（Cloudflare 免费版单次 100MB 上限）。 */

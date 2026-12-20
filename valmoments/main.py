@@ -27,6 +27,7 @@ if __package__ in (None, ''):
     from valmoments.icons import svg_pixmap, svg_icon
     from valmoments import titlebar
     from valmoments.transfer_ui import TransferManager, TransferPage
+    from valmoments import agent_ui
 else:
     from . import data
     from .player import Player, shot_dir
@@ -37,6 +38,7 @@ else:
     from .icons import svg_pixmap, svg_icon
     from . import titlebar
     from .transfer_ui import TransferManager, TransferPage
+    from . import agent_ui
 
 def remote_ffmpeg():
     from valmoments.remote import ffmpeg_path
@@ -44,7 +46,7 @@ def remote_ffmpeg():
 
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.22'
+VERSION = '0.23'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 
@@ -325,6 +327,20 @@ class SettingsPage(QScrollArea):
         row.addStretch()
         c.addLayout(row)
 
+        # ---- 维护助手
+        c = self._card(lay, '维护助手', '窗口里的红色悬浮按钮（默认在视频列表右下角）。基于开源智能体 pi，帮你体检、排查手机互传和转码问题、清缓存。'
+                                    '按钮可以拖到窗口里任意位置；面板右上角的 × 只关面板。')
+        self.cb_agent = QCheckBox('显示维护助手悬浮按钮')
+        self.cb_agent.setChecked(bool(main.cfg.get('agent_fab', True)))
+        c.addWidget(self.cb_agent)
+        row = QHBoxLayout()
+        self.b_agent_open = QPushButton('打开助手')
+        self.b_agent_model = QPushButton('模型设置…')
+        row.addWidget(self.b_agent_open)
+        row.addWidget(self.b_agent_model)
+        row.addStretch()
+        c.addLayout(row)
+
         # ---- 快捷键
         c = self._card(lay, '快捷键')
         grid = QGridLayout()
@@ -368,6 +384,17 @@ class SettingsPage(QScrollArea):
         ab.setTextInteractionFlags(Qt.TextSelectableByMouse)
         c.addWidget(ab)
         lay.addStretch()
+
+    def bind_agent(self, dock):
+        self.cb_agent.toggled.connect(lambda v: (dock.set_enabled(v), self.main.save()))
+        self.b_agent_open.clicked.connect(lambda: (self.cb_agent.setChecked(True), dock.open()))
+
+        def model():
+            self.cb_agent.setChecked(True)
+            dock.open()
+            if dock.ctrl.installed():
+                dock.panel.open_settings()
+        self.b_agent_model.clicked.connect(model)
 
     def _card(self, parent_lay, title, desc=''):
         f = QFrame()
@@ -787,6 +814,12 @@ class Main(QMainWindow):
             QTimer.singleShot(0, self.update_tray)
         self._show_empty('正在扫描视频…')
         QTimer.singleShot(0, self.rescan)
+
+        # 维护助手（悬浮按钮 + 面板）
+        self.VERSION = VERSION
+        self.CFG_PATH = CFG_PATH
+        self.agent = agent_ui.AgentDock(self)
+        self.settings.bind_agent(self.agent)
 
     # ------------------------------------------------------------ 构件
     def _add_nav_header(self, text):
@@ -1233,6 +1266,29 @@ class Main(QMainWindow):
     def save(self):
         save_cfg(self.cfg)
 
+    def apply_setting(self, k, v):
+        """维护助手改了设置后，同步到界面。"""
+        if k == 'autoplay':
+            self.settings.cb_autoplay.setChecked(bool(v))
+        elif k == 'auto_next':
+            self.settings.cb_autonext.setChecked(bool(v))
+            self.player.btn_auto.setChecked(bool(v))
+        elif k == 'stretch':
+            self.player.set_stretch(bool(v))
+        elif k == 'stretch_mode':
+            self.transfer.hub.stretcher.mode = v
+            cb = self.transfer_page.cb_stretch
+            cb.setCurrentIndex(max(0, cb.findData(v)))
+        elif k == 'close_to_tray':
+            self.transfer_page.cb_tray.setChecked(bool(v))
+        elif k == 'remote_recv_dir':
+            self.transfer.hub.recv_dir = v
+            self.transfer_page.recv.setText(v)
+        elif k == 'volume':
+            self.player.vol.setValue(int(v))
+        elif k == 'agent_fab':
+            self.settings.cb_agent.setChecked(bool(v))
+
     # ------------------------------------------------------------ 手机互传
     def send_to_phone(self, c, variant):
         if not self.transfer.on:
@@ -1411,6 +1467,8 @@ class Main(QMainWindow):
     def _fullscreen(self, on):
         """全屏：把播放器移到一个铺满屏幕的无边框窗口里，主窗口本身不动。
         （v0.4/v0.5 让主窗口自己全屏，Windows 上会出现底部黑边、任务栏盖不住、退出后窗口框错位。）"""
+        if hasattr(self, 'agent'):
+            self.agent.suppress(bool(on))
         if on:
             if self._fs_host is not None:
                 return
@@ -1512,6 +1570,8 @@ class Main(QMainWindow):
                 self.tray.showMessage('还在后台运行', '手机互传保持开着。要彻底退出，右键托盘图标选「退出」。')
             return
         self.transfer.stop()
+        if hasattr(self, 'agent'):
+            self.agent.shutdown()
         if self.player.is_fullscreen():
             self.player.set_fullscreen(False)
         self.cfg['geometry'] = bytes(self.saveGeometry().toHex()).decode()
@@ -1709,12 +1769,25 @@ def main():
             if ff:
                 encs = _rm.Stretcher()._encoders(ff)
                 chk('拉伸编码器 %s' % encs, 'h264_mf' in encs)
+                chk('快速拉伸（h264_metadata）', _rm.Stretcher()._has_bsf(ff, 'h264_metadata'))
             try:
                 from valmoments.transfer_ui import qr_pixmap
                 chk('二维码', qr_pixmap('{"t":"x"}') is not None)
             except Exception as ex:
                 chk('二维码 %s' % ex, False)
             chk('手机 App 安装包 %s' % _rm.apk_path(), bool(_rm.apk_path()))
+            try:
+                from valmoments import agent as _ag
+                enc = _ag.protect('sk-selftest')
+                chk('助手密钥加密 %s' % enc[:6], enc.startswith('dpapi:' if sys.platform.startswith('win') else 'b64:')
+                    and _ag.unprotect(enc) == 'sk-selftest')
+                chk('助手悬浮按钮', w.agent.fab.isVisible())
+                w.agent.open()
+                chk('助手面板打开', w.agent.panel.isVisible())
+                w.agent.panel.hide()
+                chk('互传 IPv6 地址探测 %s' % _rm.ipv6_addrs(), isinstance(_rm.ipv6_addrs(), list))
+            except Exception as ex:
+                chk('维护助手 %s' % ex, False)
             hub = _rm.Hub()
             hub.token = 'selftest'
             srv = _rm.Server(hub, 53499)

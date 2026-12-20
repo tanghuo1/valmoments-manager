@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import QObject, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QImageReader, QPainter, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QProgressBar, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
@@ -131,7 +131,11 @@ class TransferManager(QObject):
         self.hub.version = getattr(main, 'VERSION', '')
         self.hub.thumb_fn = thumb_for
         self.hub.on_event = lambda k, d: self.event.emit(k, d)
+        cfg.setdefault('stretch_mode', 'fast')
+        self.hub.stretcher.mode = cfg['stretch_mode']
         self.server = remote.Server(self.hub)
+        self._direct_timer = QTimer(self, interval=60000)
+        self._direct_timer.timeout.connect(self.refresh_direct)
         self.tunnel = remote.Tunnel()
         self.tunnel.on_state = lambda s, d: self.tunnelState.emit(s, d)
         self._busy = False
@@ -143,10 +147,27 @@ class TransferManager(QObject):
     def set_clips(self, clips):
         self.hub.set_clips(clips)
 
+    def direct_urls(self):
+        port = self.server.port if self.server.httpd else remote.DEFAULT_PORT
+        urls = ['http://%s:%d' % (ip, port) for ip in remote.lan_ips()]
+        urls += ['http://[%s]:%d' % (ip, port) for ip in remote.ipv6_addrs()]
+        return urls
+
+    def refresh_direct(self):
+        """局域网 IP 和 IPv6 地址会变（IPv6 临时地址一天一换），定时刷新给手机。后台线程做，不卡界面。"""
+        def work():
+            try:
+                self.hub.direct_urls = self.direct_urls()
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
     def start(self):
         if not self.server.start():
             self.tunnelState.emit('error', '本地服务启动失败（端口被占用？）')
             return
+        self.refresh_direct()
+        self._direct_timer.start()
         host = self.main.cfg.get('remote_host')
         if host and self.tunnel.installed() and self.tunnel.tunnel_id():
             self.tunnel.start(host, self.server.port)
@@ -154,6 +175,7 @@ class TransferManager(QObject):
             self.tunnelState.emit('off', '只在局域网可用（还没设置域名）')
 
     def stop(self):
+        self._direct_timer.stop()
         self.tunnel.stop()
         self.server.stop()
         self.tunnelState.emit('off', '已关闭')
@@ -167,8 +189,7 @@ class TransferManager(QObject):
         host = self.main.cfg.get('remote_host')
         if host:
             urls.append('https://' + host)
-        port = self.server.port if self.server.httpd else remote.DEFAULT_PORT
-        urls += ['http://%s:%d' % (ip, port) for ip in remote.lan_ips()]
+        urls += self.direct_urls()
         js = json.dumps({'app': 'valmoments', 'v': 1, 'n': self.hub.pc_name, 'u': urls,
                          't': self.hub.token}, separators=(',', ':'), ensure_ascii=False)
         import base64
@@ -291,6 +312,11 @@ class TransferPage(QScrollArea):
         row.addWidget(self.b_reauth)
         row.addStretch()
         c.addLayout(row)
+        self.routes = QLabel('')
+        self.routes.setObjectName('sub')
+        self.routes.setWordWrap(True)
+        self.routes.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        c.addWidget(self.routes)
 
         # ---- 配对
         c = self._card(lay, '配对手机', '① 手机相机或浏览器扫左边的码，下载安装「精彩瞬间」App（安卓）。'
@@ -371,6 +397,17 @@ class TransferPage(QScrollArea):
         row.addWidget(self.recv, 1)
         row.addWidget(b)
         c.addLayout(row)
+        row = QHBoxLayout()
+        lab = QLabel('拉伸版')
+        lab.setFixedWidth(80)
+        self.cb_stretch = QComboBox()
+        self.cb_stretch.addItem('快速：只改显示比例，几秒完成，画质和原视频一样', 'fast')
+        self.cb_stretch.addItem('重新编码：真的把画面拉宽，任何播放器都拉伸，较慢', 'encode')
+        self.cb_stretch.setCurrentIndex(0 if main.cfg.get('stretch_mode', 'fast') == 'fast' else 1)
+        self.cb_stretch.currentIndexChanged.connect(self._stretch_mode)
+        row.addWidget(lab)
+        row.addWidget(self.cb_stretch, 1)
+        c.addLayout(row)
         self.cb_auto = QCheckBox('开机自动启动（在托盘里后台运行）')
         self.cb_auto.setChecked(autostart_get())
         self.cb_auto.toggled.connect(self._autostart)
@@ -407,8 +444,22 @@ class TransferPage(QScrollArea):
         parent_lay.addWidget(f)
         return v
 
+    def _stretch_mode(self, i):
+        m = self.cb_stretch.itemData(i) or 'fast'
+        self.main.cfg['stretch_mode'] = m
+        self.mgr.hub.stretcher.mode = m
+        self.main.save()
+
     # ---- 刷新
     def refresh(self):
+        lan = remote.lan_ips()
+        v6 = remote.ipv6_addrs()
+        t = '直连线路：局域网 %s' % ('、'.join(lan) if lan else '无')
+        if v6:
+            t += '；IPv6 %s —— 手机在外面用 5G / 别的 Wi-Fi 时会先试直连，通了就不绕 Cloudflare，速度取决于家里宽带上行。' % v6[0]
+        else:
+            t += '；这台电脑没有公网 IPv6，手机在外面只能走 Cloudflare 隧道（国内到 Cloudflare 的线路慢）。'
+        self.routes.setText(t)
         url = self.app_url()
         apm = qr_pixmap(url, 160) if (self.mgr.on and url) else None
         if apm is not None:

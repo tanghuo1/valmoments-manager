@@ -28,7 +28,7 @@ export PKG_CONFIG_PATH=$DEPS/lib/pkgconfig
   --enable-muxer=mp4,mov \
   --enable-decoder=h264,hevc,aac,mp3 \
   --enable-parser=h264,hevc,aac,mpegaudio \
-  --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,aac_adtstoasc \
+  --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,aac_adtstoasc,h264_metadata,hevc_metadata \
   --enable-filter=scale,setsar,setdar,format,null,anull,aresample,copy,fps \
   --enable-swscale --enable-swresample \
   --enable-mediafoundation --enable-encoder=h264_mf \

@@ -326,7 +326,7 @@ class MainActivity : Activity() {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
         val items = arrayOf("刷新", "清除已完成的记录", "重新配对（换电脑或电脑重置了配对）", "App 版本 $ver")
         AlertDialog.Builder(this)
-            .setTitle(p.name + if (api != null) (if (api.viaLan) "（局域网）" else "（外网）") else "")
+            .setTitle(p.name + if (api != null) "（${api.route}）" else "")
             .setItems(items) { _, w ->
                 when (w) {
                     0 -> connect()
@@ -423,10 +423,17 @@ class MainActivity : Activity() {
         }
         io.execute {
             try {
-                val api = Api(p)
+                val api = Api(p, Store.direct(this))
                 api.pickBase()
                 Transfers.api = api
                 val info = api.getJson("/api/info")
+                // 电脑告诉我们它现在的直连地址（IPv6 会变），记下来；走外网时试试能不能直连
+                val dj = info.optJSONArray("direct")
+                if (dj != null) {
+                    val direct = (0 until dj.length()).map { dj.getString(it).trimEnd('/') }.filter { it.startsWith("http://") }
+                    Store.setDirect(this, direct)
+                    api.tryDirect(direct)
+                }
                 val clipsJson = api.getJson("/api/clips")
                 try { File(filesDir, "clips.json").writeText(clipsJson.toString()) } catch (_: Exception) {}
                 val arr = clipsJson.getJSONArray("clips")
@@ -435,7 +442,7 @@ class MainActivity : Activity() {
                 ui.post {
                     clips = cs
                     if (::status.isInitialized) {
-                        status.text = "${info.optString("name", p.name)} · ${if (api.viaLan) "局域网直连" else "外网"} · ${cs.size} 个视频"
+                        status.text = "${info.optString("name", p.name)} · ${api.route} · ${cs.size} 个视频"
                         status.setTextColor(GREEN)
                     }
                     renderChips(); applyFilter()

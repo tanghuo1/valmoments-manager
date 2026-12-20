@@ -40,7 +40,7 @@ class Task(
     private var spT = 0L
     private var spB = 0L
 
-    fun tick(got: Long, tot: Long) {
+    @Synchronized fun tick(got: Long, tot: Long) {
         val now = System.currentTimeMillis()
         if (spT == 0L) { spT = now; spB = got }
         else if (now - spT >= 1500) {
