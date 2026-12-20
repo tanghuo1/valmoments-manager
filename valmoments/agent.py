@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -58,8 +59,54 @@ PROVIDERS = [
      'https://platform.minimaxi.com/user-center/basic-information/interface-key'),
     ('openrouter', 'OpenRouter', 'OPENROUTER_API_KEY', ['anthropic/claude-haiku-4.5', 'openai/gpt-5-mini'],
      'https://openrouter.ai/keys'),
+    ('magpie', 'Magpie（本机模型网关）', 'VM_CUSTOM_KEY', [], 'https://usemagpie.ai/docs/zh/integrate'),
     ('custom', '其他（OpenAI 兼容接口）', 'VM_CUSTOM_KEY', [], ''),
 ]
+MAGPIE_DEFAULT_PORT = 3425
+
+
+def magpie_port():
+    """magpie 的端口：~/.config/magpie/settings.json 里的 port（设了 XDG_CONFIG_HOME 就在那下面），默认 3425。"""
+    base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+    try:
+        with open(os.path.join(base, 'magpie', 'settings.json'), 'r', encoding='utf-8') as f:
+            port = int(json.load(f).get('port') or MAGPIE_DEFAULT_PORT)
+            if 0 < port < 65536:
+                return port
+    except Exception:
+        pass
+    return MAGPIE_DEFAULT_PORT
+
+
+def magpie_detect(key='', timeout=2.0):
+    """找本机的 magpie 网关。返回 {'ok', 'url', 'version', 'models', 'error'}。只读，不改 magpie 的任何东西。"""
+    port = magpie_port()
+    root = 'http://127.0.0.1:%d' % port
+    res = {'ok': False, 'url': root + '/v1', 'port': port, 'version': '', 'models': [], 'error': ''}
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with op.open(root + '/api/hello', timeout=timeout) as r:
+            j = json.loads(r.read().decode('utf-8', 'ignore') or '{}')
+        if j.get('name') != 'magpie':
+            res['error'] = '端口 %d 上的不是 magpie' % port
+            return res
+        res['version'] = str(j.get('version') or '')
+    except Exception:
+        res['error'] = '没找到 magpie：确认它已经打开（应用或 magpie serve），端口 %d' % port
+        return res
+    res['ok'] = True
+    try:
+        req = urllib.request.Request(root + '/v1/models', headers={'Authorization': 'Bearer ' + (key or 'magpie')})
+        with op.open(req, timeout=timeout + 2) as r:
+            j = json.loads(r.read().decode('utf-8', 'ignore') or '{}')
+        ids = [str(m.get('id')) for m in (j.get('data') or []) if isinstance(m, dict) and m.get('id')]
+        res['models'] = sorted(set(ids), key=lambda x: (x.startswith('group/'), x.lower()))
+    except urllib.error.HTTPError as ex:
+        res['error'] = '网关拒绝了密钥（%s）：magpie 设了网关 Key 的话要填那个' % ex.code if ex.code in (401, 403) \
+            else '读模型列表失败：HTTP %s' % ex.code
+    except Exception as ex:
+        res['error'] = '读模型列表失败：%s' % ex
+    return res
 
 
 def provider(pid):
@@ -417,10 +464,16 @@ def write_home(cfg, paths_text):
     with open(os.path.join(HOME, 'settings.json'), 'w', encoding='utf-8') as f:
         json.dump(settings, f, ensure_ascii=False, indent=2)
     models = {'providers': {}}
-    if cfg.get('agent_provider') == 'custom' and cfg.get('agent_base_url'):
+    pid = cfg.get('agent_provider')
+    if pid == 'custom' and cfg.get('agent_base_url'):
         models['providers']['custom'] = {
             'baseUrl': cfg['agent_base_url'].rstrip('/'), 'api': 'openai-completions', 'apiKey': '$VM_CUSTOM_KEY',
             'models': [{'id': cfg.get('agent_model') or 'default'}]}
+    elif pid == 'magpie':
+        # magpie 网关讲 OpenAI Chat 协议，模型名是「供应商/模型」或 group/<id>
+        models['providers']['magpie'] = {
+            'baseUrl': 'http://127.0.0.1:%d/v1' % magpie_port(), 'api': 'openai-completions',
+            'apiKey': '$VM_CUSTOM_KEY', 'models': [{'id': cfg.get('agent_model') or 'default'}]}
     with open(os.path.join(HOME, 'models.json'), 'w', encoding='utf-8') as f:
         json.dump(models, f, ensure_ascii=False, indent=2)
     return ext, prompt
@@ -450,7 +503,7 @@ class PiClient:
             raise RuntimeError('维护助手还没安装')
         pid = cfg.get('agent_provider') or 'deepseek'
         prov = provider(pid)
-        key = unprotect(cfg.get('agent_key_' + pid, ''))
+        key = unprotect(cfg.get('agent_key_' + pid, '')) or ('magpie' if pid == 'magpie' else '')
         model = cfg.get('agent_model') or (prov[3][0] if prov[3] else '')
         if not key:
             raise RuntimeError('还没填 API 密钥')

@@ -203,6 +203,8 @@ class AgentController(QObject):
             return False
         if pid == 'custom' and not self.cfg.get('agent_base_url'):
             return False
+        if pid == 'magpie':
+            return bool(self.cfg.get('agent_model'))
         return bool(self.cfg.get('agent_key_' + pid)) and bool(self.cfg.get('agent_model'))
 
     def model_label(self):
@@ -1150,6 +1152,7 @@ class SetupPage(QWidget):
 class SettingsPage(QWidget):
     saved = Signal()
     back = Signal()
+    magpieFound = Signal(dict)
 
     def __init__(self, ctrl):
         super().__init__()
@@ -1179,6 +1182,27 @@ class SettingsPage(QWidget):
         for p in agent.PROVIDERS:
             self.prov.addItem(p[1], p[0])
         v.addWidget(self.prov)
+
+        # Magpie：自动找本机网关、列出模型
+        self.mp_box = QFrame()
+        self.mp_box.setObjectName('aCard')
+        ml = QHBoxLayout(self.mp_box)
+        ml.setContentsMargins(10, 8, 8, 8)
+        ml.setSpacing(8)
+        self.mp_icon = QLabel()
+        self.mp_text = _label('', select=True)
+        self.mp_text.setStyleSheet('font-size:12px; color:#cfcfcf;')
+        self.mp_btn = QPushButton('重新检测')
+        self.mp_btn.setObjectName('aSmall')
+        self.mp_btn.setCursor(Qt.PointingHandCursor)
+        self.mp_btn.clicked.connect(self._detect_magpie)
+        ml.addWidget(self.mp_icon, 0, Qt.AlignTop)
+        ml.addWidget(self.mp_text, 1)
+        ml.addWidget(self.mp_btn, 0, Qt.AlignVCenter)
+        v.addWidget(self.mp_box)
+        self.mp_box.hide()
+        self.magpieFound.connect(self._magpie_result)
+        self._mp_busy = False
 
         v.addWidget(_label('模型', obj='aFieldLab'))
         self.model = QComboBox()
@@ -1289,13 +1313,69 @@ class SettingsPage(QWidget):
         elif not p[3]:
             self.model.setCurrentText('')
         custom = pid == 'custom'
+        magpie = pid == 'magpie'
         self.url_lab.setVisible(custom)
         self.url.setVisible(custom)
         self.get_key.setVisible(bool(p[4]))
+        self.get_key.setText('Magpie 说明 ↗' if magpie else '去申请密钥 ↗')
         has = bool(self.ctrl.cfg.get('agent_key_' + pid))
         self.key.clear()
-        self.key.setPlaceholderText('已保存（不改就留空）' if has else ('sk-…' if pid != 'custom' else '接口的 API 密钥'))
-        self.model.lineEdit().setPlaceholderText('模型名，例如 qwen-plus' if custom else '')
+        if has:
+            ph = '已保存（不改就留空）'
+        elif magpie:
+            ph = '留空即可（magpie 设了网关 Key 才要填）'
+        else:
+            ph = 'sk-…' if pid != 'custom' else '接口的 API 密钥'
+        self.key.setPlaceholderText(ph)
+        self.model.lineEdit().setPlaceholderText('模型名，例如 qwen-plus' if custom else
+                                                 ('供应商/模型，例如 deepseek/deepseek-chat' if magpie else ''))
+        self.mp_box.setVisible(magpie)
+        if magpie:
+            self._detect_magpie()
+
+    def _detect_magpie(self):
+        if self._mp_busy:
+            return
+        self._mp_busy = True
+        self.mp_btn.setEnabled(False)
+        self.mp_icon.setPixmap(svg_pixmap('refresh-cw', '#a9a9a9', 15, self.devicePixelRatioF()))
+        self.mp_text.setText('正在找本机的 magpie 网关…')
+        typed = self.key.text().strip()
+        pid = 'magpie'
+        key = typed or agent.unprotect(self.ctrl.cfg.get('agent_key_' + pid, '')) or 'magpie'
+
+        def work():
+            try:
+                r = agent.magpie_detect(key)
+            except Exception as ex:
+                r = {'ok': False, 'error': str(ex), 'models': []}
+            self.magpieFound.emit(r)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _magpie_result(self, r):
+        self._mp_busy = False
+        self.mp_btn.setEnabled(True)
+        if self.prov.currentData() != 'magpie':
+            return
+        ok = r.get('ok')
+        models = r.get('models') or []
+        self.mp_icon.setPixmap(svg_pixmap('check' if ok and not r.get('error') else 'circle-alert',
+                                          '#4cc38a' if ok and not r.get('error') else '#f5c451', 15,
+                                          self.devicePixelRatioF()))
+        if ok:
+            t = '已找到 magpie%s（端口 %s），%d 个模型可选' % (
+                (' ' + r['version']) if r.get('version') else '', r.get('port'), len(models))
+            if r.get('error'):
+                t += '\n' + r['error']
+        else:
+            t = r.get('error') or '没找到 magpie'
+        self.mp_text.setText(t)
+        if models:
+            cur = self.model.currentText().strip() or self.ctrl.cfg.get('agent_model', '')
+            self.model.clear()
+            self.model.addItems(models)
+            if cur:
+                self.model.setCurrentText(cur)
 
     def _open_key_page(self):
         p = agent.provider(self.prov.currentData())
@@ -1311,7 +1391,7 @@ class SettingsPage(QWidget):
             return self._error('请填模型名')
         if pid == 'custom' and not self.url.text().strip().startswith('http'):
             return self._error('请填接口地址（http 开头）')
-        if not key and not cfg.get('agent_key_' + pid):
+        if not key and not cfg.get('agent_key_' + pid) and pid != 'magpie':
             return self._error('请填 API 密钥')
         cfg['agent_provider'] = pid
         cfg['agent_model'] = model
