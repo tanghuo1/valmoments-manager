@@ -476,6 +476,10 @@ class Tools:
             return '已打开 %s' % d
         raise ValueError('不认识的 action：%s' % act)
 
+    def a_perm(self, p):
+        v = self.main.cfg.get('agent_perm')
+        return v if v in ('ask', 'managed', 'full') else 'managed'
+
     # ------------------------------------------------------------------ 文件
     def managed_dirs(self):
         """视频、对局回放、软件自己的文件所在位置：标准权限下这些地方的改动不用确认。"""

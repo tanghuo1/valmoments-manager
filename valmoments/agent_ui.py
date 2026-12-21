@@ -98,6 +98,10 @@ QPushButton#aGhost { background:#2b2b2b; border:1px solid #3d3d3d; border-radius
 QPushButton#aGhost:hover { background:#343434; }
 QPushButton#aSmall { background:#303030; border:1px solid #444; border-radius:7px; color:#eee; padding:4px 12px; font-size:12px; }
 QPushButton#aSmall:hover { background:#3a3a3a; }
+QPushButton#aAuto { background:transparent; border:1px solid #3c3c3c; border-radius:11px; color:#a8a8a8;
+    padding:2px 10px 2px 8px; font-size:11px; }
+QPushButton#aAuto:hover { border-color:#555; color:#d8d8d8; }
+QPushButton#aAuto:checked { background:#3a1d22; border-color:#c42b3c; color:#ffb3bb; }
 QPushButton#aAllow { background:#c42b3c; border:1px solid #c42b3c; border-radius:7px; color:#fff; padding:4px 14px;
   font-size:12px; font-weight:600; }
 QPushButton#aAllow:hover { background:#d63648; }
@@ -658,6 +662,7 @@ class ToolCard(QFrame):
 
 class ConfirmCard(QFrame):
     decided = Signal(bool)
+    allowAll = Signal()
 
     def __init__(self, title, message):
         super().__init__()
@@ -678,6 +683,12 @@ class ConfirmCard(QFrame):
             m.setStyleSheet('background:#211d12; border-radius:7px; padding:6px 8px; color:#e2d6b8;')
             v.addWidget(m)
         self.btns = QHBoxLayout()
+        self.always = QPushButton('允许，以后都不问')
+        self.always.setObjectName('aSmall')
+        self.always.setCursor(Qt.PointingHandCursor)
+        self.always.setToolTip('打开「不用问我」：之后的命令和文件改动直接执行（系统目录、危险命令仍会问）')
+        self.always.clicked.connect(lambda: (self.allowAll.emit(), self._done(True)))
+        self.btns.addWidget(self.always)
         self.btns.addStretch()
         self.no = QPushButton('拒绝')
         self.no.setObjectName('aSmall')
@@ -697,6 +708,7 @@ class ConfirmCard(QFrame):
     def _done(self, ok):
         self.no.hide()
         self.yes.hide()
+        self.always.hide()
         self.res.setText('✓ 已允许' if ok else '✕ 已拒绝')
         self.res.setStyleSheet('color:%s; font-size:12px;' % ('#4cc38a' if ok else '#ff8a8a'))
         self.res.show()
@@ -706,6 +718,7 @@ class ConfirmCard(QFrame):
         if self.yes.isVisible():
             self.no.hide()
             self.yes.hide()
+            self.always.hide()
             self.res.setText('已超时')
             self.res.setStyleSheet('color:#8f8f8f; font-size:12px;')
             self.res.show()
@@ -789,6 +802,7 @@ class AssistantMsg(QWidget):
 class ChatPage(QWidget):
     send = Signal(str)
     stop = Signal()
+    autoChanged = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -845,9 +859,23 @@ class ChatPage(QWidget):
         cl.addWidget(self.input, 1)
         cl.addWidget(self.btn, 0, Qt.AlignBottom)
         wl.addWidget(self.composer)
-        hint = _label('Enter 发送 · Shift+Enter 换行 · 权限在右上角设置里调', obj='aSub', wrap=False)
-        hint.setAlignment(Qt.AlignCenter)
-        wl.addWidget(hint)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(2, 0, 2, 0)
+        foot.setSpacing(8)
+        self.auto_btn = QPushButton(' 不用问我')
+        self.auto_btn.setObjectName('aAuto')
+        self.auto_btn.setCheckable(True)
+        self.auto_btn.setCursor(Qt.PointingHandCursor)
+        self.auto_btn.setIcon(svg_icon('zap', '#a8a8a8', 12))
+        self.auto_btn.setIconSize(QSize(12, 12))
+        self.auto_btn.setToolTip('打开后，运行命令、改文件、删文件（进回收站）都直接执行，不再弹确认。\n'
+                                 '系统目录、整个磁盘和格式化之类的危险命令仍然会先问。')
+        self.auto_btn.toggled.connect(self._auto_toggled)
+        foot.addWidget(self.auto_btn)
+        foot.addStretch()
+        hint = _label('Enter 发送 · Shift+Enter 换行', obj='aSub', wrap=False)
+        foot.addWidget(hint)
+        wl.addLayout(foot)
         v.addWidget(wrap)
         self.running = False
         self._grow()
@@ -889,6 +917,17 @@ class ChatPage(QWidget):
         return w
 
     # ---- 输入
+    def _auto_toggled(self, on):
+        self.auto_btn.setIcon(svg_icon('zap', '#ff8a96' if on else '#a8a8a8', 12))
+        self.autoChanged.emit(on)
+
+    def set_auto(self, on):
+        if self.auto_btn.isChecked() != on:
+            self.auto_btn.blockSignals(True)
+            self.auto_btn.setChecked(on)
+            self.auto_btn.blockSignals(False)
+            self.auto_btn.setIcon(svg_icon('zap', '#ff8a96' if on else '#a8a8a8', 12))
+
     def _clean_clip(self):
         """复制出去的文字去掉为换行插的零宽空格。"""
         cb = QApplication.clipboard()
@@ -1060,6 +1099,7 @@ class ChatPage(QWidget):
                 self._typing(False)
                 card = ConfirmCard(r.get('title', ''), r.get('message', ''))
                 card.decided.connect(lambda ok, rid=rid: (ctrl.respond(rid, confirmed=ok), self._typing(True)))
+                card.allowAll.connect(lambda: self.auto_btn.setChecked(True))
                 self._add(card)
                 self.confirms[rid] = card
                 if r.get('timeout'):
@@ -1619,6 +1659,8 @@ class AgentPanel(QWidget):
 
         self.b_close.clicked.connect(self.hide_animated)
         self.b_new.clicked.connect(self._new_chat)
+        self.chat.set_auto(agent.perm_level(ctrl.cfg) == 'full')
+        self.chat.autoChanged.connect(self._auto_changed)
         self.b_set.clicked.connect(self.open_settings)
         self.settings.back.connect(self._settings_back)
         self.settings.saved.connect(self._settings_saved)
@@ -1713,7 +1755,25 @@ class AgentPanel(QWidget):
     def _settings_back(self):
         self.choose_page()
 
+    def _auto_changed(self, on):
+        """「不用问我」= 完全访问；关掉回到之前的档位。即时生效（扩展每次都向软件问当前权限），不用重启助手。"""
+        cfg = self.ctrl.cfg
+        cur = agent.perm_level(cfg)
+        if on:
+            if cur != 'full':
+                cfg['agent_perm_prev'] = cur
+            cfg['agent_perm'] = 'full'
+        else:
+            prev = cfg.get('agent_perm_prev')
+            cfg['agent_perm'] = prev if prev in ('ask', 'managed') else 'managed'
+        self.ctrl.main.save()
+        i = self.settings.perm.findData(cfg['agent_perm'])
+        if i >= 0:
+            self.settings.perm.setCurrentIndex(i)
+        applog.log.info('维护助手：「不用问我」%s', '打开' if on else '关闭')
+
     def _settings_saved(self):
+        self.chat.set_auto(agent.perm_level(self.ctrl.cfg) == 'full')
         self.ctrl.restart()
         self.stack.setCurrentWidget(self.chat)
         self.b_new.show()

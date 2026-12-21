@@ -11,7 +11,7 @@ import * as nodePath from "node:path";
 const BRIDGE = process.env.VM_BRIDGE || "";
 const TOKEN = process.env.VM_BRIDGE_TOKEN || "";
 // 权限：ask=所有改动都先问；managed=视频/回放/软件自己的文件随便改，其他位置和命令先问；full=都不问（系统目录除外）
-const PERM = process.env.VM_PERM || "managed";
+let PERM = process.env.VM_PERM || "managed";   // 每次工具调用前向软件刷新（聊天框下的「不用问我」即时生效）
 const WIN = process.platform === "win32";
 const SEP = WIN ? "\\" : "/";
 function norm(p: unknown): string {
@@ -77,6 +77,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("tool_call", async (event: any, ctx: any) => {
     const name: string = event.toolName;
     const input: any = event.input || {};
+    try { const v = await call("perm"); if (v === "ask" || v === "managed" || v === "full") PERM = v; } catch { /* 用启动时的 */ }
     let title = "";
     let detail = "";
     if (name === "powershell" || name === "bash") {
