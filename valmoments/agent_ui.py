@@ -7,17 +7,18 @@
 """
 import json
 import os
+import re
 import threading
 import time
 import webbrowser
 
 from PySide6.QtCore import (QEasingCurve, QEvent, QObject, QPoint, QPointF, QPropertyAnimation, QRect, QRectF,
                             QSize, Qt, QTimer, QVariantAnimation, Signal)
-from PySide6.QtGui import (QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+from PySide6.QtGui import (QColor, QCursor, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
                            QRadialGradient, QTextCursor, QTextDocument, QTextOption)
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStackedWidget,
-                               QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget, QApplication)
 
 try:
     from . import agent, agent_tools, applog
@@ -31,7 +32,7 @@ RED2 = '#c42b3c'
 
 TOOL_NAMES = {
     'vm_status': '软件体检', 'vm_clips': '查找视频', 'vm_logs': '读取日志', 'vm_transfer': '手机互传',
-    'vm_stretch': '拉伸版', 'vm_maintain': '日常维护', 'vm_config': '软件设置',
+    'vm_stretch': '拉伸版', 'vm_maintain': '日常维护', 'vm_config': '软件设置', 'vm_files': '文件管理', 'ls': '查看文件夹',
     'read': '读取文件', 'powershell': '运行命令', 'bash': '运行命令', 'write': '写入文件', 'edit': '修改文件',
 }
 ACTION_NAMES = {
@@ -40,14 +41,17 @@ ACTION_NAMES = {
     'prepare': '生成', 'test': '试转码', 'rescan': '重新扫描', 'disk_usage': '空间占用', 'clear_thumbs': '清封面缓存',
     'clear_stretch_cache': '清拉伸缓存', 'clear_upload_tmp': '清上传临时文件', 'reset_window': '重置窗口',
     'open_folder': '打开文件夹', 'get': '读取', 'set': '修改',
+    'list': '列出文件', 'search': '搜索', 'info': '大小和时间', 'duplicates': '找重复', 'delete': '删除', 'move': '移动',
+    'copy': '复制', 'rename': '改名', 'mkdir': '新建文件夹', 'reveal': '在资源管理器显示',
 }
 TOOL_ICONS = {'vm_status': 'gauge', 'vm_clips': 'film', 'vm_logs': 'file-text', 'vm_transfer': 'smartphone',
               'vm_stretch': 'film', 'vm_maintain': 'wrench', 'vm_config': 'settings', 'read': 'file-text',
-              'powershell': 'terminal', 'bash': 'terminal', 'write': 'file-text', 'edit': 'file-text'}
+              'powershell': 'terminal', 'bash': 'terminal', 'write': 'file-text', 'edit': 'file-text',
+              'vm_files': 'folder', 'ls': 'folder'}
 
 QUICK = [('gauge', '全面体检一下', '帮我全面体检一下软件：视频库、手机互传、ffmpeg、缓存和最近的错误，有问题就告诉我怎么处理。'),
          ('smartphone', '手机下载为什么慢', '手机下载视频很慢，帮我看看最近的传输速度、走的哪条线路，瓶颈在哪，怎么提速。'),
-         ('film', '拉伸版正常吗', '帮我试一下拉伸版转码是否正常，用一个短视频测，告诉我用时和大小。'),
+         ('copy', '找重复视频', '帮我找出视频目录里重复的视频，列出来，告诉我能省多少空间，先别删。'),
          ('trash-2', '清理缓存', '看看各个缓存占了多少空间，帮我清理掉没用的。'),
          ('refresh-cw', '扫描不到新视频', '新录的精彩瞬间没出现在列表里，帮我排查一下扫描。'),
          ('file-text', '最近有什么报错', '看看今天和昨天日志里的错误和警告，解释一下是什么问题。')]
@@ -250,7 +254,9 @@ class AgentController(QObject):
         try:
             url = self.bridge.start()
             self._set('starting', '正在启动…')
-            self.client.start(self.cfg, url, self.bridge.token, agent_tools.paths_text(self.main))
+            md = agent_tools.managed_dirs(self.main)
+            self.client.start(self.cfg, url, self.bridge.token, agent_tools.paths_text(self.main),
+                              md['视频'] + md['回放'] + md['软件'])
             self.client.send({'type': 'get_state', 'id': 'boot'})
             return True
         except Exception as ex:
@@ -317,6 +323,45 @@ class AgentController(QObject):
             self._set('idle', '')
 
 
+# ====================================================================== 拖动
+
+class _DragPump(QObject):
+    """拖动小窗：不按每个鼠标事件挪窗口（快速拖动时事件堆积、窗口落后于鼠标），
+    而是按屏幕刷新节奏直接读当前鼠标位置，一步到位挪过去。"""
+
+    def __init__(self, win, clamp, moved):
+        super().__init__(win)
+        self.win, self.clamp, self.moved = win, clamp, moved
+        self.g0 = self.p0 = None
+        self.t = QTimer(self)
+        self.t.setTimerType(Qt.PreciseTimer)
+        self.t.setInterval(7)
+        self.t.timeout.connect(self.step)
+
+    def begin(self, g0, p0):
+        if self.g0 is None:
+            # 拖动中鼠标可能跑出小窗，用全局光标；Windows 原生「移动」光标（Qt 自带的握拳手是位图，糊）
+            QApplication.setOverrideCursor(Qt.SizeAllCursor)
+        self.g0, self.p0 = g0, p0
+        self.t.start()
+        self.step()
+
+    def step(self):
+        if self.g0 is None:
+            return
+        target = self.clamp(self.p0 + QCursor.pos() - self.g0)
+        if target != self.win.pos():
+            self.win.move(target)
+            self.moved()
+
+    def end(self):
+        if self.g0 is not None:
+            self.step()
+            QApplication.restoreOverrideCursor()
+        self.g0 = None
+        self.t.stop()
+
+
 # ====================================================================== 悬浮按钮
 
 class FloatingButton(QWidget):
@@ -346,6 +391,7 @@ class FloatingButton(QWidget):
         self._spin.valueChanged.connect(self._spin_step)
         self._hov = QVariantAnimation(self, duration=140)
         self._hov.valueChanged.connect(lambda v: (setattr(self, '_hover', float(v)), self.update()))
+        self._pump = _DragPump(self, self.clamp, self.moved.emit)
 
     def _spin_step(self, v):
         self._angle = float(v)
@@ -396,6 +442,8 @@ class FloatingButton(QWidget):
         self._hov.start()
 
     def leaveEvent(self, e):
+        if self._drag:      # 拖动中鼠标跑到圆外面不算离开
+            return
         self._hov.stop()
         self._hov.setStartValue(self._hover)
         self._hov.setEndValue(0.0)
@@ -415,15 +463,16 @@ class FloatingButton(QWidget):
         d = e.globalPosition().toPoint() - g0
         if not self._drag and d.manhattanLength() > 4:
             self._drag = True
-            self.setCursor(Qt.ClosedHandCursor)
-        if self._drag:
-            self.move(self.clamp(p0 + d))
-            self.moved.emit()
+            self.grabMouse()
+            self._pump.begin(g0, p0)
 
     def mouseReleaseEvent(self, e):
         if e.button() != Qt.LeftButton:
             return
         was = self._drag
+        if was:
+            self._pump.end()
+            self.releaseMouse()
         self._press = None
         self._drag = False
         self._down = False
@@ -483,7 +532,7 @@ class UserMsg(QWidget):
         f.setObjectName('aUser')
         v = QVBoxLayout(f)
         v.setContentsMargins(12, 8, 12, 8)
-        l = _label(text, select=True)
+        l = _label(soft_wrap(text), select=True)
         l.setStyleSheet('color:#f6f6f6; font-size:13px;')
         v.addWidget(l)
         h.addWidget(f, 0, Qt.AlignRight)
@@ -600,7 +649,7 @@ class ToolCard(QFrame):
         lines = txt.splitlines()
         if len(lines) > 24:
             txt = '\n'.join(lines[:24]) + '\n…'
-        self.detail.setText(txt[:3000])
+        self.detail.setText(soft_wrap(txt[:3000]))
 
     def mousePressEvent(self, e):
         if self.detail.text():
@@ -625,7 +674,7 @@ class ConfirmCard(QFrame):
         row.addWidget(t, 1)
         v.addLayout(row)
         if message:
-            m = _label(message, obj='aMono', select=True)
+            m = _label(soft_wrap(message), obj='aMono', select=True)
             m.setStyleSheet('background:#211d12; border-radius:7px; padding:6px 8px; color:#e2d6b8;')
             v.addWidget(m)
         self.btns = QHBoxLayout()
@@ -698,7 +747,7 @@ class NoticeCard(QFrame):
         ic = QLabel()
         ic.setPixmap(svg_pixmap('circle-alert', '#ff7b7b' if kind == 'error' else '#a9a9a9', 15, self.devicePixelRatioF()))
         h.addWidget(ic, 0, Qt.AlignTop)
-        l = _label(text, select=True)
+        l = _label(soft_wrap(text), select=True)
         l.setStyleSheet('color:%s; font-size:12px;' % ('#ffc9c9' if kind == 'error' else '#cfcfcf'))
         col = QVBoxLayout()
         col.setSpacing(8)
@@ -758,6 +807,8 @@ class ChatPage(QWidget):
         self.lay.addStretch(1)
         self.scroll.setWidget(self.body)
         self.scroll.viewport().setObjectName('aT')
+        self.scroll.viewport().installEventFilter(self)     # 内容宽度跟可视区走，不许被长文字撑宽
+        QApplication.clipboard().dataChanged.connect(self._clean_clip)
         v.addWidget(self.scroll, 1)
         self.scroll.verticalScrollBar().rangeChanged.connect(self._range)
         self._stick = True
@@ -783,6 +834,7 @@ class ChatPage(QWidget):
         self.input.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.input.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.input.textChanged.connect(self._grow)
+        self.input.document().documentLayout().documentSizeChanged.connect(lambda _s: self._grow())
         self.input.installEventFilter(self)
         self.btn = QPushButton()
         self.btn.setObjectName('aSend')
@@ -793,7 +845,7 @@ class ChatPage(QWidget):
         cl.addWidget(self.input, 1)
         cl.addWidget(self.btn, 0, Qt.AlignBottom)
         wl.addWidget(self.composer)
-        hint = _label('Enter 发送 · Shift+Enter 换行 · 有改动的操作会先问你', obj='aSub', wrap=False)
+        hint = _label('Enter 发送 · Shift+Enter 换行 · 权限在右上角设置里调', obj='aSub', wrap=False)
         hint.setAlignment(Qt.AlignCenter)
         wl.addWidget(hint)
         v.addWidget(wrap)
@@ -814,7 +866,7 @@ class ChatPage(QWidget):
         v.addWidget(logo, 0, Qt.AlignLeft)
         t = _label('有什么要我帮忙？', obj='aH2')
         v.addWidget(t)
-        s = _label('我能检查视频库、手机互传、拉伸转码、缓存和日志，做日常维护和小修小补。'
+        s = _label('我能帮你管理视频文件（查找、查重、删除到回收站、移动、改名），检查手机互传、拉伸转码、缓存和日志，做日常维护和小修小补。'
                    '需要改软件本身的大问题，我会整理好问题描述，你再找开发者。', obj='aHint')
         v.addWidget(s)
         grid = QVBoxLayout()
@@ -837,8 +889,18 @@ class ChatPage(QWidget):
         return w
 
     # ---- 输入
+    def _clean_clip(self):
+        """复制出去的文字去掉为换行插的零宽空格。"""
+        cb = QApplication.clipboard()
+        t = cb.text()
+        if ZW in t:
+            cb.setText(t.replace(ZW, ''))
+
     def eventFilter(self, o, e):
-        if o is self.input:
+        if o is self.scroll.viewport() and e.type() == QEvent.Resize:
+            self.body.setMaximumWidth(e.size().width())
+            return False
+        if o is getattr(self, 'input', None):
             if e.type() == QEvent.KeyPress and e.key() in (Qt.Key_Return, Qt.Key_Enter) \
                     and not (e.modifiers() & Qt.ShiftModifier):
                 self._click()
@@ -850,11 +912,34 @@ class ChatPage(QWidget):
         return super().eventFilter(o, e)
 
     def _grow(self):
-        fm = QFontMetrics(self.input.font())
-        doc_h = self.input.document().size().height() * fm.lineSpacing()
-        h = int(max(fm.lineSpacing() + 6, min(doc_h + 8, fm.lineSpacing() * 6 + 8)))
-        self.input.setFixedHeight(h)
-        self.btn.setEnabled(self.running or bool(self.input.toPlainText().strip()))
+        """输入框随内容长高（最多 6 行）。按排版后的真实像素高度算：中文用的回退字体行高比主字体大，
+        按 lineSpacing × 行数算会偏矮，第一行被顶出可视区。"""
+        ed = self.input
+        doc = ed.document()
+        lay = doc.documentLayout()
+        fm = QFontMetrics(ed.font())
+        content = 0.0
+        line_px = 0.0
+        b = doc.begin()
+        while b.isValid():
+            r = lay.blockBoundingRect(b)
+            content += r.height()
+            n = max(1, b.layout().lineCount()) if b.layout() else 1
+            line_px = max(line_px, r.height() / n)
+            b = b.next()
+        line_px = max(line_px, fm.lineSpacing())
+        m = ed.contentsMargins()
+        extra = doc.documentMargin() * 2 + m.top() + m.bottom() + ed.frameWidth() * 2
+        one = line_px + extra
+        h = int(round(max(one, min(content + extra, line_px * 6 + extra)))) + 1
+        if ed.height() != h:
+            ed.setFixedHeight(h)
+        sb = ed.verticalScrollBar()
+        if content + extra <= h + 0.5:
+            sb.setValue(0)          # 放得下就从第一行开始显示
+        else:
+            ed.ensureCursorVisible()
+        self.btn.setEnabled(self.running or bool(ed.toPlainText().strip()))
 
     def _click(self):
         if self.running:
@@ -999,6 +1084,43 @@ class ChatPage(QWidget):
             self.cur = None
 
 
+ZW = '\u200b'
+_LONG = re.compile(r'[^\s\u3000-\u9fff\uff00-\uffef<>]{14,}')
+_ENT = re.compile(r'&#?\w+;')
+
+
+def _soft_token(tok):
+    """长串（路径、网址、哈希）里插零宽空格，让它能在 \\ / . _ - 处或每 12 个字符换行。"""
+    out, run, i = [], 0, 0
+    while i < len(tok):
+        m = _ENT.match(tok, i)
+        if m:
+            out.append(m.group(0))
+            i = m.end()
+            run += 1
+            continue
+        ch = tok[i]
+        out.append(ch)
+        run += 1
+        i += 1
+        if ch in '\\/._-:=?,;)]}' or run >= 12:
+            out.append(ZW)
+            run = 0
+    return ''.join(out)
+
+
+def soft_wrap(text):
+    """纯文字版：长串可换行，不会把面板撑宽。"""
+    return _LONG.sub(lambda m: _soft_token(m.group(0)), text or '')
+
+
+def _soft_html(html):
+    parts = re.split(r'(<[^>]*>)', html)
+    for i in range(0, len(parts), 2):
+        parts[i] = _LONG.sub(lambda m: _soft_token(m.group(0)), parts[i])
+    return ''.join(parts)
+
+
 def md_html(text):
     doc = QTextDocument()
     doc.setMarkdown(text or '')
@@ -1023,8 +1145,11 @@ def md_html(text):
         b = b.next()
     doc.setIndentWidth(18)
     html = doc.toHtml()
+    body = html.find('<body')
+    head, html = (html[:body], html[body:]) if body >= 0 else ('', html)
+    html = _soft_html(html).replace('<pre style="', '<pre style="white-space:pre-wrap;')
     # 代码片段加个底色
-    return html.replace("font-family:'monospace'", "font-family:'Consolas';background-color:#1b1b1b")
+    return (head + html).replace("font-family:'monospace'", "font-family:'Consolas';background-color:#1b1b1b")
 
 
 def _friendly_error(msg):
@@ -1249,10 +1374,18 @@ class SettingsPage(QWidget):
         v.addWidget(self.proxy)
 
         v.addSpacing(6)
-        self.auto = QCheckBox('软件内的维护操作（清缓存、改设置、重启服务）不用每次确认')
-        self.auto.setChecked(bool(cfg.get('agent_auto_allow')))
-        v.addWidget(self.auto)
-        v.addWidget(_label('运行命令、写文件仍然每次都会先问你。', obj='aSub'))
+        v.addWidget(_label('助手权限', obj='aFieldLab'))
+        self.perm = QComboBox()
+        self.perm.setObjectName('aField')
+        for pid, name, _desc in agent.PERMS:
+            self.perm.addItem(name, pid)
+        self.perm.setCurrentIndex(max(0, self.perm.findData(agent.perm_level(cfg))))
+        v.addWidget(self.perm)
+        self.perm_desc = _label('', obj='aSub')
+        v.addWidget(self.perm_desc)
+        self.perm.currentIndexChanged.connect(
+            lambda _i: self.perm_desc.setText(next(p[2] for p in agent.PERMS if p[0] == self.perm.currentData())))
+        self.perm.currentIndexChanged.emit(self.perm.currentIndex())
 
         v.addSpacing(8)
         self.err = _label('', select=True)
@@ -1399,7 +1532,8 @@ class SettingsPage(QWidget):
             cfg['agent_key_' + pid] = agent.protect(key)
         cfg['agent_base_url'] = self.url.text().strip()
         cfg['agent_proxy'] = self.proxy.text().strip()
-        cfg['agent_auto_allow'] = self.auto.isChecked()
+        cfg['agent_perm'] = self.perm.currentData()
+        cfg.pop('agent_auto_allow', None)
         self.ctrl.main.save()
         self.key.clear()
         self.err.hide()
@@ -1426,6 +1560,7 @@ class AgentPanel(QWidget):
         self.ctrl = ctrl
         self.bounds = QRect()
         self._drag = None
+        self._pump = _DragPump(self, self.clamp, self.moved.emit)
         self.setMinimumSize(340 + self.SH * 2, 420 + self.SH * 2)
         root = QWidget(self)
         root.setObjectName('agentRoot')
@@ -1625,15 +1760,12 @@ class AgentPanel(QWidget):
     # ---- 拖动顶栏
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.header.geometry().translated(self.root.pos()).contains(e.position().toPoint()):
-            self._drag = (e.globalPosition().toPoint(), self.pos())
-
-    def mouseMoveEvent(self, e):
-        if self._drag:
-            g0, p0 = self._drag
-            self.move(self.clamp(p0 + e.globalPosition().toPoint() - g0))
-            self.moved.emit()
+            self._drag = True
+            self._pump.begin(e.globalPosition().toPoint(), self.pos())
 
     def mouseReleaseEvent(self, e):
+        if self._drag:
+            self._pump.end()
         self._drag = None
 
     def clamp(self, pos):

@@ -422,9 +422,13 @@ SYSTEM_PROMPT = """你是「无畏契约精彩瞬间管理器」（Windows 桌�
 
 ## 工作方式
 - 先用 vm_status 体检，再按需用 vm_logs / vm_transfer / vm_stretch / vm_clips / vm_maintain / vm_config。
-- 只读的检查直接做；有改动的操作会由软件弹窗让用户确认，你不用再口头问一遍，直接调用工具即可。
-- 只有 vm_* 工具做不到时，才用 read 读文件或 powershell 运行命令；命令要简短、只做必要的事。
-- 绝对不要删除、移动、改名用户的视频文件和对局回放；不要改软件安装目录里的程序文件；不要动 Windows 系统设置。
+- 只读的检查直接做；需要确认的改动软件会自己弹窗问用户，你不用再口头问一遍，直接调用工具即可（被拒绝就换办法或说明）。
+- 文件管理（看、找、查重、删、移动、复制、改名）用 vm_files；读文本文件内容用 read，看文件夹也可以用 ls；
+  改配置/文本用 edit 或 write；vm_* 和这些都做不到时才用 powershell，命令要简短、只做必要的事。
+- 用户让你整理、删除视频时照做：先用 vm_files / vm_clips 列出要动的文件（数量、总大小），再执行；删除默认进回收站。
+  用户没说要删的东西不要删；拿不准范围时先列清单问一句。改完视频目录软件会自动重新扫描。
+- 软件安装目录里是打包好的程序（_internal、.exe），改了会坏，修复问题优先改设置、清缓存、重启服务；不要动 Windows 系统设置。
+- 当前权限：{perm}
 - 需要改软件代码才能解决的大问题（新功能、界面改版、程序崩溃、接口不兼容），直接说明「这个需要开发者处理」，
   并给出一段可以直接复制给开发者的问题描述：现象、版本号、相关日志原文（关键几行）、已经试过什么。
 
@@ -447,6 +451,19 @@ SYSTEM_PROMPT = """你是「无畏契约精彩瞬间管理器」（Windows 桌�
 """
 
 
+PERMS = [
+    ('ask', '谨慎', '读文件不用问；删、改、移动任何文件和运行命令都先问你。删除默认进回收站。'),
+    ('managed', '标准（推荐）', '视频、对局回放和软件自己的文件可以直接查看、删除（进回收站）、移动、改名，不用问；'
+                             '其他位置的改动、永久删除、一次删 30 个以上、运行命令会先问你。'),
+    ('full', '完全访问', '电脑上的文件都能直接读写删改、运行命令，都不问；系统目录、整个磁盘和格式化之类的危险命令仍然会先问。删除默认进回收站。'),
+]
+
+
+def perm_level(cfg):
+    v = cfg.get('agent_perm')
+    return v if v in ('ask', 'managed', 'full') else 'managed'
+
+
 def write_home(cfg, paths_text):
     """写 pi 的配置目录：settings.json、models.json（自定义接口）、扩展、系统提示。"""
     os.makedirs(HOME, exist_ok=True)
@@ -457,10 +474,12 @@ def write_home(cfg, paths_text):
         f.write(agent_ext.EXT_TS)
     prompt = os.path.join(ext_dir, 'system.md')
     with open(prompt, 'w', encoding='utf-8') as f:
-        f.write(SYSTEM_PROMPT.replace('{paths}', paths_text))
+        lv = perm_level(cfg)
+        f.write(SYSTEM_PROMPT.replace('{paths}', paths_text)
+                .replace('{perm}', next(p[1] + '——' + p[2] for p in PERMS if p[0] == lv)))
     settings = {'quietStartup': True}
     if IS_WIN:
-        settings['defaultTools'] = ['read', 'powershell', 'edit', 'write']
+        settings['defaultTools'] = ['read', 'ls', 'powershell', 'edit', 'write']
     with open(os.path.join(HOME, 'settings.json'), 'w', encoding='utf-8') as f:
         json.dump(settings, f, ensure_ascii=False, indent=2)
     models = {'providers': {}}
@@ -497,7 +516,7 @@ class PiClient:
     def alive(self):
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self, cfg, bridge_url, bridge_token, paths_text):
+    def start(self, cfg, bridge_url, bridge_token, paths_text, managed=None):
         node, cli = node_exe(), pi_cli()
         if not (node and cli):
             raise RuntimeError('维护助手还没安装')
@@ -512,11 +531,11 @@ class PiClient:
         ext, prompt = write_home(cfg, paths_text)
         args = [node, cli, '--mode', 'rpc', '--agent-dir', HOME, '--no-session', '-e', ext, '-nc', '-ns',
                 '--append-system-prompt', prompt, '--model', '%s/%s' % (pid, model)]
-        args += ['--tools', '-bash,+powershell'] if IS_WIN else ['--tools', '-bash']
+        args += ['--tools', '-bash,+powershell,+ls'] if IS_WIN else ['--tools', '-bash,+ls']
         env = dict(os.environ)
         env.update(_proxy_env(cfg.get('agent_proxy', '')))
         env.update({prov[2]: key, 'VM_BRIDGE': bridge_url, 'VM_BRIDGE_TOKEN': bridge_token,
-                    'VM_AUTO_ALLOW': '1' if cfg.get('agent_auto_allow') else '0',
+                    'VM_PERM': perm_level(cfg), 'VM_MANAGED': json.dumps(managed or [], ensure_ascii=False),
                     'PI_OFFLINE': '1', 'PI_SKIP_VERSION_CHECK': '1', 'NODE_NO_WARNINGS': '1'})
         self._err = []
         self._stopping = False

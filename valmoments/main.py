@@ -46,7 +46,7 @@ def remote_ffmpeg():
 
 
 APP_NAME = '无畏契约精彩瞬间管理器'
-VERSION = '0.24'
+VERSION = '0.25'
 CFG_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'ValMomentsManager')
 CFG_PATH = os.path.join(CFG_DIR, 'config.json')
 

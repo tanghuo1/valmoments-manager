@@ -3,6 +3,8 @@
 
 由本机桥接口在后台线程里调用；需要碰界面 / 软件状态的部分通过 UiCall 切回界面线程执行。
 """
+import fnmatch
+import hashlib
 import json
 import os
 import shutil
@@ -17,6 +19,52 @@ try:
     from . import applog, remote, thumbs
 except ImportError:
     from valmoments import applog, remote, thumbs
+
+IS_WIN = sys.platform.startswith('win')
+VIDEO_EXT = ('.mp4', '.mkv', '.mov', '.avi', '.webm', '.flv', '.m4v', '.ts', '.vrf')
+
+
+def _recycle(path):
+    """删到回收站（Windows）；其他系统（测试用）挪到数据目录下的 trash。"""
+    path = os.path.abspath(path)
+    if IS_WIN:
+        import ctypes
+        from ctypes import wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [('hwnd', wintypes.HWND), ('wFunc', ctypes.c_uint), ('pFrom', ctypes.c_wchar_p),
+                        ('pTo', ctypes.c_wchar_p), ('fFlags', ctypes.c_ushort), ('fAnyOperationsAborted', wintypes.BOOL),
+                        ('hNameMappings', ctypes.c_void_p), ('lpszProgressTitle', ctypes.c_wchar_p)]
+        # FO_DELETE=3；FOF_SILENT|FOF_NOCONFIRMATION|FOF_ALLOWUNDO|FOF_NOERRORUI
+        op = SHFILEOPSTRUCTW(None, 3, path + '\0', None, 0x4 | 0x10 | 0x40 | 0x400, False, None, None)
+        r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if r != 0 or op.fAnyOperationsAborted:
+            raise OSError('放进回收站失败（代码 0x%X），文件可能正被播放或被其他程序占用' % r)
+        if os.path.exists(path):
+            raise OSError('放进回收站失败，文件还在')
+        return
+    trash = os.path.join(remote.LOCAL, 'trash')
+    os.makedirs(trash, exist_ok=True)
+    dst = os.path.join(trash, '%d_%s' % (int(time.time() * 1000), os.path.basename(path)))
+    shutil.move(path, dst)
+
+
+def _entry(path, st=None):
+    st = st or os.stat(path)
+    d = os.path.isdir(path)
+    return {'名称': os.path.basename(path) or path, '类型': '文件夹' if d else '文件',
+            'MB': None if d else round(st.st_size / 1e6, 2), '修改时间': time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime)),
+            '路径': path}
+
+
+def _quick_hash(path, size):
+    h = hashlib.md5(str(size).encode())
+    with open(path, 'rb') as f:
+        h.update(f.read(1 << 20))
+        if size > (2 << 20):
+            f.seek(-(1 << 20), 2)
+            h.update(f.read(1 << 20))
+    return h.hexdigest()
 
 
 class UiCall(QObject):
@@ -428,6 +476,208 @@ class Tools:
             return '已打开 %s' % d
         raise ValueError('不认识的 action：%s' % act)
 
+    # ------------------------------------------------------------------ 文件
+    def managed_dirs(self):
+        """视频、对局回放、软件自己的文件所在位置：标准权限下这些地方的改动不用确认。"""
+        m = self.main
+        return managed_dirs(m)
+
+    def _paths(self, p, key='paths'):
+        v = p.get(key)
+        if v is None and key == 'paths':
+            v = p.get('path')
+        if isinstance(v, str):
+            v = [v]
+        out = [os.path.abspath(os.path.expandvars(os.path.expanduser(str(x)))) for x in (v or []) if str(x).strip()]
+        if not out:
+            raise ValueError('要给 %s' % key)
+        return out
+
+    def _touch_library(self, paths):
+        """改动碰到视频/回放目录就让软件重新扫描。"""
+        m = self.main
+        roots = [os.path.normcase(os.path.abspath(d)) for d in
+                 list(m.auto_clip_dirs) + list(m.cfg.get('clip_dirs', [])) +
+                 list(getattr(m, 'auto_replay_dirs', [])) + list(m.cfg.get('replay_dirs', [])) if d]
+        for x in paths:
+            nx = os.path.normcase(os.path.abspath(x))
+            if any(nx == r or nx.startswith(r.rstrip('\\/') + os.sep) for r in roots):
+                self.ui.run(m.rescan)
+                return True
+        return False
+
+    def a_files(self, p):
+        act = str(p.get('action') or '')
+        limit = max(1, min(int(p.get('limit') or 200), 2000))
+        if act in ('list', 'search'):
+            root = self._paths(p)[0]
+            if not os.path.isdir(root):
+                raise ValueError('不是文件夹：%s' % root)
+            rec = bool(p.get('recursive')) or act == 'search'
+            pat = str(p.get('pattern') or '*')
+            name = str(p.get('name') or '').lower()
+            min_mb = float(p.get('min_mb') or 0)
+            older = float(p.get('older_than_days') or 0)
+            newer = float(p.get('newer_than_days') or 0)
+            now = time.time()
+            items, total, count, dirs = [], 0, 0, 0
+            t0 = time.time()
+            walker = os.walk(root) if rec else [(root, [d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))],
+                                                  [f for f in os.listdir(root) if not os.path.isdir(os.path.join(root, f))])]
+            cut = False
+            for base, ds, fs in walker:
+                if not rec or act == 'list':
+                    for d in ds:
+                        if fnmatch.fnmatch(d.lower(), pat.lower()) and (not name or name in d.lower()):
+                            dirs += 1
+                            try:
+                                items.append(_entry(os.path.join(base, d)))
+                            except OSError:
+                                pass
+                for f in fs:
+                    if not fnmatch.fnmatch(f.lower(), pat.lower()) or (name and name not in f.lower()):
+                        continue
+                    fp = os.path.join(base, f)
+                    try:
+                        st = os.stat(fp)
+                    except OSError:
+                        continue
+                    if st.st_size < min_mb * 1e6:
+                        continue
+                    if older and now - st.st_mtime < older * 86400:
+                        continue
+                    if newer and now - st.st_mtime > newer * 86400:
+                        continue
+                    total += st.st_size
+                    count += 1
+                    items.append(_entry(fp, st))
+                if time.time() - t0 > 25:
+                    cut = True
+                    break
+            key = str(p.get('sort') or 'time')
+            if key == 'size':
+                items.sort(key=lambda x: x['MB'] or 0, reverse=True)
+            elif key == 'name':
+                items.sort(key=lambda x: x['名称'].lower())
+            else:
+                items.sort(key=lambda x: x['修改时间'], reverse=True)
+            r = {'文件夹': root, '文件数': count, '文件合计GB': round(total / 1e9, 3), '列表': items[:limit]}
+            if dirs:
+                r['子文件夹数'] = dirs
+            if len(items) > limit:
+                r['提示'] = '只列出前 %d 条，共 %d 条；可以加 pattern/name/min_mb 缩小范围' % (limit, len(items))
+            if cut:
+                r['提示'] = '文件太多，25 秒内只扫了一部分'
+            return r
+        if act == 'info':
+            out = []
+            for x in self._paths(p):
+                if not os.path.exists(x):
+                    out.append({'路径': x, '存在': False})
+                    continue
+                e = _entry(x)
+                if os.path.isdir(x):
+                    size, n = _dir_size(x)
+                    e.update({'合计MB': _mb(size), '文件数': n})
+                out.append(e)
+            return out
+        if act == 'duplicates':
+            roots = self._paths(p) if (p.get('paths') or p.get('path')) else self.managed_dirs()['视频']
+            by_size = {}
+            for r in roots:
+                for base, _ds, fs in os.walk(r):
+                    for f in fs:
+                        if f.lower().endswith(VIDEO_EXT):
+                            fp = os.path.join(base, f)
+                            try:
+                                by_size.setdefault(os.path.getsize(fp), []).append(fp)
+                            except OSError:
+                                pass
+            groups = []
+            for size, fs in by_size.items():
+                if len(fs) < 2 or size == 0:
+                    continue
+                by_h = {}
+                for fp in fs:
+                    try:
+                        by_h.setdefault(_quick_hash(fp, size), []).append(fp)
+                    except OSError:
+                        pass
+                for g in by_h.values():
+                    if len(g) > 1:
+                        groups.append({'MB': round(size / 1e6, 2), '文件': sorted(g)})
+            groups.sort(key=lambda g: g['MB'], reverse=True)
+            waste = sum(g['MB'] * (len(g['文件']) - 1) for g in groups)
+            return {'重复组数': len(groups), '可省MB': round(waste, 1), '组': groups[:limit]}
+        if act == 'delete':
+            paths = self._paths(p)
+            perm = bool(p.get('permanent'))
+            done, fail, freed = [], [], 0
+            for x in paths:
+                try:
+                    if not os.path.exists(x):
+                        raise FileNotFoundError('不存在')
+                    sz = _dir_size(x)[0] if os.path.isdir(x) else os.path.getsize(x)
+                    if perm:
+                        shutil.rmtree(x) if os.path.isdir(x) else os.remove(x)
+                    else:
+                        _recycle(x)
+                    done.append(x)
+                    freed += sz
+                except Exception as ex:
+                    fail.append({'路径': x, '原因': str(ex)})
+            applog.log.info('维护助手：%s %d 个，失败 %d 个', '永久删除' if perm else '删到回收站', len(done), len(fail))
+            self._touch_library(done)
+            return {'已删除': len(done), '方式': '永久删除' if perm else '回收站（可还原）', '释放MB': _mb(freed),
+                    '失败': fail[:50]}
+        if act in ('move', 'copy'):
+            paths = self._paths(p)
+            dest = self._paths(p, 'dest')[0]
+            os.makedirs(dest, exist_ok=True)
+            done, fail = [], []
+            for x in paths:
+                try:
+                    tgt = os.path.join(dest, os.path.basename(x.rstrip('\\/')))
+                    if os.path.exists(tgt) and not p.get('overwrite'):
+                        raise FileExistsError('目标已存在：%s' % tgt)
+                    if act == 'move':
+                        shutil.move(x, tgt)
+                    elif os.path.isdir(x):
+                        shutil.copytree(x, tgt, dirs_exist_ok=bool(p.get('overwrite')))
+                    else:
+                        shutil.copy2(x, tgt)
+                    done.append(tgt)
+                except Exception as ex:
+                    fail.append({'路径': x, '原因': str(ex)})
+            applog.log.info('维护助手：%s %d 个到 %s，失败 %d 个', '移动' if act == 'move' else '复制', len(done), dest, len(fail))
+            self._touch_library(paths + [dest])
+            return {'成功': len(done), '目标文件夹': dest, '失败': fail[:50]}
+        if act == 'rename':
+            src = self._paths(p)[0]
+            new = str(p.get('new_name') or '').strip()
+            if not new or any(c in new for c in '\\/:*?"<>|'):
+                raise ValueError('new_name 只能是新文件名（不带路径，不能有 \\ / : * ? " < > |）')
+            tgt = os.path.join(os.path.dirname(src), new)
+            if os.path.exists(tgt):
+                raise FileExistsError('已经有同名文件：%s' % tgt)
+            os.rename(src, tgt)
+            applog.log.info('维护助手：改名 %s → %s', src, new)
+            self._touch_library([src])
+            return {'原来': src, '现在': tgt}
+        if act == 'mkdir':
+            d = self._paths(p)[0]
+            os.makedirs(d, exist_ok=True)
+            return '已建好 %s' % d
+        if act == 'reveal':
+            x = self._paths(p)[0]
+            if not os.path.exists(x):
+                raise ValueError('不存在：%s' % x)
+            if IS_WIN:
+                import subprocess
+                subprocess.Popen(['explorer', '/select,', x] if os.path.isfile(x) else ['explorer', x])
+            return '已在资源管理器里打开'
+        raise ValueError('不认识的 action：%s' % act)
+
     # ------------------------------------------------------------------ 设置
     def a_config(self, p):
         act = str(p.get('action') or 'get')
@@ -466,13 +716,36 @@ class Tools:
         raise ValueError('不认识的 action：%s' % act)
 
 
+def managed_dirs(main):
+    try:
+        from . import player as _pl
+    except ImportError:
+        from valmoments import player as _pl
+    m = main
+    vids = [d for d in list(m.auto_clip_dirs) + list(m.cfg.get('clip_dirs', [])) if d]
+    reps = [d for d in list(getattr(m, 'auto_replay_dirs', [])) + list(m.cfg.get('replay_dirs', [])) if d]
+    app = [remote.app_dir(), remote.LOCAL, os.path.dirname(getattr(m, 'CFG_PATH', '') or '') or '', applog.log_dir(),
+           m.cfg.get('remote_recv_dir', '')]
+    try:
+        app.append(_pl.shot_dir())
+    except Exception:
+        pass
+    uniq = lambda xs: list(dict.fromkeys(os.path.abspath(x) for x in xs if x))
+    return {'视频': uniq(vids), '回放': uniq(reps), '软件': uniq(app)}
+
+
 def paths_text(main):
     lines = ['- 软件安装目录：%s' % remote.app_dir(),
              '- 设置文件：%s' % getattr(main, 'CFG_PATH', ''),
              '- 数据/缓存目录：%s（stretch=拉伸版缓存，thumbs=封面，upload_tmp=手机上传分片，cloudflare=隧道配置）' % remote.LOCAL,
              '- 日志目录：%s（每天一个 .log）' % applog.log_dir()]
-    for d in list(main.auto_clip_dirs) + list(main.cfg.get('clip_dirs', [])):
+    md = managed_dirs(main)
+    for d in md['视频']:
         lines.append('- 视频目录：%s' % d)
+    for d in md['回放']:
+        lines.append('- 对局回放目录（.vrf）：%s' % d)
+    if main.cfg.get('remote_recv_dir'):
+        lines.append('- 手机传来的文件：%s' % main.cfg['remote_recv_dir'])
     return '\n'.join(lines)
 
 
