@@ -1147,7 +1147,8 @@ pub fn bench_config() -> Option<Value> {
     let dir = std::env::var("VM_BENCH_PLAY").ok()?;
     let rounds: u32 = std::env::var("VM_BENCH_ROUNDS").ok().and_then(|x| x.parse().ok()).unwrap_or(5);
     let expect: u32 = std::env::var("VM_BENCH_CLIPS").ok().and_then(|x| x.parse().ok()).unwrap_or(10);
-    Some(json!({"dir": dir, "rounds": rounds, "clips": expect}))
+    let perf02 = std::env::var("VM_BENCH_PERF02").is_ok();
+    Some(json!({"dir": dir, "rounds": rounds, "clips": expect, "perf02": perf02}))
 }
 
 #[tauri::command]

@@ -282,9 +282,20 @@ function Suite-Bench {
     $prof = Join-Path $Out 'bench-profile'
     New-Item -ItemType Directory -Force -Path $prof | Out-Null
     $env:VM_PROFILE_DIR = $prof; $env:VM_BENCH_PLAY = $clips; $env:VM_BENCH_ROUNDS = '5'; $env:VM_BENCH_CLIPS = '10'; $env:VM_FFMPEG_DIR = $FfDir
+    $env:VM_BENCH_PERF02 = '1'
     $p = Start-Process -FilePath $exe -PassThru
     $rep = Join-Path $prof 'bench-play.json'
-    for ($i = 0; $i -lt 360 -and -not (Test-Path $rep); $i++) { Start-Sleep -Seconds 1; if ($p.HasExited) { break } }
+    # 外部采样：每秒记录进程组私有工作集（Unix 毫秒时间戳），供 PERF-02/03 按阶段统计
+    $mem = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt 1500 -and -not (Test-Path $rep); $i++) {
+      if ($p.HasExited) { break }
+      $ids = @(Get-Group $p.Id $prof | ForEach-Object { [int]$_.ProcessId })
+      $ws = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -ErrorAction SilentlyContinue | Where-Object { $ids -contains [int]$_.IDProcess } | Measure-Object WorkingSetPrivate -Sum).Sum
+      [void]$mem.Add([pscustomobject]@{ t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); ws = $ws; procs = $ids.Count })
+      Start-Sleep -Milliseconds 1000
+    }
+    $mem | ConvertTo-Json -Depth 3 | Out-File -Encoding utf8 (Join-Path $Out 'perf02-memory.json')
+    Remove-Item Env:VM_BENCH_PERF02 -ErrorAction SilentlyContinue
     if (-not $p.HasExited) { Start-Sleep -Seconds 3; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
     foreach ($k in 'VM_PROFILE_DIR', 'VM_BENCH_PLAY', 'VM_BENCH_ROUNDS', 'VM_BENCH_CLIPS') { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
     if (Test-Path $rep) {
@@ -292,6 +303,20 @@ function Suite-Bench {
       $b = Get-Content $rep -Raw -Encoding UTF8 | ConvertFrom-Json
       $okAll = ($b.correct -eq $b.planned) -and ($b.timeouts -eq 0)
       $pass = $okAll -and $b.p50_ms -le 300 -and $b.p95_ms -le 750
+      if ($b.perf02) {
+        $m = @{}; foreach ($x in $b.perf02.marks) { $m[$x.name] = [int64]$x.t }
+        function Avg-Win($a, $z) { $v = @($mem | Where-Object { $_.t -ge $m[$a] -and $_.t -le $m[$z] }); if ($v.Count) { [math]::Round((($v | Measure-Object ws -Average).Average) / 1MB, 1) } else { $null } }
+        function Peak-Win($a, $z) { $v = @($mem | Where-Object { $_.t -ge $m[$a] -and $_.t -le $m[$z] }); if ($v.Count) { [math]::Round((($v | Measure-Object ws -Maximum).Maximum) / 1MB, 1) } else { $null } }
+        $base = Avg-Win 'baseline_start' 'baseline_end'
+        $rec = 1..3 | ForEach-Object { Avg-Win "round${_}_recovery_start" "round${_}_recovery_end" }
+        $peaks = 1..3 | ForEach-Object { Peak-Win "round${_}_start" "round${_}_end" }
+        $growing = ($rec[0] -lt $rec[1]) -and ($rec[1] -lt $rec[2])
+        $over = ($rec[2] - $base) -gt 32 -or ($base -gt 0 -and ($rec[2] - $base) / $base -gt 0.15)
+        $leak = $growing -and $over
+        $perr = @($b.perf02.errors).Count
+        Add-Case 'PERF-02.ci' ($(if (-not $leak -and $perr -eq 0 -and ($rec | Where-Object { $_ -gt 300 }).Count -eq 0) { 'PASS' } else { 'FAIL' })) '三轮×100 次切片 + 5 次编码中取消；恢复值不超预算、无错误' "基线 $base MiB；各轮峰值 $($peaks -join '/') MiB；恢复 $($rec -join '/') MiB；错误 $perr" 'perf02-memory.json' 'CI 虚拟机参考值' 'automated-ci'
+        Add-Case 'PERF-03.ci' ($(if (-not $leak) { 'PASS' } else { 'FAIL' })) '恢复均值不逐轮增长超过 32 MiB 或 15%' "逐轮增长=$growing，末轮较基线 +$([math]::Round($rec[2] - $base, 1)) MiB" 'perf02-memory.json' '' 'automated-ci'
+      }
       Add-Case 'PLAY-01.diag' ($(if ($pass) { 'PASS' } else { 'FAIL' })) '诊断：50 次切片全部正确画面，帧回调 P50≤300ms、P95≤750ms' "正确 $($b.correct)/$($b.planned)，超时 $($b.timeouts)，P50 $($b.p50_ms) ms，P95 $($b.p95_ms) ms" 'play01-diag.json' '帧回调送显时间不等于屏幕可见时间；正式 PLAY-01 需录屏取证' 'diagnostic'
     } else {
       Add-Case 'PLAY-01.diag' 'FAIL' '诊断基准产出结果' '没有生成 bench-play.json（应用提前退出或超时）' '' '' 'diagnostic'

@@ -74,7 +74,7 @@
     {#if p && lay}
       <div class="frame" style="aspect-ratio:{p.width}/{p.height}">
         {#if firstClip}
-          <img alt="首段画面" src={thumbUrl(firstClip, 640, 0)}
+          <img alt="首段画面" src={thumbUrl(firstClip, 640, Math.round(ratToNum(p.segments[0].in_sec) * 1000))}
             style="left:{(lay.pad_x / p.width) * 100}%;top:{(lay.pad_y / p.height) * 100}%;width:{(Math.min(lay.scale_w, p.width) / p.width) * 100}%;height:{(Math.min(lay.scale_h, p.height) / p.height) * 100}%;object-fit:{lay.fit === 'cover' ? 'cover' : 'fill'}" />
         {/if}
       </div>

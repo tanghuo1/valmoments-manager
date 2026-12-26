@@ -31,7 +31,7 @@ function pct(a: number[], p: number) {
   return s[Math.max(0, Math.ceil(p * s.length) - 1)];
 }
 
-export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: string; rounds: number; clips: number }) {
+export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: string; rounds: number; clips: number; perf02?: boolean }) {
   const sources = await api.listSources();
   if (!sources.some((s) => s.root === cfg.dir)) await api.addSource(cfg.dir);
   let clips: { id: string; file_name: string }[] = [];
@@ -67,8 +67,60 @@ export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: 
     p95_ms: ok.length >= 20 ? pct(ok, 0.95) : null,
     samples,
   };
+  if (cfg.perf02) (report as any).perf02 = await perf02(player, clips, cv);
   await invoke('save_bench', { report });
   await invoke('exit_app');
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** PERF-02：基线（静置 60 秒后再 60 秒）→ 三轮（100 次同序切片 + 5 次编码开始后取消 → 静置 60 秒后再 60 秒）。
+ *  进程组内存由外部采样器按时间戳采集，这里只记录各阶段时刻。 */
+async function perf02(player: Player, clips: { id: string }[], cv: HTMLCanvasElement) {
+  const marks: { name: string; t: number }[] = [];
+  const mark = (name: string) => marks.push({ name, t: Date.now() });
+  const errors: string[] = [];
+  player.clear();
+  await sleep(60_000);
+  mark('baseline_start');
+  await sleep(60_000);
+  mark('baseline_end');
+  for (let round = 1; round <= 3; round++) {
+    mark(`round${round}_start`);
+    for (let i = 0; i < 100; i++) {
+      const c = clips[i % clips.length];
+      const r = await openOnce(player, c.id, cv);
+      if (!r.code) errors.push(`round${round}#${i}: 无正确画面`);
+    }
+    for (let k = 0; k < 5; k++) {
+      try {
+        const c = clips[k % clips.length];
+        const pv = await api.planExport({ clip_id: c.id, fit: 'stretch', width: 1280, height: 720, fps: 60 });
+        const id = await api.queueExport({ plan_id: pv.plan_id, request_id: crypto.randomUUID(), out_dir: pv.out_dir, name: `取消测试 ${round}-${k}` });
+        for (let w = 0; w < 200; w++) {
+          const j = (await api.listJobs()).find((x) => x.id === id);
+          if (j && j.state === 'running' && j.progress > 0) break;
+          if (j && ['failed', 'succeeded'].includes(j.state)) { errors.push(`导出 ${round}-${k} 提前结束：${j.state}`); break; }
+          await sleep(50);
+        }
+        await api.cancelJob(id).catch((e) => errors.push(String(e)));
+        for (let w = 0; w < 200; w++) {
+          const j = (await api.listJobs()).find((x) => x.id === id);
+          if (j && ['cancelled', 'failed', 'succeeded'].includes(j.state)) { if (j.state !== 'cancelled') errors.push(`导出 ${round}-${k} 未取消：${j.state}`); break; }
+          await sleep(50);
+        }
+      } catch (e) {
+        errors.push(String(e));
+      }
+    }
+    player.clear();
+    mark(`round${round}_end`);
+    await sleep(60_000);
+    mark(`round${round}_recovery_start`);
+    await sleep(60_000);
+    mark(`round${round}_recovery_end`);
+  }
+  return { marks, errors };
 }
 
 async function openOnce(player: Player, clipId: string, cv: HTMLCanvasElement) {

@@ -1,6 +1,0 @@
-core.fmt	cargo fmt --all --check	exit=0	1s
-core.clippy	cargo clippy -p vm-core -p vm-library -p vm-media -p vm-jobs -- -D clippy::correctness	exit=0	5s
-core.test	cargo test -p vm-core -p vm-library -p vm-media -p vm-jobs -- --test-threads=2	exit=0	9s
-ui.install	pnpm install --frozen-lockfile	exit=0	1s
-ui.check	pnpm run check	exit=0	6s
-ui.test	pnpm run test	exit=0	2s

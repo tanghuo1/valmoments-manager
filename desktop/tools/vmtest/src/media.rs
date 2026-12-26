@@ -412,6 +412,29 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         );
     }
 
+    // ---------- 快速改比例（只改码流 SAR，不重编码；只作为显式选项，不替代真实拉伸）
+    {
+        let src = ctx.dir.join("a.mp4");
+        let q = ctx.out.join("快速改比例.mp4");
+        let r = vm_media::thumbs::quick_sar(&ctx.tools, &src, (4, 3), &q, (16, 9));
+        let pr = probe(&ctx.tools, &q).ok();
+        let ok = r.is_ok()
+            && pr.as_ref().map_or(false, |p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
+        rep.check(
+            "VM-07.quick_sar",
+            ok,
+            "960×720 保持像素不重编码，SAR 4:3 → 显示比 16:9（播放器依赖 SAR，兼容性不如真实拉伸）",
+            format!(
+                "{:?} 像素 {:?} SAR {:?}",
+                r.err(),
+                pr.as_ref().map(|p| (p.video.width, p.video.height)),
+                pr.as_ref().map(|p| p.video.sar)
+            ),
+            ev,
+        );
+        let _ = std::fs::remove_file(&q);
+    }
+
     // ---------- 变体：旋转、非方形像素、晚起声、VFR、120fps 长 GOP
     variants(ctx, rep)?;
 
