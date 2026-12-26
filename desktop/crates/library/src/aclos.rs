@@ -174,14 +174,21 @@ pub fn records_from_match(m: &Value, account: &str, revision: i64) -> Vec<Source
         _ => String::new(),
     };
     let map = match &m["map"] {
-        Value::Object(o) => mapping::map_cn(o.get("map_id").and_then(|v| v.as_str()).unwrap_or(""), o.get("map_name").and_then(|v| v.as_str()).unwrap_or("")),
+        Value::Object(o) => mapping::map_cn(
+            o.get("map_id").and_then(|v| v.as_str()).unwrap_or(""),
+            o.get("map_name").and_then(|v| v.as_str()).unwrap_or(""),
+        ),
         Value::String(s) => mapping::map_cn(s, ""),
         _ => String::new(),
     };
     let mode_raw = stats["mode_name"].as_str().or(m["mode"].as_str()).unwrap_or("");
     let mode = {
         let x = mapping::mode_cn(mode_raw);
-        if x.is_empty() && !mode_raw.contains('/') { mode_raw.to_string() } else { x }
+        if x.is_empty() && !mode_raw.contains('/') {
+            mode_raw.to_string()
+        } else {
+            x
+        }
     };
     let kda = match (stats["kills"].as_i64(), stats["deaths"].as_i64()) {
         (Some(k), Some(d)) => Some(format!("{k}/{d}/{}", stats["assists"].as_i64().unwrap_or(0))),
@@ -202,7 +209,8 @@ pub fn records_from_match(m: &Value, account: &str, revision: i64) -> Vec<Source
         }
         let path = to_path(src);
         let t = v["video_type"].as_str().unwrap_or("").trim().to_string();
-        let rid = format!("{}:{}", mid.clone().unwrap_or_default(), &hex::encode(Sha256::digest(crate::paths::path_key(&path).as_bytes()))[..12]);
+        let rid =
+            format!("{}:{}", mid.clone().unwrap_or_default(), &hex::encode(Sha256::digest(crate::paths::path_key(&path).as_bytes()))[..12]);
         let upload = match &v["is_upload"] {
             Value::Bool(b) => Some(*b),
             Value::Number(n) => Some(n.as_i64().unwrap_or(0) != 0),
@@ -223,7 +231,10 @@ pub fn records_from_match(m: &Value, account: &str, revision: i64) -> Vec<Source
             score: score.clone(),
             kda: kda.clone(),
             won,
-            kills: kills_from_type(&t).or_else(|| Some(crate::scan::kills_from_name(&crate::paths::file_name(&path)) as u8)).filter(|k| *k > 0).or(Some(0)),
+            kills: kills_from_type(&t)
+                .or_else(|| Some(crate::scan::kills_from_name(&crate::paths::file_name(&path)) as u8))
+                .filter(|k| *k > 0)
+                .or(Some(0)),
             type_name: if t.is_empty() { None } else { Some(t) },
             is_upload: upload,
         });
@@ -251,7 +262,8 @@ pub fn poll(dirs: &[PathBuf]) -> PollResult {
             if name.starts_with("snapshot") || !meta.is_file() || meta.len() < 128 {
                 continue;
             }
-            let mt = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+            let mt =
+                meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
             let masked = account_id(&name);
             cursor_parts.push(format!("{masked}@{mt}"));
             let text = match std::fs::read_to_string(&p) {

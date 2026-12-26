@@ -84,9 +84,7 @@ impl MediaTools {
     pub fn version(&self) -> String {
         let mut c = self.ffmpeg_cmd();
         c.arg("-hide_banner").arg("-version");
-        self.run(c, "ffmpeg")
-            .map(|o| String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").to_string())
-            .unwrap_or_default()
+        self.run(c, "ffmpeg").map(|o| String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").to_string()).unwrap_or_default()
     }
 }
 

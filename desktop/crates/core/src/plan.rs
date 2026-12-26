@@ -6,9 +6,9 @@
 use crate::canvas::{layout, Layout};
 use crate::project::{ProjectError, ProjectV1};
 use crate::rational::Rational;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlanSegment {
     pub segment_id: String,
     pub media_id: String,
@@ -29,7 +29,7 @@ pub struct PlanSegment {
     pub samples: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderPlan {
     pub project_id: String,
     pub width: u32,

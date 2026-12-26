@@ -24,14 +24,25 @@ pub fn get(c: &Connection, id: &str) -> rusqlite::Result<Option<ClipFile>> {
 
 /// 需要探测的素材（可见区优先由调用方传 ids；None 取全部未探测）。
 pub fn needing_probe(c: &Connection, limit: usize) -> rusqlite::Result<Vec<(String, String, i64)>> {
-    let mut st = c.prepare("SELECT id, path, media_version FROM clips WHERE status='ok' AND probe_json IS NULL ORDER BY time_ms DESC LIMIT ?1")?;
+    let mut st =
+        c.prepare("SELECT id, path, media_version FROM clips WHERE status='ok' AND probe_json IS NULL ORDER BY time_ms DESC LIMIT ?1")?;
     let v = st.query_map(params![limit as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.filter_map(|x| x.ok()).collect();
     Ok(v)
 }
 
 /// 写入探测结果；若媒体版本已变（文件被替换），丢弃这次结果。
 #[allow(clippy::too_many_arguments)]
-pub fn store_probe(c: &Connection, id: &str, media_version: i64, probe_json: &str, duration_ms: i64, w: i64, h: i64, fps: (i64, i64), codec: &str) -> rusqlite::Result<bool> {
+pub fn store_probe(
+    c: &Connection,
+    id: &str,
+    media_version: i64,
+    probe_json: &str,
+    duration_ms: i64,
+    w: i64,
+    h: i64,
+    fps: (i64, i64),
+    codec: &str,
+) -> rusqlite::Result<bool> {
     let n = c.execute(
         "UPDATE clips SET probe_json=?3, duration_ms=?4, width=?5, height=?6, fps_num=?7, fps_den=?8, codec=?9, probe_version=1 WHERE id=?1 AND media_version=?2",
         params![id, media_version, probe_json, duration_ms, w, h, fps.0, fps.1, codec],
@@ -40,7 +51,10 @@ pub fn store_probe(c: &Connection, id: &str, media_version: i64, probe_json: &st
 }
 
 pub fn mark_probe_failed(c: &Connection, id: &str, media_version: i64, status: &str, reason: &str) -> rusqlite::Result<()> {
-    c.execute("UPDATE clips SET status=?3, offline_reason=?4 WHERE id=?1 AND media_version=?2", params![id, media_version, status, reason])?;
+    c.execute(
+        "UPDATE clips SET status=?3, offline_reason=?4 WHERE id=?1 AND media_version=?2",
+        params![id, media_version, status, reason],
+    )?;
     Ok(())
 }
 
@@ -72,7 +86,8 @@ pub fn evict(c: &Connection, kind: &str, max_bytes: i64, in_use: &[String]) -> r
         return Ok((0, total));
     }
     let mut st = c.prepare("SELECT key, path, bytes FROM cache_entries WHERE kind=?1 ORDER BY last_used_ms ASC")?;
-    let rows: Vec<(String, String, i64)> = st.query_map(params![kind], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.filter_map(|x| x.ok()).collect();
+    let rows: Vec<(String, String, i64)> =
+        st.query_map(params![kind], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.filter_map(|x| x.ok()).collect();
     drop(st);
     let (mut cur, mut n) = (total, 0);
     for (k, p, b) in rows {
@@ -105,8 +120,14 @@ pub fn scan_replays(c: &Connection, dir: &std::path::Path) -> rusqlite::Result<u
         c.execute(
             "INSERT INTO replays(id, path, path_key, match_key, size, mtime_ms) VALUES(?1,?2,?3,?4,?5,?6)
              ON CONFLICT(path_key) DO UPDATE SET size=excluded.size, mtime_ms=excluded.mtime_ms, online=1",
-            params![format!("r{:x}", crate::scan::fxhash(&path_key(&path))), path, path_key(&path), stem,
-                    m.as_ref().map(|m| m.len() as i64), m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64)],
+            params![
+                format!("r{:x}", crate::scan::fxhash(&path_key(&path))),
+                path,
+                path_key(&path),
+                stem,
+                m.as_ref().map(|m| m.len() as i64),
+                m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64)
+            ],
         )?;
         n += 1;
     }

@@ -56,10 +56,7 @@ pub fn estimate_bytes(plan: &RenderPlan) -> u64 {
 
 /// 无覆盖提交：硬链接到目标名（存在则失败）再删临时文件；冲突自动编号。
 pub fn commit_no_overwrite(tmp: &Path, out_dir: &Path, base: &str) -> std::io::Result<PathBuf> {
-    let clean: String = base
-        .chars()
-        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
-        .collect();
+    let clean: String = base.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect();
     let clean = clean.trim().trim_end_matches('.').to_string();
     let clean = if clean.is_empty() { "ValMoments 导出".to_string() } else { clean };
     for n in 1..10_000 {
@@ -148,10 +145,7 @@ pub fn run_export(
     let need = estimate_bytes(plan);
     if let Some(free) = req.free_space_override.or_else(|| free_space(req.out_dir)) {
         if free < need {
-            return Err(err(
-                codes::DISK_FULL,
-                format!("目标盘剩余 {} MB，预计需要 {} MB", free / 1_048_576, need / 1_048_576),
-            ));
+            return Err(err(codes::DISK_FULL, format!("目标盘剩余 {} MB，预计需要 {} MB", free / 1_048_576, need / 1_048_576)));
         }
     }
     let tmp = temp_path(req.out_dir, req.job_id);
@@ -231,8 +225,12 @@ pub fn run_export(
         let _ = std::fs::remove_file(&tmp);
         return Err(err(codes::IO, format!("成片校验未通过：{}", verify.problems.join("；"))).retryable());
     }
-    // 提交阶段不可取消
+    // 提交前再次检查取消；进入提交后不可取消
     progress(Phase::Committing, 1.0);
+    if cancel.load(Ordering::SeqCst) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(err(codes::CANCELLED, "已取消"));
+    }
     let out = commit_no_overwrite(&tmp, req.out_dir, req.base_name).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         err(codes::IO, format!("保存成片失败：{e}")).retryable()

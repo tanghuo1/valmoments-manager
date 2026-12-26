@@ -1,0 +1,126 @@
+name: desktop-rust
+
+# ValMoments Studio（Rust 重写）构建与测试。只在 rust-rewrite 分支和手动触发时运行，不影响旧版 main 的发布流程。
+on:
+  push:
+    branches: [rust-rewrite]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffout
+          key: vm-ffmpeg-win-${{ hashFiles('desktop/tools/ffmpeg/build_ffmpeg_win.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash desktop/tools/ffmpeg/build_ffmpeg_win.sh "$PWD/ffout"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-win
+          path: ffout/
+          retention-days: 14
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.101.0'
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: cargo test（core/library/media/jobs）
+        working-directory: desktop
+        run: cargo test -p vm-core -p vm-library -p vm-media -p vm-jobs 2>&1 | tee cargo-test.log
+      - name: Media 组（系统 ffmpeg，仅作交叉参考）
+        working-directory: desktop
+        env:
+          VM_ALLOW_PATH_FFMPEG: '1'
+        run: |
+          cargo build --release -p vmtest
+          mkdir -p artifacts/linux
+          ./target/release/vmtest media "$RUNNER_TEMP/media work 测试" artifacts/linux | tee artifacts/linux/media.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-test-results
+          path: |
+            desktop/cargo-test.log
+            desktop/artifacts/linux/
+
+  windows:
+    needs: ffmpeg
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-win
+          path: desktop/ffmpeg-bin
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.101.0'
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 前端构建
+        working-directory: desktop/ui
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Preflight + Core + Media（随包 ffmpeg）
+        working-directory: desktop
+        run: |
+          ./scripts/verify.ps1 -Suite Core; $c1 = $LASTEXITCODE
+          ./scripts/verify.ps1 -Suite Media; $c2 = $LASTEXITCODE
+          "core=$c1 media=$c2" | Out-File -Encoding utf8 artifacts/verify/exit-codes.txt
+          if ($c1 -eq 1 -or $c2 -eq 1) { Write-Host "::warning::Core/Media 有失败项，见 artifacts" }
+          exit 0
+      - name: 打包 + 安装/启动/空闲资源/卸载（Package）
+        working-directory: desktop
+        run: |
+          ./scripts/verify.ps1 -Suite Package -IdleSeconds 60; $c3 = $LASTEXITCODE
+          Add-Content artifacts/verify/exit-codes.txt "package=$c3"
+          exit 0
+      - name: UI 冒烟（真实 Tauri 窗口）
+        working-directory: desktop
+        run: |
+          ./scripts/verify.ps1 -Suite UI; Add-Content artifacts/verify/exit-codes.txt "ui=$LASTEXITCODE"
+          exit 0
+      - name: 收集安装包
+        working-directory: desktop
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Get-ChildItem -Recurse -Filter '*setup.exe' target | Copy-Item -Destination dist/
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          Get-ChildItem dist/*.exe | Rename-Item -NewName "ValMoments_Studio_${v}_x64-setup.exe"
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-windows
+          path: |
+            desktop/dist/
+            desktop/artifacts/verify/
+          retention-days: 30

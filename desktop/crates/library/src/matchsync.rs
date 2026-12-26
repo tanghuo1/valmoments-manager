@@ -63,12 +63,12 @@ pub fn register_file(c: &Connection, path: &str, source_id: Option<&str>, size: 
     // 用保存点，既能单独调用也能嵌在外层事务里
     c.execute_batch("SAVEPOINT vm_register")?;
     let r = (|| -> rusqlite::Result<()> {
-    c.execute(
+        c.execute(
         "INSERT INTO clips(id, source_id, path, path_key, file_name, size, mtime_ms, time_ms, time_source, created_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,'mtime',?9)",
         params![id, source_id, path, key, file_name(path), size, mtime_ms, if mtime_ms > 0 { Some(mtime_ms) } else { None }, now_ms()],
     )?;
-    reconcile(c)?;
-    Ok(())
+        reconcile(c)?;
+        Ok(())
     })();
     match r {
         Ok(()) => c.execute_batch("RELEASE vm_register")?,
@@ -143,11 +143,8 @@ fn resolve(tx: &Connection, rec: &SourceRecord) -> rusqlite::Result<(&'static st
 /// 重新尝试所有待匹配记录（新文件出现、重连时调用）。
 pub fn reconcile(tx: &Connection) -> rusqlite::Result<usize> {
     let mut st = tx.prepare("SELECT data_json FROM records WHERE status='pending'")?;
-    let recs: Vec<SourceRecord> = st
-        .query_map([], |r| r.get::<_, String>(0))?
-        .filter_map(|r| r.ok())
-        .filter_map(|j| serde_json::from_str(&j).ok())
-        .collect();
+    let recs: Vec<SourceRecord> =
+        st.query_map([], |r| r.get::<_, String>(0))?.filter_map(|r| r.ok()).filter_map(|j| serde_json::from_str(&j).ok()).collect();
     drop(st);
     let mut n = 0;
     for rec in recs {
@@ -223,7 +220,8 @@ pub fn ingest(
         )
         .map_err(|e| e.to_string())?;
     } else {
-        tx.execute("UPDATE source_cursors SET last_ok_ms=?2, last_error=NULL WHERE source=?1", params![source, now_ms()]).map_err(|e| e.to_string())?;
+        tx.execute("UPDATE source_cursors SET last_ok_ms=?2, last_error=NULL WHERE source=?1", params![source, now_ms()])
+            .map_err(|e| e.to_string())?;
     }
     if let Some(h) = before_commit {
         h()?; // Err → tx 丢弃即回滚

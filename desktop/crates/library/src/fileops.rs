@@ -103,7 +103,9 @@ pub fn unique_target(dir: &Path, name: &str) -> PathBuf {
 #[cfg(windows)]
 pub fn recycle(path: &Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::UI::Shell::{SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW};
+    use windows_sys::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW,
+    };
     let mut w: Vec<u16> = path.as_os_str().encode_wide().collect();
     w.push(0);
     w.push(0); // 双零结尾
@@ -150,10 +152,12 @@ pub fn apply(c: &Connection, plan: &FilePlan, recycle_fn: &dyn Fn(&Path) -> Resu
                     let r = if plan.action == Action::Copy {
                         copy_no_overwrite(Path::new(&it.path), &t).map_err(|e| e.to_string())
                     } else {
-                        std::fs::rename(&it.path, &t).or_else(|_| {
-                            copy_no_overwrite(Path::new(&it.path), &t)?;
-                            std::fs::remove_file(&it.path)
-                        }).map_err(|e| e.to_string())
+                        std::fs::rename(&it.path, &t)
+                            .or_else(|_| {
+                                copy_no_overwrite(Path::new(&it.path), &t)?;
+                                std::fs::remove_file(&it.path)
+                            })
+                            .map_err(|e| e.to_string())
                     };
                     r.map(|_| Some(t.to_string_lossy().to_string()))
                 })
@@ -164,7 +168,9 @@ pub fn apply(c: &Connection, plan: &FilePlan, recycle_fn: &dyn Fn(&Path) -> Resu
                 res.ok = true;
                 res.new_path = np.clone();
                 let upd = match plan.action {
-                    Action::Recycle => c.execute("UPDATE clips SET status='offline', offline_reason='已移到回收站' WHERE id=?1", params![it.clip_id]),
+                    Action::Recycle => {
+                        c.execute("UPDATE clips SET status='offline', offline_reason='已移到回收站' WHERE id=?1", params![it.clip_id])
+                    }
                     Action::Move => c.execute(
                         "UPDATE clips SET path=?2, path_key=?3, file_name=?4 WHERE id=?1",
                         params![it.clip_id, np.clone().unwrap(), path_key(np.as_deref().unwrap()), file_name(np.as_deref().unwrap())],
@@ -212,7 +218,8 @@ pub fn duplicates(c: &Connection, protected: &[String]) -> rusqlite::Result<Vec<
          FROM clips cl LEFT JOIN annotations a ON a.clip_id=cl.id LEFT JOIN clip_matches cm ON cm.clip_id=cl.id
          WHERE cl.status='ok' AND cl.size > 0 AND cl.size IN (SELECT size FROM clips WHERE status='ok' GROUP BY size HAVING count(*) > 1)",
     )?;
-    let rows: Vec<(String, String, i64, i64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.filter_map(|x| x.ok()).collect();
+    let rows: Vec<(String, String, i64, i64, i64)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.filter_map(|x| x.ok()).collect();
     let mut by: std::collections::BTreeMap<(i64, String), Vec<(String, bool)>> = Default::default();
     for (id, path, size, fav, kills) in rows {
         let Ok(mut f) = std::fs::File::open(&path) else { continue };

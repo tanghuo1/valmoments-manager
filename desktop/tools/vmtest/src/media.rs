@@ -37,7 +37,15 @@ fn decode_gray(tools: &MediaTools, p: &Path) -> Result<(usize, usize, Vec<Vec<u8
     let pr = probe(tools, p).map_err(|e| e.to_string())?;
     let (w, h) = (pr.video.width as usize, pr.video.height as usize);
     let mut c = tools.ffmpeg_cmd();
-    c.args(["-hide_banner", "-loglevel", "error", "-i"]).arg(p).args(["-f", "rawvideo", "-pix_fmt", "gray", "-fps_mode", "passthrough", "pipe:1"]);
+    c.args(["-hide_banner", "-loglevel", "error", "-i"]).arg(p).args([
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-fps_mode",
+        "passthrough",
+        "pipe:1",
+    ]);
     c.stdout(Stdio::piped());
     let mut ch = c.spawn().map_err(|e| e.to_string())?;
     let mut so = ch.stdout.take().unwrap();
@@ -119,7 +127,8 @@ fn project_for(ctx: &Ctx) -> Result<ProjectV1, String> {
 
 fn export(ctx: &Ctx, p: &ProjectV1, name: &str) -> Result<(RenderPlan, PathBuf), String> {
     let plan = RenderPlan::compile(p).map_err(|e| e.to_string())?;
-    let req = ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: name, job_id: name, free_space_override: None };
+    let req =
+        ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: name, job_id: name, free_space_override: None };
     let o = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {}).map_err(|e| e.to_string())?;
     Ok((plan, o.output))
 }
@@ -160,9 +169,21 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         let dur = pr.video.time_base.mul_int(pr.video.duration_pts).unwrap();
         rep.check(
             &format!("SRC-{}", s.id),
-            pr.video.width == s.width && pr.video.height == s.height && pr.fps() == Rational::int(60) && pr.audio.is_some() == s.audio && (dur.to_f64() - s.seconds as f64).abs() < 0.05,
+            pr.video.width == s.width
+                && pr.video.height == s.height
+                && pr.fps() == Rational::int(60)
+                && pr.audio.is_some() == s.audio
+                && (dur.to_f64() - s.seconds as f64).abs() < 0.05,
             format!("{}×{} 60fps {}s 音轨={}", s.width, s.height, s.seconds, s.audio),
-            format!("{}×{} {} {:.3}s 音轨={} tb={}", pr.video.width, pr.video.height, pr.fps(), dur.to_f64(), pr.audio.is_some(), pr.video.time_base),
+            format!(
+                "{}×{} {} {:.3}s 音轨={} tb={}",
+                pr.video.width,
+                pr.video.height,
+                pr.fps(),
+                dur.to_f64(),
+                pr.audio.is_some(),
+                pr.video.time_base
+            ),
             ev,
         );
     }
@@ -174,26 +195,70 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let n = pcm.len() / 2;
     let silence_start = 19 * 48000;
     let silent = pcm[silence_start * 2..].iter().all(|v| *v == 0);
-    rep.check("MED-03.audio_frames_pre_encode", n as i64 == exp["manual"]["audio_frames_before_encoding"].as_i64().unwrap(),
-        "1440000", n.to_string(), ev);
-    rep.check("MED-03.silence_frames", silent && (n - silence_start) as i64 == exp["manual"]["silence_frames_before_encoding"].as_i64().unwrap(),
-        "末段 528000 个采样全部为 0", format!("{} 个，全零={silent}", n - silence_start), ev);
+    rep.check(
+        "MED-03.audio_frames_pre_encode",
+        n as i64 == exp["manual"]["audio_frames_before_encoding"].as_i64().unwrap(),
+        "1440000",
+        n.to_string(),
+        ev,
+    );
+    rep.check(
+        "MED-03.silence_frames",
+        silent && (n - silence_start) as i64 == exp["manual"]["silence_frames_before_encoding"].as_i64().unwrap(),
+        "末段 528000 个采样全部为 0",
+        format!("{} 个，全零={silent}", n - silence_start),
+        ev,
+    );
     let _ = std::fs::remove_file(ctx.out.join("manual-pre.wav"));
     let (plan, out) = export(ctx, &p, "手动 30 秒")?;
     let rpt = vm_media::verify::verify_output(&ctx.tools, &out, &plan)?;
-    rep.check("MED-03.output_stream", rpt.ok && rpt.width == 1280 && rpt.height == 720 && rpt.frames == 1800,
-        "1280×720 SAR1:1 h264 yuv420p 1800 帧 aac 48k 2ch", format!("{}×{} SAR {} DAR {} {} {} {} 帧 {} {}Hz {}ch 问题={:?}",
-        rpt.width, rpt.height, rpt.sar, rpt.dar, rpt.video_codec, rpt.pix_fmt, rpt.frames, rpt.audio_codec, rpt.sample_rate, rpt.channels, rpt.problems), ev);
+    rep.check(
+        "MED-03.output_stream",
+        rpt.ok && rpt.width == 1280 && rpt.height == 720 && rpt.frames == 1800,
+        "1280×720 SAR1:1 h264 yuv420p 1800 帧 aac 48k 2ch",
+        format!(
+            "{}×{} SAR {} DAR {} {} {} {} 帧 {} {}Hz {}ch 问题={:?}",
+            rpt.width,
+            rpt.height,
+            rpt.sar,
+            rpt.dar,
+            rpt.video_codec,
+            rpt.pix_fmt,
+            rpt.frames,
+            rpt.audio_codec,
+            rpt.sample_rate,
+            rpt.channels,
+            rpt.problems
+        ),
+        ev,
+    );
     let (bad, first, total) = check_frames(ctx, &plan, &out, &fps)?;
-    rep.check("MED-03.every_frame_source", bad == 0 && total == 1800, "1800 帧片号与源帧号全对（含 0/599/600/1139/1140/1799）",
-        format!("{total} 帧，错 {bad} {first}"), ev);
-    rep.check("MED-03.cut_indices", plan.first_frame_indices() == vec![0, 600, 1140], "[0,600,1140]", format!("{:?}", plan.first_frame_indices()), ev);
+    rep.check(
+        "MED-03.every_frame_source",
+        bad == 0 && total == 1800,
+        "1800 帧片号与源帧号全对（含 0/599/600/1139/1140/1799）",
+        format!("{total} 帧，错 {bad} {first}"),
+        ev,
+    );
+    rep.check(
+        "MED-03.cut_indices",
+        plan.first_frame_indices() == vec![0, 600, 1140],
+        "[0,600,1140]",
+        format!("{:?}", plan.first_frame_indices()),
+        ev,
+    );
     // 几何：a 拉伸 → 圆环横纵比 ≈ 4/3；c 原生 16:9 → ≈ 1
     let (w, h, frames) = decode_gray(&ctx.tools, &out)?;
     let full = (0, 0, w, h);
     let (dx, dy) = calib::ring_diameters(&frames[300], w, h, full);
     let r1 = dx / dy;
-    rep.check("MED-01.stretch_circle_ratio", (r1 - 4.0 / 3.0).abs() / (4.0 / 3.0) <= 0.02, "4:3 → 16:9 真实拉伸，圆横纵比 1.333±2%", format!("{r1:.4}（{dx}×{dy}）"), ev);
+    rep.check(
+        "MED-01.stretch_circle_ratio",
+        (r1 - 4.0 / 3.0).abs() / (4.0 / 3.0) <= 0.02,
+        "4:3 → 16:9 真实拉伸，圆横纵比 1.333±2%",
+        format!("{r1:.4}（{dx}×{dy}）"),
+        ev,
+    );
     let (dx, dy) = calib::ring_diameters(&frames[1500], w, h, full);
     rep.check("MED-01.native169_not_restretched", (dx / dy - 1.0).abs() <= 0.02, "原生 16:9 圆仍圆 1.0±2%", format!("{:.4}", dx / dy), ev);
     let corner_ok = |f: &[u8]| {
@@ -201,7 +266,13 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         let s = h / 9 / 2;
         [(s, s), (w - s, s), (s, h - s), (w - s, h - s)].iter().all(|&(x, y)| f[y * w + x] != f[(h / 2 - 30) * w + w / 2 - 30])
     };
-    rep.check("MED-01.four_corners", corner_ok(&frames[300]) && corner_ok(&frames[900]) && corner_ok(&frames[1500]), "三段四角标记齐全", "已逐段采样", ev);
+    rep.check(
+        "MED-01.four_corners",
+        corner_ok(&frames[300]) && corner_ok(&frames[900]) && corner_ok(&frames[1500]),
+        "三段四角标记齐全",
+        "已逐段采样",
+        ev,
+    );
     // 声画同步：闪光帧时间 vs 脉冲起点
     let pcm = decode_pcm(&ctx.tools, &out)?;
     let ons = onsets(&pcm);
@@ -214,11 +285,24 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
             matched += 1;
         }
     }
-    rep.check("MED-05.av_sync_manual", matched >= 18 && worst <= 0.040, "前两段 19 个闪光都有对应脉冲，偏差 ≤40 ms", format!("{matched} 个，最大 {:.1} ms", worst * 1000.0), ev);
-    let tail_noise = pcm[(19 * 48000 + 4800) * 2..((30 * 48000 - 4800) * 2).min(pcm.len())].iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
+    rep.check(
+        "MED-05.av_sync_manual",
+        matched >= 18 && worst <= 0.040,
+        "前两段 19 个闪光都有对应脉冲，偏差 ≤40 ms",
+        format!("{matched} 个，最大 {:.1} ms", worst * 1000.0),
+        ev,
+    );
+    let tail_noise =
+        pcm[(19 * 48000 + 4800) * 2..((30 * 48000 - 4800) * 2).min(pcm.len())].iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
     rep.check("MED-05.no_residual_in_silence", tail_noise < 100, "第三段（无声轨）接缝 100ms 后无残音", format!("峰值 {tail_noise}"), ev);
     let dec_n = pcm.len() / 2;
-    rep.check("MED-05.encoded_audio_length", (dec_n as i64 - 1_440_000).abs() <= 2048, "解码后约 1440000（AAC 填充 ≤2048）", dec_n.to_string(), ev);
+    rep.check(
+        "MED-05.encoded_audio_length",
+        (dec_n as i64 - 1_440_000).abs() <= 2048,
+        "解码后约 1440000（AAC 填充 ≤2048）",
+        dec_n.to_string(),
+        ev,
+    );
 
     // ---------- 05-B6 变化用例：第二段 [7,15) → 29 秒
     let mut v29 = p.clone();
@@ -228,8 +312,13 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     }
     let (plan29, out29) = export(ctx, &v29, "变化 29 秒")?;
     let (bad, first, total) = check_frames(ctx, &plan29, &out29, &fps)?;
-    rep.check("B6.variant_29s", total == 1740 && bad == 0 && plan29.first_frame_indices() == vec![0, 600, 1080],
-        "29 秒 1740 帧，切镜 600/1080，逐帧正确", format!("{total} 帧，切镜 {:?}，错 {bad} {first}", plan29.first_frame_indices()), ev);
+    rep.check(
+        "B6.variant_29s",
+        total == 1740 && bad == 0 && plan29.first_frame_indices() == vec![0, 600, 1080],
+        "29 秒 1740 帧，切镜 600/1080，逐帧正确",
+        format!("{total} 帧，切镜 {:?}，错 {bad} {first}", plan29.first_frame_indices()),
+        ev,
+    );
     rep.check("B6.original_unchanged", RenderPlan::compile(&p).unwrap().total_frames == 1800, "原工程仍 30 秒 1800 帧", "1800", ev);
     let mut cfirst = v29.clone();
     let c = cfirst.timeline.remove(2);
@@ -238,29 +327,44 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let pcm = decode_pcm(&ctx.tools, &outc)?;
     let open_peak = pcm[..((11 * 48000 - 4800) * 2)].iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
     let later = onsets(&pcm);
-    rep.check("B6.c_first_silent_open", open_peak < 100 && later.first().map_or(false, |t| (*t - 11.0).abs() < 0.04),
-        "开场 11 秒无声，11 秒处恢复脉冲", format!("开场峰值 {open_peak}，首个脉冲 {:?}", later.first()), ev);
+    rep.check(
+        "B6.c_first_silent_open",
+        open_peak < 100 && later.first().map_or(false, |t| (*t - 11.0).abs() < 0.04),
+        "开场 11 秒无声，11 秒处恢复脉冲",
+        format!("开场峰值 {open_peak}，首个脉冲 {:?}", later.first()),
+        ev,
+    );
 
     // ---------- MED-04 模板 18 秒
     let t = &vm_core::template::builtin_templates()[0];
     let man: serde_json::Value = serde_json::from_str(include_str!("../../../tests/fixtures/valmoments/legacy-manifest.json")).unwrap();
-    let cands: Vec<vm_core::template::Candidate> = man["clips"].as_array().unwrap().iter().map(|c| {
-        let id = c["id"].as_str().unwrap();
-        vm_core::template::Candidate {
-            media: p.media(id).unwrap().clone(),
-            kills: c["kills_override"].as_u64().or(c["kills"].as_u64()).unwrap() as u8,
-            match_key: Some(c["match_id"].as_str().unwrap().into()),
-            anchor_sec: c["anchor_sec"].as_i64().map(Rational::int),
-            anchor_confirmed: true,
-            favorite: c["is_favorite"].as_bool().unwrap(),
-            time_ms: c["time_ms"].as_i64(),
-        }
-    }).collect();
+    let cands: Vec<vm_core::template::Candidate> = man["clips"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let id = c["id"].as_str().unwrap();
+            vm_core::template::Candidate {
+                media: p.media(id).unwrap().clone(),
+                kills: c["kills_override"].as_u64().or(c["kills"].as_u64()).unwrap() as u8,
+                match_key: Some(c["match_id"].as_str().unwrap().into()),
+                anchor_sec: c["anchor_sec"].as_i64().map(Rational::int),
+                anchor_confirmed: true,
+                favorite: c["is_favorite"].as_bool().unwrap(),
+                time_ms: c["time_ms"].as_i64(),
+            }
+        })
+        .collect();
     let d = vm_core::template::draft(t, &cands, None, "tpl", p.output.clone());
     let (plan18, out18) = export(ctx, &d.project, "击杀速剪 18 秒")?;
     let (bad, first, total) = check_frames(ctx, &plan18, &out18, &fps)?;
-    rep.check("MED-04.template_18s", total == 1080 && bad == 0 && plan18.first_frame_indices() == vec![0, 360, 660],
-        "1080 帧，切镜 360/660，区间 [8,14)[7,12)[16,23)", format!("{total} 帧，切镜 {:?}，错 {bad} {first}", plan18.first_frame_indices()), ev);
+    rep.check(
+        "MED-04.template_18s",
+        total == 1080 && bad == 0 && plan18.first_frame_indices() == vec![0, 360, 660],
+        "1080 帧，切镜 360/660，区间 [8,14)[7,12)[16,23)",
+        format!("{total} 帧，切镜 {:?}，错 {bad} {first}", plan18.first_frame_indices()),
+        ev,
+    );
 
     // ---------- 单段等比（两侧各 160 像素）
     let mut con = p.clone();
@@ -276,8 +380,13 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let content = (160, 0, 960, 720);
     let (dx, dy) = calib::ring_diameters(&frames[30], w, h, content);
     let (bad, first, _) = check_frames(ctx, &planc, &outc, &fps)?;
-    rep.check("MED-01.contain_bars", left_black && right_black && (dx / dy - 1.0).abs() < 0.02 && bad == 0,
-        "等比：左右各 160 像素黑边，圆仍圆，帧号正确", format!("左黑={left_black} 右黑={right_black} 圆比 {:.3} 错帧 {bad} {first}", dx / dy), ev);
+    rep.check(
+        "MED-01.contain_bars",
+        left_black && right_black && (dx / dy - 1.0).abs() < 0.02 && bad == 0,
+        "等比：左右各 160 像素黑边，圆仍圆，帧号正确",
+        format!("左黑={left_black} 右黑={right_black} 圆比 {:.3} 错帧 {bad} {first}", dx / dy),
+        ev,
+    );
 
     // ---------- 变体：旋转、非方形像素、晚起声、VFR、120fps 长 GOP
     variants(ctx, rep)?;
@@ -326,8 +435,13 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let (plan, out) = export(ctx, &p, "旋转")?;
     let v = vm_media::verify::verify_output(&ctx.tools, &out, &plan)?;
     let l = plan.segments[0].layout;
-    rep.check("MED-01.rotation", pr.video.rotation != 0 && v.ok && !v.has_rotation && l.scale_w == 404 && l.scale_h == 720,
-        "识别旋转、交换宽高后等比放入 404×720，成片无旋转元数据", format!("rotation={} layout {}×{} 成片问题 {:?}", pr.video.rotation, l.scale_w, l.scale_h, v.problems), ev);
+    rep.check(
+        "MED-01.rotation",
+        pr.video.rotation != 0 && v.ok && !v.has_rotation && l.scale_w == 404 && l.scale_h == 720,
+        "识别旋转、交换宽高后等比放入 404×720，成片无旋转元数据",
+        format!("rotation={} layout {}×{} 成片问题 {:?}", pr.video.rotation, l.scale_w, l.scale_h, v.problems),
+        ev,
+    );
 
     // 非方形像素：1440×1080 SAR 4:3（已是 16:9 显示）→ 1280×720 不重复拉宽
     let n = Spec { id: 'e', width: 1440, height: 1080, fps: 60, seconds: 3, bg: (60, 30, 30), audio: true, gop: 60 };
@@ -338,8 +452,13 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let (w, h, frames) = decode_gray(&ctx.tools, &out)?;
     let (dx, dy) = calib::ring_diameters(&frames[20], w, h, (0, 0, w, h));
     // 源存储像素里是正圆，显示时 SAR 4:3 → 横纵比 4/3；成片应同样是 4/3，而不是 16/9
-    rep.check("MED-01.nonsquare_once", pr.video.sar == Rational::new(4, 3).unwrap() && ((dx / dy) - 4.0 / 3.0).abs() / (4.0 / 3.0) < 0.02,
-        "SAR 4:3 只规范化一次：圆横纵比 1.333（不是 1.778）", format!("SAR {} 比 {:.3}", pr.video.sar, dx / dy), ev);
+    rep.check(
+        "MED-01.nonsquare_once",
+        pr.video.sar == Rational::new(4, 3).unwrap() && ((dx / dy) - 4.0 / 3.0).abs() / (4.0 / 3.0) < 0.02,
+        "SAR 4:3 只规范化一次：圆横纵比 1.333（不是 1.778）",
+        format!("SAR {} 比 {:.3}", pr.video.sar, dx / dy),
+        ev,
+    );
 
     // 晚起声 0.5 秒 + 早结束（音频比视频短 1 秒）
     let late = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (20, 60, 100), audio: true, gop: 60 };
@@ -349,10 +468,14 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     calib::write_wav(&wav, 3).map_err(|e| e.to_string())?;
     let latef = ctx.dir.join("late.mp4");
     let st = Command::new(&ctx.tools.ffmpeg)
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"]).arg(&raw)
-        .args(["-itsoffset", "0.5", "-i"]).arg(&wav)
-        .args(["-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]).arg(&latef)
-        .status().map_err(|e| e.to_string())?;
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .arg(&raw)
+        .args(["-itsoffset", "0.5", "-i"])
+        .arg(&wav)
+        .args(["-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"])
+        .arg(&latef)
+        .status()
+        .map_err(|e| e.to_string())?;
     if !st.success() {
         return Err("生成晚起声样片失败".into());
     }
@@ -365,15 +488,40 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     // 源：视频每整秒闪光；音频脉冲在 0.5、1.5、2.5、3.5? 不——wav 每整秒脉冲 + 0.5 偏移 → 0.5,1.5,2.5（3 秒长）
     let want = [0.5, 1.5, 2.5];
     let ok = ons.len() == 3 && ons.iter().zip(want.iter()).all(|(a, b)| (a - b).abs() <= 0.04);
-    rep.check("MED-05.late_and_short_audio", ok && (n as i64 - plan.total_samples).abs() <= 2048,
+    rep.check(
+        "MED-05.late_and_short_audio",
+        ok && (n as i64 - plan.total_samples).abs() <= 2048,
         "晚起 0.5 秒保留偏移（脉冲 0.5/1.5/2.5 秒），早结束补尾静音，总长 4 秒",
-        format!("偏移 {:?}，脉冲 {:?}，采样 {n}", pr.audio_offset_sec.map(|r| r.to_f64()), ons), ev);
+        format!("偏移 {:?}，脉冲 {:?}，采样 {n}", pr.audio_offset_sec.map(|r| r.to_f64()), ons),
+        ev,
+    );
 
     // VFR + 120fps 长 GOP：已知帧号选点必须命中源帧
     let hspec = Spec { id: 'g', width: 960, height: 720, fps: 120, seconds: 4, bg: (90, 90, 20), audio: true, gop: 480 };
     let hfr = gen_variant(ctx, &hspec, &["-c", "copy"], "hfr120", &[])?;
     let vspec = Spec { id: 'h', width: 960, height: 720, fps: 60, seconds: 4, bg: (30, 30, 90), audio: true, gop: 120 };
-    let vfr = gen_variant(ctx, &vspec, &["-vf", "select='not(eq(mod(n\\,3)\\,2))'", "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "14", "-g", "120", "-c:a", "copy"], "vfr", &[])?;
+    let vfr = gen_variant(
+        ctx,
+        &vspec,
+        &[
+            "-vf",
+            "select='not(eq(mod(n\\,3)\\,2))'",
+            "-fps_mode",
+            "vfr",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "14",
+            "-g",
+            "120",
+            "-c:a",
+            "copy",
+        ],
+        "vfr",
+        &[],
+    )?;
     for (path, id, fps, label) in [(&hfr, "g", 120i64, "120fps 长 GOP"), (&vfr, "h", 60, "VFR")] {
         let pr = probe(&ctx.tools, path).map_err(|e| e.to_string())?;
         let idx = frame_index(&ctx.tools, path, pr.video.index, None).map_err(|e| e.to_string())?;
@@ -391,9 +539,12 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
             let pcm_dir = ctx.out.join(format!("pick-{id}-{i}.y"));
             // 只渲染第一帧验证选点：直接用生产 filter 输出 1 帧灰度
             let mut c = ctx.tools.ffmpeg_cmd();
-            c.args(["-hide_banner", "-loglevel", "error", "-y"]).args(vm_media::compile::input_args(&plan))
-                .arg("-filter_complex").arg(vm_media::compile::filter_graph(&plan, false))
-                .args(["-map", "[vout]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray"]).arg(&pcm_dir)
+            c.args(["-hide_banner", "-loglevel", "error", "-y"])
+                .args(vm_media::compile::input_args(&plan))
+                .arg("-filter_complex")
+                .arg(vm_media::compile::filter_graph(&plan, false))
+                .args(["-map", "[vout]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray"])
+                .arg(&pcm_dir)
                 .args(["-map", "[aout]", "-f", "null", "-"]);
             ctx.tools.run(c, "ffmpeg").map_err(|e| e.to_string())?;
             let g = std::fs::read(&pcm_dir).map_err(|e| e.to_string())?;
@@ -404,7 +555,13 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
             }
         }
         let _ = h;
-        rep.check(&format!("MED-02.{id}"), bad.is_empty(), format!("{label}：10 个已知帧的 I 点导出首帧 = 源帧"), if bad.is_empty() { "10/10".into() } else { bad.join("；") }, ev);
+        rep.check(
+            &format!("MED-02.{id}"),
+            bad.is_empty(),
+            format!("{label}：10 个已知帧的 I 点导出首帧 = 源帧"),
+            if bad.is_empty() { "10/10".into() } else { bad.join("；") },
+            ev,
+        );
     }
     Ok(())
 }
@@ -413,8 +570,11 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
     let ev = "media-cases.json";
     let plan = RenderPlan::compile(p).map_err(|e| e.to_string())?;
     let snapshot = |d: &Path| -> Vec<(String, u64)> {
-        let mut v: Vec<(String, u64)> = std::fs::read_dir(d).unwrap().filter_map(|e| e.ok())
-            .map(|e| (e.file_name().to_string_lossy().into_owned(), e.metadata().map(|m| m.len()).unwrap_or(0))).collect();
+        let mut v: Vec<(String, u64)> = std::fs::read_dir(d)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), e.metadata().map(|m| m.len()).unwrap_or(0)))
+            .collect();
         v.sort();
         v
     };
@@ -428,15 +588,34 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
         std::thread::sleep(std::time::Duration::from_millis(1500));
         c2.store(true, std::sync::atomic::Ordering::SeqCst);
     });
-    let req = ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: "取消测试", job_id: "cancel1", free_space_override: None };
+    let req = ExportRequest {
+        plan: &plan,
+        encoder: ctx.encoder,
+        out_dir: &ctx.out,
+        base_name: "取消测试",
+        job_id: "cancel1",
+        free_space_override: None,
+    };
     let r = run_export(&ctx.tools, &req, cancel, |_, _| {});
     t.join().unwrap();
     let code = r.as_ref().err().map(|e| e.code.clone()).unwrap_or_default();
-    rep.check("MED-06.cancel", code == codes::CANCELLED && !temp_path(&ctx.out, "cancel1").exists() && snapshot(&ctx.out) == out_before,
-        "CANCELLED，无临时文件，输出目录不变", format!("{code}，临时文件存在={}", temp_path(&ctx.out, "cancel1").exists()), ev);
+    rep.check(
+        "MED-06.cancel",
+        code == codes::CANCELLED && !temp_path(&ctx.out, "cancel1").exists() && snapshot(&ctx.out) == out_before,
+        "CANCELLED，无临时文件，输出目录不变",
+        format!("{code}，临时文件存在={}", temp_path(&ctx.out, "cancel1").exists()),
+        ev,
+    );
 
     // 盘满（可控故障：覆盖剩余空间读数）
-    let req = ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: "盘满", job_id: "full1", free_space_override: Some(1024) };
+    let req = ExportRequest {
+        plan: &plan,
+        encoder: ctx.encoder,
+        out_dir: &ctx.out,
+        base_name: "盘满",
+        job_id: "full1",
+        free_space_override: Some(1024),
+    };
     let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
     let code = r.as_ref().err().map(|e| e.code.clone()).unwrap_or_default();
     rep.check("MED-06.disk_full", code == codes::DISK_FULL && snapshot(&ctx.out) == out_before, "DISK_FULL，未写任何文件", code, ev);
@@ -445,20 +624,47 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
     let mut miss = p.clone();
     miss.media[0].path = ctx.dir.join("不存在.mp4").display().to_string();
     let mplan = RenderPlan::compile(&miss).unwrap();
-    let req = ExportRequest { plan: &mplan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: "缺源", job_id: "miss1", free_space_override: None };
+    let req = ExportRequest {
+        plan: &mplan,
+        encoder: ctx.encoder,
+        out_dir: &ctx.out,
+        base_name: "缺源",
+        job_id: "miss1",
+        free_space_override: None,
+    };
     let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
     let e = r.err();
-    rep.check("MED-06.missing_source", e.as_ref().map(|e| e.code.as_str()) == Some(codes::SOURCE_OFFLINE) && e.as_ref().and_then(|e| e.entity_id.clone()).as_deref() == Some("seg-1"),
-        "SOURCE_OFFLINE 并指明片段 seg-1", format!("{:?}", e.map(|e| (e.code, e.entity_id))), ev);
+    rep.check(
+        "MED-06.missing_source",
+        e.as_ref().map(|e| e.code.as_str()) == Some(codes::SOURCE_OFFLINE)
+            && e.as_ref().and_then(|e| e.entity_id.clone()).as_deref() == Some("seg-1"),
+        "SOURCE_OFFLINE 并指明片段 seg-1",
+        format!("{:?}", e.map(|e| (e.code, e.entity_id))),
+        ev,
+    );
 
     // 编码器失败：选一个本机探测不可用的编码器
     let rep_enc = probe_encoders(&ctx.tools, &ctx.out);
     if let Some(bad) = rep_enc.results.iter().find(|r| !r.available).map(|r| r.encoder) {
-        let req = ExportRequest { plan: &plan, encoder: bad, out_dir: &ctx.out, base_name: "坏编码器", job_id: "enc1", free_space_override: None };
+        let req = ExportRequest {
+            plan: &plan,
+            encoder: bad,
+            out_dir: &ctx.out,
+            base_name: "坏编码器",
+            job_id: "enc1",
+            free_space_override: None,
+        };
         let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
         let e = r.err();
-        rep.check("MED-06.encoder_failure", e.as_ref().map_or(false, |e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO)) && !temp_path(&ctx.out, "enc1").exists() && snapshot(&ctx.out) == out_before,
-            "编码器失败可重试，无残留", format!("{:?} via {}", e.map(|e| e.code), bad.ffmpeg_name()), ev);
+        rep.check(
+            "MED-06.encoder_failure",
+            e.as_ref().map_or(false, |e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
+                && !temp_path(&ctx.out, "enc1").exists()
+                && snapshot(&ctx.out) == out_before,
+            "编码器失败可重试，无残留",
+            format!("{:?} via {}", e.map(|e| e.code), bad.ffmpeg_name()),
+            ev,
+        );
     } else {
         rep.blocked("MED-06.encoder_failure", "本机所有编码器都可用，无法构造失败");
     }
@@ -469,11 +675,28 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
     let (_, first) = export(ctx, &short, "同名")?;
     let before = std::fs::metadata(&first).unwrap().len();
     let (_, second) = export(ctx, &short, "同名")?;
-    rep.check("MED-06.name_conflict", first != second && std::fs::metadata(&first).unwrap().len() == before && second.file_name().unwrap().to_string_lossy().contains("(2)"),
-        "第二次自动编号「同名 (2).mp4」，原文件不变", second.file_name().unwrap().to_string_lossy().into_owned(), ev);
+    rep.check(
+        "MED-06.name_conflict",
+        first != second
+            && std::fs::metadata(&first).unwrap().len() == before
+            && second.file_name().unwrap().to_string_lossy().contains("(2)"),
+        "第二次自动编号「同名 (2).mp4」，原文件不变",
+        second.file_name().unwrap().to_string_lossy().into_owned(),
+        ev,
+    );
     rep.check("MED-06.sources_untouched", snapshot(&ctx.dir) == src_before, "原片目录内容不变", "一致", ev);
     // 编码器能力记录
-    let summary: Vec<String> = rep_enc.results.iter().map(|r| format!("{}={}", r.encoder.ffmpeg_name(), if r.available && r.decoded_ok { "可用" } else { "不可用" })).collect();
-    rep.check("VM-22.encoder_probe_ran", rep_enc.results.iter().any(|r| r.available && r.decoded_ok), "至少一个编码器试编码并解码通过", summary.join(" "), ev);
+    let summary: Vec<String> = rep_enc
+        .results
+        .iter()
+        .map(|r| format!("{}={}", r.encoder.ffmpeg_name(), if r.available && r.decoded_ok { "可用" } else { "不可用" }))
+        .collect();
+    rep.check(
+        "VM-22.encoder_probe_ran",
+        rep_enc.results.iter().any(|r| r.available && r.decoded_ok),
+        "至少一个编码器试编码并解码通过",
+        summary.join(" "),
+        ev,
+    );
     Ok(())
 }

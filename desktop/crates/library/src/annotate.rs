@@ -43,7 +43,15 @@ pub fn get(c: &Connection, clip: &str) -> rusqlite::Result<Annotation> {
     Ok(c.query_row(
         "SELECT favorite, kills_override, anchor_ms, anchor_source, note FROM annotations WHERE clip_id=?1",
         params![clip],
-        |r| Ok(Annotation { favorite: r.get::<_, i64>(0)? != 0, kills_override: r.get(1)?, anchor_ms: r.get(2)?, anchor_source: r.get(3)?, note: r.get(4)? }),
+        |r| {
+            Ok(Annotation {
+                favorite: r.get::<_, i64>(0)? != 0,
+                kills_override: r.get(1)?,
+                anchor_ms: r.get(2)?,
+                anchor_source: r.get(3)?,
+                note: r.get(4)?,
+            })
+        },
     )
     .optional()?
     .unwrap_or_default())

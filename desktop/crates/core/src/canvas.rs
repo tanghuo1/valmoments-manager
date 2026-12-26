@@ -44,9 +44,7 @@ impl SourceGeometry {
     /// 显示宽高比 DAR = 宽 × SAR ÷ 高（方向校正后）。
     pub fn dar(&self) -> Rational {
         let (w, h, sar) = self.oriented();
-        Rational::new(w as i64, h.max(1) as i64)
-            .and_then(|r| r.mul(sar))
-            .unwrap_or(Rational::ONE)
+        Rational::new(w as i64, h.max(1) as i64).and_then(|r| r.mul(sar)).unwrap_or(Rational::ONE)
     }
 }
 
@@ -147,17 +145,8 @@ pub fn layout(src: &SourceGeometry, canvas: Canvas, fit: Fit) -> Result<Layout, 
     let cw = canvas.width as i128;
     let ch = canvas.height as i128;
     let (dn, dd) = (dar.num as i128, dar.den as i128);
-    let mut l = Layout {
-        canvas,
-        fit,
-        scale_w: canvas.width,
-        scale_h: canvas.height,
-        crop_x: 0,
-        crop_y: 0,
-        pad_x: 0,
-        pad_y: 0,
-        upscaled: false,
-    };
+    let mut l =
+        Layout { canvas, fit, scale_w: canvas.width, scale_h: canvas.height, crop_x: 0, crop_y: 0, pad_x: 0, pad_y: 0, upscaled: false };
     match fit {
         Fit::Stretch => {}
         Fit::Contain => {

@@ -112,12 +112,7 @@ pub fn parse_probe(v: &Value, size: u64) -> Result<Probe, ProbeError> {
     let streams = v["streams"].as_array().cloned().unwrap_or_default();
     let is_cover = |s: &Value| s["disposition"]["attached_pic"].as_i64() == Some(1);
     let vids: Vec<&Value> = streams.iter().filter(|s| s["codec_type"] == "video" && !is_cover(s)).collect();
-    let vs = vids
-        .iter()
-        .find(|s| s["disposition"]["default"].as_i64() == Some(1))
-        .or(vids.first())
-        .copied()
-        .ok_or(ProbeError::NoVideo)?;
+    let vs = vids.iter().find(|s| s["disposition"]["default"].as_i64() == Some(1)).or(vids.first()).copied().ok_or(ProbeError::NoVideo)?;
     let codec = vs["codec_name"].as_str().unwrap_or("").to_string();
     if !SUPPORTED_VIDEO.contains(&codec.as_str()) {
         return Err(ProbeError::Unsupported(codec));
@@ -160,21 +155,17 @@ pub fn parse_probe(v: &Value, size: u64) -> Result<Probe, ProbeError> {
         nb_frames: int(&vs["nb_frames"]),
     };
     let auds: Vec<&Value> = streams.iter().filter(|s| s["codec_type"] == "audio").collect();
-    let audio = auds
-        .iter()
-        .find(|s| s["disposition"]["default"].as_i64() == Some(1))
-        .or(auds.first())
-        .and_then(|a| {
-            Some(AudioInfo {
-                index: a["index"].as_u64()? as u32,
-                codec: a["codec_name"].as_str().unwrap_or("").into(),
-                sample_rate: a["sample_rate"].as_str()?.parse().ok()?,
-                channels: a["channels"].as_u64().unwrap_or(2) as u32,
-                time_base: rat(&a["time_base"])?,
-                start_pts: int(&a["start_pts"]).unwrap_or(0),
-                duration_pts: int(&a["duration_ts"]),
-            })
-        });
+    let audio = auds.iter().find(|s| s["disposition"]["default"].as_i64() == Some(1)).or(auds.first()).and_then(|a| {
+        Some(AudioInfo {
+            index: a["index"].as_u64()? as u32,
+            codec: a["codec_name"].as_str().unwrap_or("").into(),
+            sample_rate: a["sample_rate"].as_str()?.parse().ok()?,
+            channels: a["channels"].as_u64().unwrap_or(2) as u32,
+            time_base: rat(&a["time_base"])?,
+            start_pts: int(&a["start_pts"]).unwrap_or(0),
+            duration_pts: int(&a["duration_ts"]),
+        })
+    });
     let audio_offset_sec = audio.as_ref().and_then(|a| {
         let av = a.time_base.mul_int(a.start_pts).ok()?;
         let vv = tb.mul_int(start_pts).ok()?;

@@ -1,8 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest"]
+members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest", "src-tauri"]
 # 沙箱/CI 测试默认不编 Tauri 壳（需要系统 WebView），打包时单独 -p valmoments-studio
-default-members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest"]
+default-members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

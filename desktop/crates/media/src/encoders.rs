@@ -53,15 +53,18 @@ impl Encoder {
         let mut a: Vec<String> = vec!["-c:v".into(), self.ffmpeg_name().into()];
         let extra: Vec<String> = match self {
             Encoder::X264 => vec!["-preset", "veryfast", "-crf", "18", "-maxrate", &maxr, "-bufsize", &maxr, "-pix_fmt", "yuv420p"]
-                .into_iter().map(String::from).collect(),
+                .into_iter()
+                .map(String::from)
+                .collect(),
             Encoder::Nvenc => vec!["-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", &b, "-maxrate", &maxr, "-pix_fmt", "yuv420p"]
-                .into_iter().map(String::from).collect(),
-            Encoder::Amf => vec!["-quality", "balanced", "-rc", "vbr_peak", "-b:v", &b, "-maxrate", &maxr]
-                .into_iter().map(String::from).collect(),
-            Encoder::Qsv => vec!["-preset", "medium", "-b:v", &b, "-maxrate", &maxr]
-                .into_iter().map(String::from).collect(),
-            Encoder::Mf => vec!["-rate_control", "u_vbr", "-b:v", &b, "-hw_encoding", "true"]
-                .into_iter().map(String::from).collect(),
+                .into_iter()
+                .map(String::from)
+                .collect(),
+            Encoder::Amf => {
+                vec!["-quality", "balanced", "-rc", "vbr_peak", "-b:v", &b, "-maxrate", &maxr].into_iter().map(String::from).collect()
+            }
+            Encoder::Qsv => vec!["-preset", "medium", "-b:v", &b, "-maxrate", &maxr].into_iter().map(String::from).collect(),
+            Encoder::Mf => vec!["-rate_control", "u_vbr", "-b:v", &b, "-hw_encoding", "true"].into_iter().map(String::from).collect(),
         };
         a.extend(extra);
         a.extend(["-g".into(), gop.to_string(), "-profile:v".into(), "high".into()]);

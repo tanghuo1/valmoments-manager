@@ -8,19 +8,60 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Edit {
-    AddMedia { media: MediaRef },
-    Insert { index: usize, segment: Segment },
-    Remove { segment_id: String },
-    Move { segment_id: String, to_index: usize },
-    Reorder { order: Vec<String> },
-    Split { segment_id: String, at_pts: i64, new_id: String },
-    SetRange { segment_id: String, in_pts: i64, out_pts: i64 },
-    SetFit { segment_id: String, fit: Fit },
-    SetLocked { segment_id: String, locked: bool },
-    Replace { segment_id: String, media_id: String, in_pts: i64, out_pts: i64 },
-    SetOutput { output: OutputSpec },
-    Rename { name: String },
-    Batch { edits: Vec<Edit> },
+    AddMedia {
+        media: MediaRef,
+    },
+    /// 重连：同 ID 素材换成新文件（调用方已核对流与时长）
+    ReplaceMedia {
+        media: MediaRef,
+    },
+    Insert {
+        index: usize,
+        segment: Segment,
+    },
+    Remove {
+        segment_id: String,
+    },
+    Move {
+        segment_id: String,
+        to_index: usize,
+    },
+    Reorder {
+        order: Vec<String>,
+    },
+    Split {
+        segment_id: String,
+        at_pts: i64,
+        new_id: String,
+    },
+    SetRange {
+        segment_id: String,
+        in_pts: i64,
+        out_pts: i64,
+    },
+    SetFit {
+        segment_id: String,
+        fit: Fit,
+    },
+    SetLocked {
+        segment_id: String,
+        locked: bool,
+    },
+    Replace {
+        segment_id: String,
+        media_id: String,
+        in_pts: i64,
+        out_pts: i64,
+    },
+    SetOutput {
+        output: OutputSpec,
+    },
+    Rename {
+        name: String,
+    },
+    Batch {
+        edits: Vec<Edit>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -89,6 +130,11 @@ fn apply_one(p: &mut ProjectV1, e: &Edit) -> Result<String, EditError> {
                 p.media.push(media.clone());
             }
             format!("添加素材 {}", media.id)
+        }
+        Edit::ReplaceMedia { media } => {
+            let m = p.media.iter_mut().find(|m| m.id == media.id).ok_or_else(|| EditError::NoSegment(media.id.clone()))?;
+            *m = media.clone();
+            format!("重连素材 {}", media.id)
         }
         Edit::Insert { index, segment } => {
             let i = (*index).min(p.timeline.len());
@@ -202,6 +248,12 @@ impl EditSession {
     pub fn revision(&self) -> u64 {
         self.revision
     }
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
     fn check(&self, expected: u64) -> Result<(), EditError> {
         if expected != self.revision {
             return Err(EditError::StaleRevision { expected, current: self.revision });
@@ -209,12 +261,7 @@ impl EditSession {
         Ok(())
     }
     fn result(&self, summary: String) -> EditResult {
-        EditResult {
-            revision: self.revision,
-            can_undo: !self.undo.is_empty(),
-            can_redo: !self.redo.is_empty(),
-            summary,
-        }
+        EditResult { revision: self.revision, can_undo: !self.undo.is_empty(), can_redo: !self.redo.is_empty(), summary }
     }
 
     /// 应用一次可撤销编辑。失败时工程保持原样。
@@ -283,9 +330,7 @@ mod tests {
         let mut s = EditSession::new(ProjectV1::from_json(SAMPLE).unwrap());
         let r = s.apply(1, &Edit::SetLocked { segment_id: "seg-2".into(), locked: true }).unwrap();
         assert!(matches!(s.apply(r.revision, &Edit::Remove { segment_id: "seg-2".into() }), Err(EditError::Locked(_))));
-        assert!(s
-            .apply(r.revision, &Edit::Reorder { order: vec!["seg-3".into(), "seg-2".into(), "seg-1".into()] })
-            .is_ok());
+        assert!(s.apply(r.revision, &Edit::Reorder { order: vec!["seg-3".into(), "seg-2".into(), "seg-1".into()] }).is_ok());
         let r2 = s.revision();
         assert!(matches!(
             s.apply(r2, &Edit::Reorder { order: vec!["seg-2".into(), "seg-3".into(), "seg-1".into()] }),

@@ -122,7 +122,14 @@ fn match01_sequential_events() {
             let (cursor, clips, attached, pending, groups, unlinked) = snapshot(&h);
             let want_groups: BTreeMap<String, Vec<String>> = serde_json::from_value(e[5].clone()).unwrap();
             let got = (cursor, clips, attached, pending, groups.clone(), unlinked);
-            let want = (e[1].as_i64().unwrap(), e[2].as_i64().unwrap(), e[3].as_i64().unwrap(), e[4].as_i64().unwrap(), want_groups, e[6].as_i64().unwrap());
+            let want = (
+                e[1].as_i64().unwrap(),
+                e[2].as_i64().unwrap(),
+                e[3].as_i64().unwrap(),
+                e[4].as_i64().unwrap(),
+                want_groups,
+                e[6].as_i64().unwrap(),
+            );
             assert_eq!(got, want, "检查点 {} (step {i})", e[0]);
             println!("检查点 {} 通过：{:?}", e[0], got);
             checked += 1;
@@ -155,7 +162,11 @@ fn match01_sequential_events() {
     let c = clip_id(&h, "c");
     let (acc_c, won_c): (String, Option<i64>) = h
         .conn
-        .query_row("SELECT m.account_id, m.won FROM clip_matches cm JOIN matches m ON m.id=cm.match_id WHERE cm.clip_id=?1", params![c], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row(
+            "SELECT m.account_id, m.won FROM clip_matches cm JOIN matches m ON m.id=cm.match_id WHERE cm.clip_id=?1",
+            params![c],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap();
     assert_eq!(acc_c, "u2");
     assert_eq!(won_c, Some(0), "负与未知区分");

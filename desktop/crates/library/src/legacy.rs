@@ -216,7 +216,8 @@ pub fn commit_config(c: &Connection, cfg: &LegacyConfig, expected: &ImportPrevie
             ("reuse", Some(id)) => Some(id.clone()),
             ("new", _) => {
                 let m = std::fs::metadata(&it.path).map_err(|e| e.to_string())?;
-                let mt = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+                let mt =
+                    m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
                 Some(matchsync::register_file(&tx, &it.path, None, m.len() as i64, mt).map_err(|e| e.to_string())?)
             }
             _ => None,
@@ -236,7 +237,12 @@ pub fn commit_config(c: &Connection, cfg: &LegacyConfig, expected: &ImportPrevie
     tx.execute(
         "INSERT INTO import_runs(id, kind, started_ms, finished_ms, manifest_hash, stats_json) VALUES(?1,'config',?2,?2,?3,?4)
          ON CONFLICT(id) DO UPDATE SET finished_ms=excluded.finished_ms, stats_json=excluded.stats_json",
-        params![fresh.id, now_ms(), fresh.manifest_hash, serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "conflict": fresh.conflict, "missing": fresh.missing}).to_string()],
+        params![
+            fresh.id,
+            now_ms(),
+            fresh.manifest_hash,
+            serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "conflict": fresh.conflict, "missing": fresh.missing}).to_string()
+        ],
     )
     .map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())?;
@@ -255,11 +261,7 @@ fn apply_manual(c: &Connection, clip: &str, fav: Option<bool>, ov: Option<i64>, 
         }
     }
     let cur = annotate::get(c, clip).map_err(|e| e.to_string())?;
-    let ch = annotate::AnnotationChange {
-        favorite: fav.map(|f| f || cur.favorite),
-        kills_override: ov.map(Some),
-        ..Default::default()
-    };
+    let ch = annotate::AnnotationChange { favorite: fav.map(|f| f || cur.favorite), kills_override: ov.map(Some), ..Default::default() };
     if ch.favorite.is_some() || ch.kills_override.is_some() {
         annotate::set(c, clip, &ch).map_err(|e| e.to_string())?;
         // 导入写入的时间记为导入时刻，之后的手工修改才算新修正
@@ -336,7 +338,12 @@ pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPr
             ("reuse", Some(id)) => Some(id.clone()),
             ("new", _) => {
                 let md = std::fs::metadata(&it.path).map_err(|e| e.to_string())?;
-                let mt = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+                let mt = md
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or(0);
                 Some(matchsync::register_file(&tx, &it.path, None, md.len() as i64, mt).map_err(|e| e.to_string())?)
             }
             _ => None,
@@ -386,12 +393,18 @@ pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPr
         .map_err(|e| e.to_string())?;
     }
     if let (Some(acc), Some(alias)) = (&m.account_id, &m.account_alias) {
-        tx.execute("INSERT OR IGNORE INTO accounts(id, alias, origin) VALUES(?1,?2,'legacy')", params![acc, alias]).map_err(|e| e.to_string())?;
+        tx.execute("INSERT OR IGNORE INTO accounts(id, alias, origin) VALUES(?1,?2,'legacy')", params![acc, alias])
+            .map_err(|e| e.to_string())?;
     }
     tx.execute(
         "INSERT INTO import_runs(id, kind, started_ms, finished_ms, manifest_hash, stats_json) VALUES(?1,'manifest',?2,?2,?3,?4)
          ON CONFLICT(id) DO UPDATE SET finished_ms=excluded.finished_ms",
-        params![fresh.id, now_ms(), fresh.manifest_hash, serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "missing": fresh.missing}).to_string()],
+        params![
+            fresh.id,
+            now_ms(),
+            fresh.manifest_hash,
+            serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "missing": fresh.missing}).to_string()
+        ],
     )
     .map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())?;

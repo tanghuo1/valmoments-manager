@@ -261,9 +261,7 @@ impl ProjectV1 {
             if !seg_ids.insert(&s.id) {
                 return Err(ProjectError::DuplicateSegment(s.id.clone()));
             }
-            let m = self
-                .media(&s.media_id)
-                .ok_or_else(|| ProjectError::MissingMedia(s.id.clone(), s.media_id.clone()))?;
+            let m = self.media(&s.media_id).ok_or_else(|| ProjectError::MissingMedia(s.id.clone(), s.media_id.clone()))?;
             if s.in_pts >= s.out_pts || s.in_pts < m.start_pts || s.out_pts > m.end_pts() {
                 return Err(ProjectError::BadRange(s.id.clone()));
             }
@@ -271,9 +269,7 @@ impl ProjectV1 {
                 return Err(ProjectError::UnsupportedSpeed(s.id.clone()));
             }
         }
-        self.output
-            .canvas()
-            .map_err(|e| ProjectError::BadOutput(e.to_string()))?;
+        self.output.canvas().map_err(|e| ProjectError::BadOutput(e.to_string()))?;
         if self.output.fps.num <= 0 {
             return Err(ProjectError::BadOutput("帧率".into()));
         }
@@ -282,9 +278,7 @@ impl ProjectV1 {
 
     /// 片段精确时长（秒）= (out − in) × time_base ÷ speed
     pub fn segment_duration(&self, s: &Segment) -> Result<Rational, ProjectError> {
-        let m = self
-            .media(&s.media_id)
-            .ok_or_else(|| ProjectError::MissingMedia(s.id.clone(), s.media_id.clone()))?;
+        let m = self.media(&s.media_id).ok_or_else(|| ProjectError::MissingMedia(s.id.clone(), s.media_id.clone()))?;
         Ok(m.time_base.mul_int(s.out_pts - s.in_pts)?.div(s.speed)?)
     }
 

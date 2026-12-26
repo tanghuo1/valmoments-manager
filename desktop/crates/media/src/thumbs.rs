@@ -12,7 +12,7 @@ pub fn extract_frame(tools: &MediaTools, src: &Path, sec: f64, width: u32, out: 
     let mut c = tools.ffmpeg_cmd();
     c.args(["-hide_banner", "-loglevel", "error", "-y", "-ss", &format!("{:.3}", sec.max(0.0)), "-i"])
         .arg(src)
-        .args(["-frames:v", "1", "-vf", &format!("scale={width}:-2:flags=bilinear", ), "-q:v", "5", "-f", "mjpeg"])
+        .args(["-frames:v", "1", "-vf", &format!("scale={width}:-2:flags=bilinear",), "-q:v", "5", "-f", "mjpeg"])
         .arg(&tmp);
     tools.run(c, "ffmpeg").map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, out).map_err(|e| e.to_string())

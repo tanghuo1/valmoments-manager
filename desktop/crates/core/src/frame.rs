@@ -34,13 +34,8 @@ impl FrameIndex {
         pts.sort_unstable();
         pts.dedup();
         let last = *pts.last()?;
-        let end = end_pts.filter(|e| *e > last).unwrap_or_else(|| {
-            if pts.len() >= 2 {
-                last + (last - pts[pts.len() - 2])
-            } else {
-                last + 1
-            }
-        });
+        let end =
+            end_pts.filter(|e| *e > last).unwrap_or_else(|| if pts.len() >= 2 { last + (last - pts[pts.len() - 2]) } else { last + 1 });
         Some(FrameIndex { pts, end_pts: end })
     }
 

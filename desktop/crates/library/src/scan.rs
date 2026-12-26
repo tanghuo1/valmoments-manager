@@ -118,7 +118,8 @@ fn walk(root: &Path, cancel: &AtomicBool, out: &mut Vec<(PathBuf, std::fs::Metad
 }
 
 pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusqlite::Result<ScanStats> {
-    let (root, gen): (String, i64) = c.query_row("SELECT root, scan_gen + 1 FROM sources WHERE id=?1", params![source_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let (root, gen): (String, i64) =
+        c.query_row("SELECT root, scan_gen + 1 FROM sources WHERE id=?1", params![source_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
     let mut st = ScanStats { source_id: source_id.into(), ..Default::default() };
     let rootp = Path::new(&root);
     if !rootp.is_dir() {
@@ -167,8 +168,19 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
                     if status == "offline" {
                         st.restored += 1;
                     }
-                    let new_status = if status == "offline" || status == "recording" { if recording { "recording" } else { "ok" } } else { status.as_str() };
-                    c.execute("UPDATE clips SET seen_gen=?2, status=?3, offline_reason=NULL, source_id=?4 WHERE id=?1", params![id, gen, new_status, source_id])?;
+                    let new_status = if status == "offline" || status == "recording" {
+                        if recording {
+                            "recording"
+                        } else {
+                            "ok"
+                        }
+                    } else {
+                        status.as_str()
+                    };
+                    c.execute(
+                        "UPDATE clips SET seen_gen=?2, status=?3, offline_reason=NULL, source_id=?4 WHERE id=?1",
+                        params![id, gen, new_status, source_id],
+                    )?;
                 }
                 if recording {
                     st.recording += 1;
@@ -178,7 +190,9 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
                 // 改名/移动：同卷同文件号且大小一致的旧条目（原路径已不存在）
                 let moved: Option<(String, String)> = match &ident {
                     Some((v, f)) => c
-                        .query_row("SELECT id, path FROM clips WHERE volume_id=?1 AND file_id=?2 AND size=?3", params![v, f, size], |r| Ok((r.get(0)?, r.get(1)?)))
+                        .query_row("SELECT id, path FROM clips WHERE volume_id=?1 AND file_id=?2 AND size=?3", params![v, f, size], |r| {
+                            Ok((r.get(0)?, r.get(1)?))
+                        })
                         .optional()?,
                     None => None,
                 };
@@ -194,7 +208,14 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
                     let id = matchsync::register_file(c, &path, Some(source_id), size, mt)?;
                     c.execute(
                         "UPDATE clips SET volume_id=?2, file_id=?3, seen_gen=?4, status=?5, name_kills=?6 WHERE id=?1",
-                        params![id, ident.as_ref().map(|x| &x.0), ident.as_ref().map(|x| &x.1), gen, if recording { "recording" } else { "ok" }, kills_from_name(&name)],
+                        params![
+                            id,
+                            ident.as_ref().map(|x| &x.0),
+                            ident.as_ref().map(|x| &x.1),
+                            gen,
+                            if recording { "recording" } else { "ok" },
+                            kills_from_name(&name)
+                        ],
                     )?;
                     if recording {
                         st.recording += 1;
@@ -209,7 +230,10 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
                 "UPDATE clips SET status='offline', offline_reason='文件不在原位置' WHERE source_id=?1 AND seen_gen < ?2 AND status != 'offline'",
                 params![source_id, gen],
             )?;
-            c.execute("UPDATE sources SET online=1, scan_gen=?2, last_ok_ms=?3, last_error=NULL WHERE id=?1", params![source_id, gen, now])?;
+            c.execute(
+                "UPDATE sources SET online=1, scan_gen=?2, last_ok_ms=?3, last_error=NULL WHERE id=?1",
+                params![source_id, gen, now],
+            )?;
             st.complete = true;
         }
         Ok(()) => st.error = Some("已取消".into()),
@@ -224,7 +248,8 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
 /// 「录制中」条目复核：连续两次大小和修改时间一致且已过稳定期 → ok（等待探测）。
 pub fn recheck_recording(c: &Connection) -> rusqlite::Result<usize> {
     let mut st = c.prepare("SELECT id, path, size, mtime_ms FROM clips WHERE status='recording'")?;
-    let rows: Vec<(String, String, i64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.filter_map(|x| x.ok()).collect();
+    let rows: Vec<(String, String, i64, i64)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.filter_map(|x| x.ok()).collect();
     drop(st);
     let now = now_ms();
     let mut n = 0;

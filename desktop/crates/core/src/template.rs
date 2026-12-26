@@ -3,7 +3,7 @@
 //! 越界时向另一端平移补足；素材太短或没有锚点 → 留空待确认，绝不编造。
 
 use crate::canvas::Fit;
-use crate::project::{MediaRef, Provenance, ProjectV1, Segment, TemplateProvenance, Transition, OutputSpec};
+use crate::project::{MediaRef, OutputSpec, ProjectV1, Provenance, Segment, TemplateProvenance, Transition};
 use crate::rational::Rational;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -172,13 +172,7 @@ pub fn slot_range(m: &MediaRef, anchor: Rational, slot: &Slot) -> Option<(Ration
 }
 
 /// 生成草稿。`base` 为已有工程（重跑时传入，锁定片段按位置保留），结果总是新工程，不改 base。
-pub fn draft(
-    t: &TemplateV1,
-    candidates: &[Candidate],
-    base: Option<&ProjectV1>,
-    new_id: &str,
-    output: OutputSpec,
-) -> Draft {
+pub fn draft(t: &TemplateV1, candidates: &[Candidate], base: Option<&ProjectV1>, new_id: &str, output: OutputSpec) -> Draft {
     let fit = if t.fit == "contain" { Fit::Contain } else { Fit::Stretch };
     let mut used_media: HashSet<String> = HashSet::new();
     let mut used_match: HashSet<String> = HashSet::new();
@@ -282,18 +276,14 @@ pub fn draft(
                 reason: if had_kind {
                     "候选素材缺少事件锚点或时长不足，请补选或手动标记".into()
                 } else {
-                    format!(
-                        "缺少{}素材，请补选",
-                        slot.required_kills.map_or("可用".to_string(), |k| format!(" {k} 杀"))
-                    )
+                    format!("缺少{}素材，请补选", slot.required_kills.map_or("可用".to_string(), |k| format!(" {k} 杀")))
                 },
                 range_sec: None,
             }),
         }
     }
 
-    let mut timeline: Vec<(usize, Segment)> =
-        segs.into_iter().enumerate().filter_map(|(i, s)| s.map(|s| (i, s))).collect();
+    let mut timeline: Vec<(usize, Segment)> = segs.into_iter().enumerate().filter_map(|(i, s)| s.map(|s| (i, s))).collect();
     if t.order == SlotOrder::BestFirstThenTime && timeline.len() > 1 {
         let info = |s: &Segment| candidates.iter().find(|c| c.media.id == s.media_id);
         let best = timeline
@@ -317,11 +307,7 @@ pub fn draft(
         provenance: Provenance {
             source: "template".into(),
             synthetic: false,
-            template: Some(TemplateProvenance {
-                id: t.id.clone(),
-                version: t.version,
-                generated_from: base.map(|b| b.id.clone()),
-            }),
+            template: Some(TemplateProvenance { id: t.id.clone(), version: t.version, generated_from: base.map(|b| b.id.clone()) }),
             extra: BTreeMap::new(),
         },
         extra: BTreeMap::new(),
@@ -368,12 +354,20 @@ mod tests {
         let d = draft(t, &candidates(), None, "draft-1", out);
         assert!(d.complete);
         let exp: serde_json::Value = serde_json::from_str(EXPECTED).unwrap();
-        let ranges: Vec<(i64, i64)> = d.slots.iter().map(|s| {
-            let (a, b) = s.range_sec.unwrap();
-            (a.num / a.den, b.num / b.den)
-        }).collect();
-        let want: Vec<(i64, i64)> = exp["template"]["source_ranges_sec"].as_array().unwrap().iter()
-            .map(|r| (r[0].as_i64().unwrap(), r[1].as_i64().unwrap())).collect();
+        let ranges: Vec<(i64, i64)> = d
+            .slots
+            .iter()
+            .map(|s| {
+                let (a, b) = s.range_sec.unwrap();
+                (a.num / a.den, b.num / b.den)
+            })
+            .collect();
+        let want: Vec<(i64, i64)> = exp["template"]["source_ranges_sec"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| (r[0].as_i64().unwrap(), r[1].as_i64().unwrap()))
+            .collect();
         assert_eq!(ranges, want);
         let ids: Vec<&str> = d.project.timeline.iter().map(|s| s.media_id.as_str()).collect();
         assert_eq!(ids, vec!["a", "b", "c"]);

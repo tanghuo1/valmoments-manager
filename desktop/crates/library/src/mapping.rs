@@ -80,10 +80,21 @@ pub const MODE_KEYS: &[(&str, &str)] = &[
     ("/gamemodes/training", "基础训练"),
 ];
 pub const MODE_FALLBACK: &[(&str, &str)] = &[
-    ("gungame", "武装升级"), ("ggteam", "武装升级"), ("/gamemodes/bomb/bombgamemode", "普通模式"), ("/gamemodes/bomb", "普通模式"),
-    ("competitive", "竞技模式"), ("swiftplay", "极速模式"), ("unrated", "普通模式"), ("deathmatch", "乱斗模式"),
-    ("spikerush", "爆能快攻"), ("oneforall", "全员一心"), ("skirmish", "遭遇战"), ("premier", "冠军之旅"),
-    ("snowball", "雪球大战"), ("range", "射击场"), ("training", "训练场"),
+    ("gungame", "武装升级"),
+    ("ggteam", "武装升级"),
+    ("/gamemodes/bomb/bombgamemode", "普通模式"),
+    ("/gamemodes/bomb", "普通模式"),
+    ("competitive", "竞技模式"),
+    ("swiftplay", "极速模式"),
+    ("unrated", "普通模式"),
+    ("deathmatch", "乱斗模式"),
+    ("spikerush", "爆能快攻"),
+    ("oneforall", "全员一心"),
+    ("skirmish", "遭遇战"),
+    ("premier", "冠军之旅"),
+    ("snowball", "雪球大战"),
+    ("range", "射击场"),
+    ("training", "训练场"),
 ];
 
 pub fn agent_cn(name: &str) -> String {

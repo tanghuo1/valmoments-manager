@@ -300,11 +300,33 @@ mod tests {
     use super::*;
     fn clip(id: &str, agent: &str, map: &str, kills: i64, file: &str, t: i64) -> ClipSummary {
         ClipSummary {
-            id: id.into(), file_name: file.into(), path: file.into(), status: "ok".into(), kind: "game".into(),
-            duration_ms: Some(30000), size: 100, width: Some(1920), height: Some(1080), time_ms: Some(t), kills, kills_manual: false,
-            type_name: Some(["", "", "", "三杀时刻", "四杀时刻", "五杀时刻"][kills as usize].into()), agent: Some(agent.into()), map: Some(map.into()),
-            mode: None, score: None, kda: None, won: None, favorite: false, tags: vec![], note: None, account_id: None, account_alias: None,
-            match_key: None, media_version: 1, anchor_ms: None,
+            id: id.into(),
+            file_name: file.into(),
+            path: file.into(),
+            status: "ok".into(),
+            kind: "game".into(),
+            duration_ms: Some(30000),
+            size: 100,
+            width: Some(1920),
+            height: Some(1080),
+            time_ms: Some(t),
+            kills,
+            kills_manual: false,
+            type_name: Some(["", "", "", "三杀时刻", "四杀时刻", "五杀时刻"][kills as usize].into()),
+            agent: Some(agent.into()),
+            map: Some(map.into()),
+            mode: None,
+            score: None,
+            kda: None,
+            won: None,
+            favorite: false,
+            tags: vec![],
+            note: None,
+            account_id: None,
+            account_alias: None,
+            match_key: None,
+            media_version: 1,
+            anchor_ms: None,
         }
     }
     #[test]
@@ -345,7 +367,8 @@ mod tests {
         // 版本变化：插入一条更早的，按 after_id 重新定位，不重复
         let mut idx2 = idx.clone();
         idx2.insert(0, clip("000a", "芮娜", "x", 3, "f.mp4", 1000));
-        let q = Query { offset: 60, index_version: 1, after_id: Some(r1.items.last().unwrap().id.clone()), limit: 60, ..Default::default() };
+        let q =
+            Query { offset: 60, index_version: 1, after_id: Some(r1.items.last().unwrap().id.clone()), limit: 60, ..Default::default() };
         let r2 = search(&idx2, 2, &q, &[]);
         assert!(!r1.items.iter().any(|c| r2.items.iter().any(|d| d.id == c.id)));
     }

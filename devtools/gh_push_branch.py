@@ -7,7 +7,7 @@ REPO = 'tanghuo1/valmoments-manager'
 API = 'https://api.github.com/repos/' + REPO
 INCLUDE_TOP = ['valmoments', 'LICENSE-lucide.txt', 'installer', '.github', 'run.py', 'requirements.txt', 'README.txt',
                'start.bat', 'build_exe.bat', 'android', 'desktop', 'docs', 'devtools']
-SKIP_DIRS = {'__pycache__', 'build', '.gradle', 'node_modules', 'target', 'dist', '.svelte-kit', 'gen'}
+SKIP_DIRS = {'__pycache__', 'build', '.gradle', 'node_modules', 'target', 'dist', '.svelte-kit', 'gen', 'ffmpeg-bin', 'artifacts'}
 
 
 def req(method, url, body=None):

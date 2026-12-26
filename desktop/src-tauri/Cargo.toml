@@ -1,0 +1,26 @@
+[package]
+name = "valmoments-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ValMoments Studio：无畏契约精彩瞬间素材库快剪（Tauri 2 壳）"
+default-run = "valmoments-studio"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+vm-core.workspace = true
+vm-library.workspace = true
+vm-media.workspace = true
+vm-jobs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+notify = { version = "7", default-features = false }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

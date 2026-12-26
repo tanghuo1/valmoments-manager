@@ -43,10 +43,7 @@ fn audio_chain(i: usize, s: &PlanSegment, plan: &RenderPlan) -> String {
              apad,atrim=end_sample={n},asetpts=PTS-STARTPTS[a{i}]",
             n = s.samples
         ),
-        None => format!(
-            "anullsrc=r={sr}:cl={layout},atrim=end_sample={n},asetpts=PTS-STARTPTS[a{i}]",
-            n = s.samples
-        ),
+        None => format!("anullsrc=r={sr}:cl={layout},atrim=end_sample={n},asetpts=PTS-STARTPTS[a{i}]", n = s.samples),
     }
 }
 

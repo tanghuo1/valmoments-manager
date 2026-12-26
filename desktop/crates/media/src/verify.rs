@@ -42,9 +42,8 @@ pub fn verify_output(tools: &MediaTools, path: &Path, plan: &RenderPlan) -> Resu
             r.video_codec = s["codec_name"].as_str().unwrap_or("").into();
             r.pix_fmt = s["pix_fmt"].as_str().unwrap_or("").into();
             r.frames = s["nb_read_packets"].as_str().and_then(|x| x.parse().ok()).unwrap_or(0);
-            r.has_rotation = s["side_data_list"].as_array().map_or(false, |l| {
-                l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0))
-            });
+            r.has_rotation =
+                s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
         }
         None => r.problems.push("没有视频轨".into()),
     }
@@ -81,9 +80,7 @@ pub fn verify_output(tools: &MediaTools, path: &Path, plan: &RenderPlan) -> Resu
     // 解码首尾各 1 秒确认可读
     for ss in [0.0, (plan.total_duration.to_f64() - 1.0).max(0.0)] {
         let mut d = tools.ffmpeg_cmd();
-        d.args(["-hide_banner", "-loglevel", "error", "-ss", &format!("{ss:.3}"), "-t", "1", "-i"])
-            .arg(path)
-            .args(["-f", "null", "-"]);
+        d.args(["-hide_banner", "-loglevel", "error", "-ss", &format!("{ss:.3}"), "-t", "1", "-i"]).arg(path).args(["-f", "null", "-"]);
         if let Err(e) = tools.run(d, "ffmpeg") {
             r.problems.push(format!("解码 {ss:.1}s 失败：{e}"));
         }

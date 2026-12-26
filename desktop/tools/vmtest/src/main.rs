@@ -55,7 +55,10 @@ fn main() {
                 }
             }
             let rep_enc = vm_media::encoders::probe_encoders(&tools, &out);
-            let encoder = match std::env::var("VM_TEST_ENCODER").ok().and_then(|n| vm_media::encoders::ALL.into_iter().find(|e| e.ffmpeg_name() == n)) {
+            let encoder = match std::env::var("VM_TEST_ENCODER")
+                .ok()
+                .and_then(|n| vm_media::encoders::ALL.into_iter().find(|e| e.ffmpeg_name() == n))
+            {
                 Some(e) => e,
                 None => rep_enc.best(false).expect("没有可用编码器"),
             };
@@ -71,7 +74,12 @@ fn main() {
             env["encoders"] = serde_json::to_value(&rep_enc).unwrap();
             env["seconds"] = t.elapsed().as_secs().into();
             rep.write(&res, "media", env).unwrap();
-            println!("Media: {} 通过 / {} 失败 / {} 缺测", rep.cases.len() - rep.failed() - rep.blocked_count(), rep.failed(), rep.blocked_count());
+            println!(
+                "Media: {} 通过 / {} 失败 / {} 缺测",
+                rep.cases.len() - rep.failed() - rep.blocked_count(),
+                rep.failed(),
+                rep.blocked_count()
+            );
             rep.exit_code()
         }
         _ => {
