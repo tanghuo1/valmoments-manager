@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "account_alias": "demo",
+  "clips": [
+    {
+      "id": "a",
+      "path": "media/a.mp4",
+      "match_id": "demo-match-1",
+      "agent": "芮娜",
+      "map": "天枢云网",
+      "mode": "示例竞技",
+      "type_name": "三杀时刻",
+      "kills": 3,
+      "kills_override": null,
+      "won": false,
+      "score": "10:13",
+      "kda": "15/15/7",
+      "duration_s": 33,
+      "is_favorite": true,
+      "tags": [
+        "待剪"
+      ],
+      "anchor_sec": 12,
+      "anchor_source": "manual",
+      "time_ms": 1710000000000,
+      "source": "demo",
+      "record_id": "legacy-a"
+    },
+    {
+      "id": "b",
+      "path": "media/b.mp4",
+      "match_id": "demo-match-2",
+      "agent": "捷风",
+      "map": "森寒冬港",
+      "mode": "示例竞技",
+      "type_name": "四杀时刻",
+      "kills": 4,
+      "kills_override": 4,
+      "won": true,
+      "score": "13:8",
+      "kda": "23/12/5",
+      "duration_s": 27,
+      "is_favorite": false,
+      "tags": [
+        "甩枪"
+      ],
+      "anchor_sec": 10,
+      "anchor_source": "manual",
+      "time_ms": 1710003600000,
+      "source": "demo",
+      "record_id": "legacy-b"
+    },
+    {
+      "id": "c",
+      "path": "media/c.mp4",
+      "match_id": "demo-match-3",
+      "agent": "霓虹",
+      "map": "日落之城",
+      "mode": "示例竞技",
+      "type_name": "五杀时刻",
+      "kills": 5,
+      "kills_override": null,
+      "won": true,
+      "score": "13:8",
+      "kda": "28/8/6",
+      "duration_s": 42,
+      "is_favorite": false,
+      "tags": [
+        "本周精选"
+      ],
+      "anchor_sec": 21,
+      "anchor_source": "manual",
+      "time_ms": 1710007200000,
+      "source": "demo",
+      "record_id": "legacy-c"
+    }
+  ],
+  "account_id": "fixture-user-1"
+}

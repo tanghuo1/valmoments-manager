@@ -1,0 +1,14 @@
+[package]
+name = "vmtest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "ValMoments 测试工具：校准片生成、Media 组断言、MATCH-01 投递、性能采样（不进基础安装包）"
+
+[dependencies]
+vm-core.workspace = true
+vm-media.workspace = true
+vm-library.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "aliases": {
+    "u1": "演示",
+    "u2": "演示"
+  },
+  "fields": [
+    "checkpoint",
+    "cursor",
+    "clips",
+    "attached",
+    "pending_records",
+    "groups",
+    "unlinked_clips"
+  ],
+  "steps": [
+    {
+      "op": "file",
+      "clip": "a",
+      "path": "one/a.mp4",
+      "expect": [
+        "file-first",
+        0,
+        1,
+        0,
+        0,
+        {},
+        1
+      ]
+    },
+    {
+      "op": "record",
+      "seq": 1,
+      "data": {
+        "account_id": "u1",
+        "match_id": "Round-X",
+        "record_id": "r1",
+        "revision": 1,
+        "clip": "a",
+        "time_ms": 1710000000000,
+        "source": "demo",
+        "kills": 3,
+        "won": null
+      },
+      "expect": [
+        "associate",
+        1,
+        1,
+        1,
+        0,
+        {
+          "u1/round-x": [
+            "a"
+          ]
+        },
+        0
+      ]
+    },
+    {
+      "op": "manual",
+      "clip": "a",
+      "kills_override": 0,
+      "is_favorite": true
+    },
+    {
+      "op": "record",
+      "seq": 2,
+      "data": {
+        "account_id": "u1",
+        "match_id": "round-x",
+        "record_id": "r2",
+        "revision": 1,
+        "clip": "b",
+        "time_ms": 1710000001000,
+        "source": "demo",
+        "kills": 4,
+        "won": null
+      },
+      "expect": [
+        "record-first",
+        2,
+        1,
+        1,
+        1,
+        {
+          "u1/round-x": [
+            "a"
+          ]
+        },
+        0
+      ]
+    },
+    {
+      "op": "file",
+      "clip": "b",
+      "path": "one/b.mp4"
+    },
+    {
+      "op": "file",
+      "clip": "c",
+      "path": "two/a.mp4"
+    },
+    {
+      "op": "record",
+      "seq": 3,
+      "data": {
+        "account_id": "u2",
+        "match_id": "round-x",
+        "record_id": "r3",
+        "revision": 1,
+        "clip": "c",
+        "time_ms": 1710000002000,
+        "source": "demo",
+        "kills": 5,
+        "won": false
+      },
+      "fault": "before_commit",
+      "expect": [
+        "rolled-back",
+        2,
+        3,
+        2,
+        0,
+        {
+          "u1/round-x": [
+            "a",
+            "b"
+          ]
+        },
+        1
+      ]
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "replay",
+      "seq": 3,
+      "expect": [
+        "restart-replay",
+        3,
+        3,
+        3,
+        0,
+        {
+          "u1/round-x": [
+            "a",
+            "b"
+          ],
+          "u2/round-x": [
+            "c"
+          ]
+        },
+        0
+      ]
+    },
+    {
+      "op": "replay",
+      "seq": 3
+    },
+    {
+      "op": "file",
+      "clip": "d",
+      "path": "one/d.mp4"
+    },
+    {
+      "op": "record",
+      "seq": 4,
+      "data": {
+        "account_id": "u1",
+        "match_id": "",
+        "record_id": "r4",
+        "revision": 1,
+        "clip": "d",
+        "won": null
+      }
+    },
+    {
+      "op": "file",
+      "clip": "e",
+      "path": "unknown/e.mp4"
+    },
+    {
+      "op": "record",
+      "seq": 5,
+      "data": {
+        "account_id": null,
+        "match_id": "round-x",
+        "record_id": "r5",
+        "revision": 1,
+        "clip": "e",
+        "won": null
+      },
+      "expect": [
+        "ambiguous",
+        5,
+        5,
+        3,
+        2,
+        {
+          "u1/round-x": [
+            "a",
+            "b"
+          ],
+          "u2/round-x": [
+            "c"
+          ]
+        },
+        2
+      ]
+    },
+    {
+      "op": "rename_account",
+      "account_id": "u2",
+      "alias": "改名后"
+    },
+    {
+      "op": "record",
+      "seq": 6,
+      "data": {
+        "account_id": "u1",
+        "match_id": "round-x",
+        "record_id": "r1",
+        "revision": 2,
+        "clip": "a",
+        "time_ms": 1710000000000,
+        "source": "demo",
+        "kills": 5,
+        "won": true
+      }
+    },
+    {
+      "op": "replay",
+      "seq": 1
+    },
+    {
+      "op": "restart",
+      "expect": [
+        "final",
+        6,
+        5,
+        3,
+        2,
+        {
+          "u1/round-x": [
+            "a",
+            "b"
+          ],
+          "u2/round-x": [
+            "c"
+          ]
+        },
+        2
+      ]
+    }
+  ],
+  "final": {
+    "a": {
+      "account_id": "u1",
+      "record_id": "r1",
+      "revision": 2,
+      "time_ms": 1710000000000,
+      "won": true,
+      "automatic_kills": 5,
+      "kills_override": 0,
+      "display_kills": 0,
+      "is_favorite": true
+    },
+    "c": {
+      "account_id": "u2",
+      "won": false
+    },
+    "pending_records": [
+      "r4",
+      "r5"
+    ]
+  }
+}

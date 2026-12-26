@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest"]
+# 沙箱/CI 测试默认不编 Tauri 壳（需要系统 WebView），打包时单独 -p valmoments-studio
+default-members = ["crates/core", "crates/library", "crates/media", "crates/jobs", "tools/vmtest"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+vm-core = { path = "crates/core" }
+vm-library = { path = "crates/library" }
+vm-media = { path = "crates/media" }
+vm-jobs = { path = "crates/jobs" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.dev]
+debug = 1

@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "id": "example-hardcut-30s",
+  "media": [
+    {
+      "id": "a",
+      "path": "media/a.mp4",
+      "width": 960,
+      "height": 720,
+      "sar": [
+        1,
+        1
+      ],
+      "time_base": [
+        1,
+        90000
+      ],
+      "start_pts": 0,
+      "duration_pts": 2970000,
+      "fps": [
+        60,
+        1
+      ],
+      "video_stream": 0,
+      "audio_stream": 1
+    },
+    {
+      "id": "b",
+      "path": "media/b.mp4",
+      "width": 1440,
+      "height": 1080,
+      "sar": [
+        1,
+        1
+      ],
+      "time_base": [
+        1,
+        60000
+      ],
+      "start_pts": 0,
+      "duration_pts": 1620000,
+      "fps": [
+        60,
+        1
+      ],
+      "video_stream": 0,
+      "audio_stream": 1
+    },
+    {
+      "id": "c",
+      "path": "media/c.mp4",
+      "width": 1920,
+      "height": 1080,
+      "sar": [
+        1,
+        1
+      ],
+      "time_base": [
+        1,
+        90000
+      ],
+      "start_pts": 0,
+      "duration_pts": 3780000,
+      "fps": [
+        60,
+        1
+      ],
+      "video_stream": 0,
+      "audio_stream": null
+    }
+  ],
+  "timeline": [
+    {
+      "id": "seg-1",
+      "media_id": "a",
+      "in_pts": 720000,
+      "out_pts": 1620000,
+      "fit": "stretch",
+      "speed": [
+        1,
+        1
+      ],
+      "locked": false,
+      "transition": "cut"
+    },
+    {
+      "id": "seg-2",
+      "media_id": "b",
+      "in_pts": 360000,
+      "out_pts": 900000,
+      "fit": "stretch",
+      "speed": [
+        1,
+        1
+      ],
+      "locked": false,
+      "transition": "cut"
+    },
+    {
+      "id": "seg-3",
+      "media_id": "c",
+      "in_pts": 1260000,
+      "out_pts": 2250000,
+      "fit": "contain",
+      "speed": [
+        1,
+        1
+      ],
+      "locked": false,
+      "transition": "cut"
+    }
+  ],
+  "output": {
+    "width": 1280,
+    "height": 720,
+    "sar": [
+      1,
+      1
+    ],
+    "fps": [
+      60,
+      1
+    ],
+    "container": "mp4",
+    "codec": "h264",
+    "pixel_format": "yuv420p",
+    "audio": {
+      "codec": "aac",
+      "sample_rate": 48000,
+      "channels": 2,
+      "missing": "pad_silence"
+    }
+  },
+  "provenance": {
+    "source": "manual",
+    "synthetic": true,
+    "template": null
+  }
+}

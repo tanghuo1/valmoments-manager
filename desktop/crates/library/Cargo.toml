@@ -1,0 +1,20 @@
+[package]
+name = "vm-library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ValMoments 素材库：SQLite、迁移、扫描、目录监视、MatchSource、对局关联、检索、旧版迁移"
+
+[dependencies]
+vm-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+aes = "0.8"
+cbc = "0.1"
+sha2 = "0.10"
+hex = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_UI_Shell"] }

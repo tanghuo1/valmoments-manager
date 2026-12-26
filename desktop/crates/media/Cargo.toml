@@ -1,0 +1,18 @@
+[package]
+name = "vm-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ValMoments 媒体：Probe / PlanCompiler / EncoderProbe / 导出执行 / OutputVerifier / 封面"
+
+[dependencies]
+vm-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }

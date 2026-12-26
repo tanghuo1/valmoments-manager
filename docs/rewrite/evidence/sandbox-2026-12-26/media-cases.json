@@ -1,0 +1,335 @@
+{
+  "blocked": 0,
+  "cases": [
+    {
+      "actual": "960×720 60/1 33.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "960×720 60fps 33s 音轨=true",
+      "id": "SRC-a",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1440×1080 60/1 27.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "1440×1080 60fps 27s 音轨=true",
+      "id": "SRC-b",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1920×1080 60/1 42.000s 音轨=false tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "1920×1080 60fps 42s 音轨=false",
+      "id": "SRC-c",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1440000",
+      "evidence": "media-cases.json",
+      "expected": "1440000",
+      "id": "MED-03.audio_frames_pre_encode",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "528000 个，全零=true",
+      "evidence": "media-cases.json",
+      "expected": "末段 528000 个采样全部为 0",
+      "id": "MED-03.silence_frames",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1280×720 SAR 1:1 DAR 16:9 h264 yuv420p 1800 帧 aac 48000Hz 2ch 问题=[]",
+      "evidence": "media-cases.json",
+      "expected": "1280×720 SAR1:1 h264 yuv420p 1800 帧 aac 48k 2ch",
+      "id": "MED-03.output_stream",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1800 帧，错 0 ",
+      "evidence": "media-cases.json",
+      "expected": "1800 帧片号与源帧号全对（含 0/599/600/1139/1140/1799）",
+      "id": "MED-03.every_frame_source",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "[0, 600, 1140]",
+      "evidence": "media-cases.json",
+      "expected": "[0,600,1140]",
+      "id": "MED-03.cut_indices",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1.3308（354×266）",
+      "evidence": "media-cases.json",
+      "expected": "4:3 → 16:9 真实拉伸，圆横纵比 1.333±2%",
+      "id": "MED-01.stretch_circle_ratio",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1.0000",
+      "evidence": "media-cases.json",
+      "expected": "原生 16:9 圆仍圆 1.0±2%",
+      "id": "MED-01.native169_not_restretched",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "已逐段采样",
+      "evidence": "media-cases.json",
+      "expected": "三段四角标记齐全",
+      "id": "MED-01.four_corners",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "19 个，最大 9.9 ms",
+      "evidence": "media-cases.json",
+      "expected": "前两段 19 个闪光都有对应脉冲，偏差 ≤40 ms",
+      "id": "MED-05.av_sync_manual",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "峰值 0",
+      "evidence": "media-cases.json",
+      "expected": "第三段（无声轨）接缝 100ms 后无残音",
+      "id": "MED-05.no_residual_in_silence",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1440768",
+      "evidence": "media-cases.json",
+      "expected": "解码后约 1440000（AAC 填充 ≤2048）",
+      "id": "MED-05.encoded_audio_length",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1740 帧，切镜 [0, 600, 1080]，错 0 ",
+      "evidence": "media-cases.json",
+      "expected": "29 秒 1740 帧，切镜 600/1080，逐帧正确",
+      "id": "B6.variant_29s",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1800",
+      "evidence": "media-cases.json",
+      "expected": "原工程仍 30 秒 1800 帧",
+      "id": "B6.original_unchanged",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "开场峰值 0，首个脉冲 Some(11.009895833333333)",
+      "evidence": "media-cases.json",
+      "expected": "开场 11 秒无声，11 秒处恢复脉冲",
+      "id": "B6.c_first_silent_open",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1080 帧，切镜 [0, 360, 660]，错 0 ",
+      "evidence": "media-cases.json",
+      "expected": "1080 帧，切镜 360/660，区间 [8,14)[7,12)[16,23)",
+      "id": "MED-04.template_18s",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "左黑=true 右黑=true 圆比 1.000 错帧 0 ",
+      "evidence": "media-cases.json",
+      "expected": "等比：左右各 160 像素黑边，圆仍圆，帧号正确",
+      "id": "MED-01.contain_bars",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "rotation=270 layout 404×720 成片问题 []",
+      "evidence": "media-cases.json",
+      "expected": "识别旋转、交换宽高后等比放入 404×720，成片无旋转元数据",
+      "id": "MED-01.rotation",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "SAR 4/3 比 1.335",
+      "evidence": "media-cases.json",
+      "expected": "SAR 4:3 只规范化一次：圆横纵比 1.333（不是 1.778）",
+      "id": "MED-01.nonsquare_once",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "偏移 Some(0.478)，脉冲 [0.499375, 1.499375, 2.499375]，采样 192512",
+      "evidence": "media-cases.json",
+      "expected": "晚起 0.5 秒保留偏移（脉冲 0.5/1.5/2.5 秒），早结束补尾静音，总长 4 秒",
+      "id": "MED-05.late_and_short_audio",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "10/10",
+      "evidence": "media-cases.json",
+      "expected": "120fps 长 GOP：10 个已知帧的 I 点导出首帧 = 源帧",
+      "id": "MED-02.g",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "10/10",
+      "evidence": "media-cases.json",
+      "expected": "VFR：10 个已知帧的 I 点导出首帧 = 源帧",
+      "id": "MED-02.h",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "CANCELLED，临时文件存在=false",
+      "evidence": "media-cases.json",
+      "expected": "CANCELLED，无临时文件，输出目录不变",
+      "id": "MED-06.cancel",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "DISK_FULL",
+      "evidence": "media-cases.json",
+      "expected": "DISK_FULL，未写任何文件",
+      "id": "MED-06.disk_full",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "Some((\"SOURCE_OFFLINE\", Some(\"seg-1\")))",
+      "evidence": "media-cases.json",
+      "expected": "SOURCE_OFFLINE 并指明片段 seg-1",
+      "id": "MED-06.missing_source",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "Some(\"NO_ENCODER\") via h264_nvenc",
+      "evidence": "media-cases.json",
+      "expected": "编码器失败可重试，无残留",
+      "id": "MED-06.encoder_failure",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "同名 (2).mp4",
+      "evidence": "media-cases.json",
+      "expected": "第二次自动编号「同名 (2).mp4」，原文件不变",
+      "id": "MED-06.name_conflict",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "一致",
+      "evidence": "media-cases.json",
+      "expected": "原片目录内容不变",
+      "id": "MED-06.sources_untouched",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "h264_nvenc=不可用 h264_amf=不可用 h264_qsv=不可用 h264_mf=不可用 libx264=可用",
+      "evidence": "media-cases.json",
+      "expected": "至少一个编码器试编码并解码通过",
+      "id": "VM-22.encoder_probe_ran",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    }
+  ],
+  "environment": {
+    "arch": "aarch64",
+    "encoder": "libx264",
+    "encoders": {
+      "results": [
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "nvenc",
+          "error": "ffmpeg 退出码 Some(255)：[h264_nvenc @ 0xaaaae8a80cd0] Cannot load libcuda.so.1\n[vost#0:0/h264_nvenc @ 0xaaaae8a808f0] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\n[fc#0 @ 0xaaaae8a2c7e0] Error sending frames to consumers: Operation not permitted\n[fc#",
+          "millis": 696
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "amf",
+          "error": "ffmpeg 退出码 Some(8)：[vost#0:0 @ 0xaaaac4ce7810] Unknown encoder 'h264_amf'\n[vost#0:0 @ 0xaaaac4ce7810] Error selecting an encoder\nError opening output file /tmp/mt/导出 成片/enc-test-h264_amf.mp4.\nError opening output files: Encoder not found\n",
+          "millis": 358
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "qsv",
+          "error": "ffmpeg 退出码 Some(8)：[vost#0:0 @ 0xaaab012d67f0] Unknown encoder 'h264_qsv'\n[vost#0:0 @ 0xaaab012d67f0] Error selecting an encoder\nError opening output file /tmp/mt/导出 成片/enc-test-h264_qsv.mp4.\nError opening output files: Encoder not found\n",
+          "millis": 371
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "mf",
+          "error": "ffmpeg 退出码 Some(8)：Unrecognized option 'rate_control'.\nError splitting the argument list: Option not found\n",
+          "millis": 256
+        },
+        {
+          "available": true,
+          "decoded_ok": true,
+          "encoder": "x264",
+          "error": "",
+          "millis": 951
+        }
+      ],
+      "tool_version": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    "ffmpeg": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "os": "linux",
+    "seconds": 193,
+    "vmtest": "0.1.0"
+  },
+  "failed": 0,
+  "passed": 31,
+  "suite": "media"
+}

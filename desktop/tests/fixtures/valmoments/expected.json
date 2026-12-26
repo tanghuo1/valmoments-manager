@@ -1,0 +1,71 @@
+{
+  "manual": {
+    "sources": [
+      "a",
+      "b",
+      "c"
+    ],
+    "duration_sec": 30,
+    "frame_count": 1800,
+    "cut_times_sec": [
+      10,
+      19
+    ],
+    "first_frame_indices": [
+      0,
+      600,
+      1140
+    ],
+    "audio_frames_before_encoding": 1440000,
+    "silence_frames_before_encoding": 528000
+  },
+  "template": {
+    "sources": [
+      "a",
+      "b",
+      "c"
+    ],
+    "source_ranges_sec": [
+      [
+        8,
+        14
+      ],
+      [
+        7,
+        12
+      ],
+      [
+        16,
+        23
+      ]
+    ],
+    "duration_sec": 18,
+    "frame_count": 1080,
+    "cut_times_sec": [
+      6,
+      11
+    ],
+    "first_frame_indices": [
+      0,
+      360,
+      660
+    ]
+  },
+  "common": {
+    "width": 1280,
+    "height": 720,
+    "sar": [
+      1,
+      1
+    ],
+    "dar": [
+      16,
+      9
+    ],
+    "frame_index_base": 0,
+    "fps": [
+      60,
+      1
+    ]
+  }
+}

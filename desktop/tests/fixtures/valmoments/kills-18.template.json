@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "kills-18",
+  "name": "击杀速剪",
+  "slots": [
+    {
+      "required_kills": 3,
+      "before_sec": 4,
+      "after_sec": 2,
+      "transition": "cut"
+    },
+    {
+      "required_kills": 4,
+      "before_sec": 3,
+      "after_sec": 2,
+      "transition": "cut"
+    },
+    {
+      "required_kills": 5,
+      "before_sec": 5,
+      "after_sec": 2,
+      "transition": "cut"
+    }
+  ],
+  "anchor": "anchor_sec",
+  "missing": "ask",
+  "allow_duplicate": false,
+  "prefer_distinct_match": true,
+  "respect_user_locks": true,
+  "fit": "stretch_to_16_9",
+  "output_fps": [
+    60,
+    1
+  ]
+}

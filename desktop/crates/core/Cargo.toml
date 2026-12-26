@@ -1,0 +1,11 @@
+[package]
+name = "vm-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ValMoments 纯 Rust 业务类型：有理数时间、画幅、工程 v1、编辑、模板、渲染计划"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
