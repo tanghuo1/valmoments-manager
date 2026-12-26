@@ -37,6 +37,28 @@
   let pstate = $state<{ state: string; time: number; error: string | null }>({ state: 'idle', time: 0, error: null });
   let autoplay = $state((app.boot?.prefs['ui.autoplay'] ?? app.boot?.prefs['legacy.autoplay'] ?? 'true') === 'true');
   let savedScroll = 0;
+  let volume = $state(Number(app.boot?.prefs['ui.volume'] ?? app.boot?.prefs['legacy.volume'] ?? 80));
+  let rate = $state(1);
+  let loop = $state(false);
+  let autoNext = $state((app.boot?.prefs['ui.auto_next'] ?? app.boot?.prefs['legacy.auto_next'] ?? 'false') === 'true');
+  $effect(() => { player?.setVolume(volume / 100); void api.setPref('ui.volume', String(volume)); });
+  $effect(() => { player?.setRate(rate); });
+  $effect(() => { void api.setPref('ui.auto_next', String(autoNext)); });
+  $effect(() => {
+    if (!player) return;
+    player.loopRange = loop && range && v ? [inSec, outSec] : null;
+    // 连播：显式开启后，即使关闭了「选中即播放」也会播放下一条
+    player.onEnded = autoNext ? () => {
+      const i = items.findIndex((c) => c.id === app.previewId);
+      const nx = items[i + 1];
+      if (nx) void show(nx, true);
+    } : null;
+  });
+  async function proxy() {
+    if (!app.previewId) return;
+    await api.makeProxy(app.previewId).catch((e) => app.toast(hint(e), 'error'));
+    app.toast('正在后台生成预览代理，完成后重新打开即可', 'info');
+  }
 
   const cols = $derived(grid ? (listW > 420 ? 2 : 1) : 1);
   const rowH = $derived(grid ? Math.round((listW / cols - 12) * 9 / 16) + 58 : 58);
@@ -267,6 +289,12 @@
     for (const id of ids) await api.setAnnotation(id, { favorite: true });
     app.toast(`已收藏 ${ids.length} 段`, 'ok');
   }
+  async function batchTag() {
+    const t = prompt('给选中的片段加标签（多个用空格分隔）');
+    if (!t?.trim()) return;
+    await api.setTags([...app.basket], t.split(/\s+/).filter(Boolean), []).catch((e) => app.toast(hint(e), 'error'));
+    app.toast('已加标签', 'ok');
+  }
   async function batchCopy() {
     const ids = [...app.basket];
     const d = await openDialog({ directory: true, title: '复制到…' });
@@ -298,6 +326,9 @@
     matchKey = null;
     await tick();
     setTimeout(() => listEl && (listEl.scrollTop = savedScroll), 50);
+  }
+  export function benchPlayer() {
+    return player;
   }
   export function escape(): boolean {
     if (matchKey) { void leaveMatch(); return true; }
@@ -423,7 +454,15 @@
       <button title="当前帧设为首帧（I）" disabled={!info} onclick={markIn}>I 首帧</button>
       <button title="当前帧设为末帧（O）" disabled={!info} onclick={markOut}>O 末帧</button>
       <button class="quiet" aria-label="截图" title="截图（同一秒多次截图不覆盖）" disabled={!info} onclick={capture}><Icon name="camera" /></button>
-      <label class="row dim small"><input type="checkbox" bind:checked={autoplay} />选中即播放</label>
+      <button class="quiet" aria-label="全屏" title="全屏（Esc 退出）" disabled={!info} onclick={() => player?.fullscreen()}><Icon name="expand" /></button>
+    </div>
+    <div class="ctrl row wrap small">
+      <label class="row dim">音量<input type="range" min="0" max="100" bind:value={volume} aria-label="音量" style="width:90px" /></label>
+      <label class="row dim">倍速<select bind:value={rate} aria-label="播放倍速（只影响预览）"><option value={0.25}>0.25×</option><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label>
+      <label class="row dim"><input type="checkbox" bind:checked={loop} />循环区间</label>
+      <label class="row dim"><input type="checkbox" bind:checked={autoNext} />连播</label>
+      <label class="row dim"><input type="checkbox" bind:checked={autoplay} />选中即播放</label>
+      {#if info && (!info.direct_play || pstate.state === 'error')}<button class="quiet" onclick={proxy}>生成预览代理</button>{/if}
     </div>
     <div class="trim col">
       <div class="row spread">
@@ -461,6 +500,7 @@
       <summary role="button">批量</summary>
       <div class="menu panel col">
         <button class="quiet" onclick={batchFav}>收藏</button>
+        <button class="quiet" onclick={batchTag}>加标签…</button>
         <button class="quiet" onclick={batchCopy}>复制到…</button>
         <button class="quiet" onclick={batchRecycle}>移到回收站…</button>
         <button class="quiet" onclick={() => (app.basket = [])}>清空选片</button>

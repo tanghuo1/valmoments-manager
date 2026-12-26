@@ -6,7 +6,6 @@ license.workspace = true
 description = "ValMoments 素材库：SQLite、迁移、扫描、目录监视、MatchSource、对局关联、检索、旧版迁移"
 
 [dependencies]
-vm-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

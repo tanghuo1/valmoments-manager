@@ -135,6 +135,7 @@ fn main() {
             queue.register("scan", vm_jobs::Lane::Background, Arc::new(background::ScanHandler(handle.clone())));
             queue.register("probe", vm_jobs::Lane::Background, Arc::new(background::ProbeHandler(handle.clone())));
             queue.register("export", vm_jobs::Lane::Export, Arc::new(background::ExportHandler(handle.clone())));
+            queue.register("proxy", vm_jobs::Lane::Background, Arc::new(background::ProxyHandler(handle.clone())));
             queue.restore(restored);
             // 先读缓存索引，再画窗口；不等全盘扫描、联网或显卡探测
             st.reload_index().ok();
@@ -216,6 +217,10 @@ fn main() {
             commands::encoder_report,
             commands::app_info,
             commands::waveform,
+            commands::make_proxy,
+            commands::bench_config,
+            commands::save_bench,
+            commands::exit_app,
         ])
         .build(tauri::generate_context!())
         .expect("ValMoments Studio 启动失败")

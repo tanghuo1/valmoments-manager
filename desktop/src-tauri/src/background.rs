@@ -296,3 +296,75 @@ pub fn start_periodic(app: tauri::AppHandle, stop: Arc<AtomicBool>) {
         })
         .ok();
 }
+
+// ------------------------------------------------------------------ 预览代理（后台，可取消，配额 2 GiB，失效即重建）
+
+pub struct ProxyHandler(pub tauri::AppHandle);
+
+impl Handler for ProxyHandler {
+    fn run(&self, ctx: &JobCtx) -> Result<Value, AppError> {
+        let st = state(&self.0);
+        let tools = st.tools()?.clone();
+        let clip_id = ctx.request["clip_id"].as_str().unwrap_or("").to_string();
+        let info = {
+            let c = st.db.lock().unwrap();
+            clips::get(&c, &clip_id).map_err(crate::state::db_err)?
+        }
+        .ok_or_else(|| AppError::new(codes::NOT_FOUND, "素材不存在"))?;
+        let key = crate::commands::proxy_key(&clip_id, info.media_version);
+        let out = st.paths.cache.join("proxy").join(format!("{:016x}.mp4", scan::fxhash(&key)));
+        std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| AppError::new(codes::IO, e.to_string()))?;
+        let tmp = out.with_extension("part.mp4");
+        let mut cmd = vm_media::tools::quiet(std::process::Command::new(&tools.ffmpeg));
+        cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(&info.path)
+            .args([
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0?",
+                "-vf",
+                "scale=-2:720",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "23",
+                "-g",
+                "30",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-movflags",
+                "+faststart",
+            ])
+            .arg(&tmp);
+        let mut child = cmd.spawn().map_err(|e| AppError::new(codes::IO, e.to_string()))?;
+        loop {
+            if ctx.is_cancelled() {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = std::fs::remove_file(&tmp);
+                return Err(AppError::new(codes::CANCELLED, "已取消"));
+            }
+            match child.try_wait() {
+                Ok(Some(s)) if s.success() => break,
+                Ok(Some(_)) => {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(AppError::new(codes::UNSUPPORTED_STREAM, "生成预览代理失败").retryable());
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+                Err(e) => return Err(AppError::new(codes::IO, e.to_string())),
+            }
+        }
+        std::fs::rename(&tmp, &out).map_err(|e| AppError::new(codes::IO, e.to_string()))?;
+        let bytes = std::fs::metadata(&out).map(|m| m.len() as i64).unwrap_or(0);
+        let c = st.db.lock().unwrap();
+        let _ = clips::touch_cache(&c, &key, "proxy", &out.to_string_lossy(), bytes, Some(&clip_id));
+        let _ = scan::register_output(&c, &out.to_string_lossy(), "proxy", Some(&ctx.id));
+        let _ = clips::evict(&c, "proxy", 2 * 1024 * 1024 * 1024, &[key]);
+        Ok(json!({"clip_id": clip_id, "bytes": bytes}))
+    }
+}

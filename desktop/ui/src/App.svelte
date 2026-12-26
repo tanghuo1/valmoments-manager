@@ -8,6 +8,8 @@
   import Jobs from './components/Jobs.svelte';
   import Library from './pages/Library.svelte';
   import Export from './pages/Export.svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import { runBench } from './lib/bench';
 
   // 时间线、模板、设置按需加载
   const loadWorkbench = () => import('./pages/Workbench.svelte');
@@ -33,6 +35,9 @@
       app.boot = b;
       app.indexVersion = b.index_version;
       if (!b.tools_ok) app.toast(b.tools_error ?? '缺少媒体工具', 'error');
+      invoke<any>('bench_config').then((cfg) => {
+        if (cfg) setTimeout(() => runBench(() => lib?.benchPlayer(), cfg), 1500);
+      });
     }).catch((e) => (bootErr = hint(e)));
     const un = onLibrary((e) => (app.indexVersion = e.index_version));
     const w = getCurrentWindow();

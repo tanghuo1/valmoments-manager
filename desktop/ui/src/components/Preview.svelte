@@ -36,7 +36,7 @@
 <div class="host" bind:this={host}>
   <div class="canvas" style="width:{box.w}px;height:{box.h}px" role="region" aria-label={label}>
     <!-- svelte-ignore a11y_media_has_caption -->
-    <video bind:this={video} playsinline preload="auto" style="object-fit:{fit === 'stretch' ? 'fill' : fit}"></video>
+    <video bind:this={video} crossorigin="anonymous" playsinline preload="auto" style="object-fit:{fit === 'stretch' ? 'fill' : fit}"></video>
     {#if overlay}<div class="overlay">{overlay}</div>{/if}
   </div>
 </div>

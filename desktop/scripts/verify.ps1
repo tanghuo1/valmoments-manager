@@ -43,8 +43,8 @@ function Run-Step([string]$id, [string]$cmd, [string[]]$argv, [string]$cwd = $De
   $t0 = Get-Date
   $old = @{}
   foreach ($k in $envs.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
-  Push-Location $cwd
   try {
+    Push-Location $cwd
     & $cmd @argv *>&1 | Tee-Object -FilePath $log | Out-Null
     $code = $LASTEXITCODE
   } catch {
@@ -97,7 +97,7 @@ function Suite-Core {
   Add-Case 'CORE.fmt' ($(if ($r.code -eq 0) { 'PASS' } else { 'FAIL' })) 'cargo fmt 无差异' "exit=$($r.code)" (Split-Path $r.log -Leaf)
   $r = Run-Step 'core.clippy' 'cargo' @('clippy', '-p', 'vm-core', '-p', 'vm-library', '-p', 'vm-media', '-p', 'vm-jobs', '--', '-D', 'clippy::correctness')
   Add-Case 'CORE.clippy' ($(if ($r.code -eq 0) { 'PASS' } else { 'FAIL' })) 'clippy 无正确性错误' "exit=$($r.code)" (Split-Path $r.log -Leaf)
-  $r = Run-Step 'core.test' 'cargo' @('test', '-p', 'vm-core', '-p', 'vm-library', '-p', 'vm-media', '-p', 'vm-jobs', '--', '--test-threads=2') @{ VM_ALLOW_PATH_FFMPEG = '' }
+  $r = Run-Step 'core.test' 'cargo' @('test', '-p', 'vm-core', '-p', 'vm-library', '-p', 'vm-media', '-p', 'vm-jobs', '--', '--test-threads=2') $Desktop @{ VM_ALLOW_PATH_FFMPEG = '' }
   $passed = (Select-String -Path $r.log -Pattern 'test result: ok\. (\d+) passed' -AllMatches).Matches | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Sum
   Add-Case 'CORE.cargo_test' ($(if ($r.code -eq 0) { 'PASS' } else { 'FAIL' })) 'DATA-01～06/MATCH-01/区间/模板/撤销/乱序/缓存 单元与集成测试全过' "exit=$($r.code)，通过 $($passed.Sum) 项" (Split-Path $r.log -Leaf)
   $ui = Join-Path $Desktop 'ui'
@@ -124,6 +124,11 @@ function Suite-Media {
     Add-Case 'MEDIA.run' 'FAIL' 'Media 组输出结果' "exit=$($r.code)，无结果文件" (Split-Path $r.log -Leaf)
   }
   Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+  $r = Run-Step 'bench.search10k' $exe @('search10k', $Out) $Desktop
+  if (Test-Path (Join-Path $Out 'search10k.json')) {
+    $q = Get-Content (Join-Path $Out 'search10k.json') -Raw | ConvertFrom-Json
+    Add-Case 'BENCH.query_10k' ($(if ($q.p95_ms -le 100) { 'PASS' } else { 'FAIL' })) '万条索引 50 次查询 P95≤100 ms（检索层，不含界面）' ("P50 {0:N2} ms，P95 {1:N2} ms" -f $q.p50_ms, $q.p95_ms) 'search10k.json'
+  }
 }
 
 function Find-AppExe {
@@ -264,6 +269,33 @@ function Suite-LiveMatch {
 }
 
 function Suite-Bench {
+  # PLAY-01 诊断：真实安装/发布版 + 10 段 1080p60 校准片，帧回调计时 + 画布读条码核对正确画面
+  $exe = Find-AppExe
+  $vt = Join-Path $Desktop 'target/release/vmtest.exe'
+  if ($exe -and (Test-Path $vt) -and (Test-Path (Join-Path $FfDir 'ffmpeg.exe'))) {
+    $clips = Join-Path $Out 'bench clips 校准'
+    $r = Run-Step 'bench.gen10' $vt @('gen10', $clips) $Desktop @{ VM_FFMPEG_DIR = $FfDir }
+    $prof = Join-Path $Out 'bench-profile'
+    New-Item -ItemType Directory -Force -Path $prof | Out-Null
+    $env:VM_PROFILE_DIR = $prof; $env:VM_BENCH_PLAY = $clips; $env:VM_BENCH_ROUNDS = '5'; $env:VM_BENCH_CLIPS = '10'; $env:VM_FFMPEG_DIR = $FfDir
+    $p = Start-Process -FilePath $exe -PassThru
+    $rep = Join-Path $prof 'bench-play.json'
+    for ($i = 0; $i -lt 360 -and -not (Test-Path $rep); $i++) { Start-Sleep -Seconds 1; if ($p.HasExited) { break } }
+    if (-not $p.HasExited) { Start-Sleep -Seconds 3; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+    foreach ($k in 'VM_PROFILE_DIR', 'VM_BENCH_PLAY', 'VM_BENCH_ROUNDS', 'VM_BENCH_CLIPS') { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
+    if (Test-Path $rep) {
+      Copy-Item $rep (Join-Path $Out 'play01-diag.json')
+      $b = Get-Content $rep -Raw -Encoding UTF8 | ConvertFrom-Json
+      $okAll = ($b.correct -eq $b.planned) -and ($b.timeouts -eq 0)
+      $pass = $okAll -and $b.p50_ms -le 300 -and $b.p95_ms -le 750
+      Add-Case 'PLAY-01.diag' ($(if ($pass) { 'PASS' } else { 'FAIL' })) '诊断：50 次切片全部正确画面，帧回调 P50≤300ms、P95≤750ms' "正确 $($b.correct)/$($b.planned)，超时 $($b.timeouts)，P50 $($b.p50_ms) ms，P95 $($b.p95_ms) ms" 'play01-diag.json' '帧回调送显时间不等于屏幕可见时间；正式 PLAY-01 需录屏取证' 'diagnostic'
+    } else {
+      Add-Case 'PLAY-01.diag' 'FAIL' '诊断基准产出结果' '没有生成 bench-play.json（应用提前退出或超时）' '' '' 'diagnostic'
+    }
+    Remove-Item -Recurse -Force $clips -ErrorAction SilentlyContinue
+  } else {
+    Add-Case 'PLAY-01.diag' 'BLOCKED' '诊断基准' '缺少发布版可执行文件、vmtest 或随包 ffmpeg' '' '先运行 -Suite Package 与 -Suite Media' 'environment'
+  }
   Add-Case 'PLAY-01' 'NOT_RUN' '10 段 1080p60 H.264 轮转 50 次，P50≤300ms P95≤750ms（可见首帧）' '需要可见窗口与录屏/采样取证' '' '应用内帧回调日志（window.__vmPlayLog）只作诊断' 'manual'
   Add-Case 'PLAY-04' 'NOT_RUN' '2 分钟 1080p60 单独播放/扫描/导出时的丢帧与停画' '需要真机' '' '' 'manual'
   if (-not $BaselineDir) { Add-Case 'BENCH.compare' 'BLOCKED' '新旧版同机对照' '未提供隔离环境中的旧版目录' '' '旧版不能隔离 AppData，需独立测试用户或虚拟机' 'environment' }

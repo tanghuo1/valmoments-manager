@@ -108,6 +108,11 @@ jobs:
         run: |
           ./scripts/verify.ps1 -Suite UI; Add-Content artifacts/verify/exit-codes.txt "ui=$LASTEXITCODE"
           exit 0
+      - name: 播放诊断基准（Bench，CI 虚拟机无独显，仅作诊断）
+        working-directory: desktop
+        run: |
+          ./scripts/verify.ps1 -Suite Bench; Add-Content artifacts/verify/exit-codes.txt "bench=$LASTEXITCODE"
+          exit 0
       - name: 收集安装包
         working-directory: desktop
         run: |

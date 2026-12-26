@@ -101,6 +101,7 @@ export interface OpenClip {
   probe: Probe;
   dar: Rational;
   direct_play: boolean;
+  has_proxy: boolean;
   note: string | null;
 }
 

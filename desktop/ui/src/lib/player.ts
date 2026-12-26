@@ -45,7 +45,16 @@ export class Player {
     const own = () => this.expectUrl && this.video.currentSrc === this.expectUrl;
     video.addEventListener('playing', () => own() && this.set('playing'));
     video.addEventListener('pause', () => own() && this.state === 'playing' && this.set('paused'));
-    video.addEventListener('timeupdate', () => own() && this.emit());
+    video.addEventListener('timeupdate', () => {
+      if (!own()) return;
+      if (this.loopRange && this.video.currentTime >= this.loopRange[1]) this.video.currentTime = this.loopRange[0];
+      this.emit();
+    });
+    video.addEventListener('ended', () => {
+      if (!own()) return;
+      if (this.loopRange) { this.video.currentTime = this.loopRange[0]; void this.video.play(); return; }
+      this.onEnded?.();
+    });
     video.addEventListener('seeked', () => own() && this.emit());
     video.addEventListener('error', () => {
       if (!own()) return; // 过时的错误不覆盖当前状态
@@ -88,7 +97,7 @@ export class Player {
     void api.setPlaying(false).catch(() => {});
   }
 
-  async open(clipId: string, opts: { play?: boolean; at?: number; clickMs?: number } = {}): Promise<boolean> {
+  async open(clipId: string, opts: { play?: boolean; at?: number; clickMs?: number; useProxy?: boolean } = {}): Promise<boolean> {
     const seq = ++this.seq;
     const click = opts.clickMs ?? performance.now();
     this.clear();
@@ -98,7 +107,7 @@ export class Player {
     const log: PlayLogEntry = { clip_id: clipId, seq, click_ms: click, frame_ms: null, media_time: null, ok: false };
     let r: OpenClip;
     try {
-      r = await api.openClip(clipId, seq);
+      r = await api.openClip(clipId, seq, opts.useProxy ?? false);
     } catch (e) {
       if (seq !== this.seq) return false;
       this.error = hint(e);
@@ -137,6 +146,22 @@ export class Player {
       });
     }
     return true;
+  }
+
+  /** 区间循环与连播：在 timeupdate 中检查 */
+  loopRange: [number, number] | null = null;
+  onEnded: (() => void) | null = null;
+
+  setVolume(v: number) {
+    this.video.volume = Math.max(0, Math.min(1, v));
+  }
+  setRate(r: number) {
+    this.video.playbackRate = r; // 播放倍速只影响预览，不写入导出
+  }
+  fullscreen() {
+    const el = this.video.parentElement ?? this.video;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el.requestFullscreen?.();
   }
 
   togglePlay() {

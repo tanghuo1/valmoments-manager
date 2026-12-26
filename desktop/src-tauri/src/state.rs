@@ -21,6 +21,7 @@ pub struct Paths {
 
 /// 播放会话：只有登记过的 clip_id + 媒体版本能被媒体协议读取。
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct MediaEntry {
     pub path: PathBuf,
     pub version: i64,

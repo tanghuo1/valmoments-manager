@@ -212,21 +212,31 @@ pub struct OpenClip {
     pub probe: Probe,
     pub dar: Rational,
     pub direct_play: bool,
+    pub has_proxy: bool,
     pub note: Option<String>,
 }
 
 #[tauri::command]
-pub fn open_clip(st: St, clip_id: String, seq: u64) -> R<OpenClip> {
+pub fn open_clip(st: St, clip_id: String, seq: u64, use_proxy: Option<bool>) -> R<OpenClip> {
     let (p, info) = ensure_probe(&st, &clip_id)?;
-    let size = std::fs::metadata(&info.path).map(|m| m.len()).unwrap_or(0);
-    st.media.write().unwrap().insert(clip_id.clone(), MediaEntry { path: PathBuf::from(&info.path), version: info.media_version, size });
-    // WebView2（Chromium）原生可解 H.264/AAC；HEVC 依系统扩展，标记为可能需要代理
+    // WebView2（Chromium）原生可解 H.264/AAC；HEVC 依系统扩展，可能需要代理
     let direct = p.video.codec == "h264" || p.video.codec == "vp9" || p.video.codec == "av1";
-    let note = if direct {
-        None
-    } else {
-        Some(format!("{} 编码在部分系统上无法直放，若黑屏请用「生成预览代理」", p.video.codec.to_uppercase()))
+    let proxy = {
+        let c = st.db.lock().unwrap();
+        clips::cache_hit(&c, &proxy_key(&clip_id, info.media_version)).map_err(db_err)?
     };
+    let (play_path, note) = match &proxy {
+        Some(px) if !direct || use_proxy.unwrap_or(false) => {
+            (PathBuf::from(px), Some("正在用预览代理播放；精确选帧和导出仍以原片为准".to_string()))
+        }
+        _ if direct => (PathBuf::from(&info.path), None),
+        _ => (
+            PathBuf::from(&info.path),
+            Some(format!("{} 编码在部分系统上无法直放，若黑屏请点「生成预览代理」", p.video.codec.to_uppercase())),
+        ),
+    };
+    let size = std::fs::metadata(&play_path).map(|m| m.len()).unwrap_or(0);
+    st.media.write().unwrap().insert(clip_id.clone(), MediaEntry { path: play_path, version: info.media_version, size });
     let dar = vm_core::SourceGeometry { width: p.video.width, height: p.video.height, sar: p.video.sar, rotation: p.video.rotation }.dar();
     Ok(OpenClip {
         url: format!("{}/{}?v={}&s={}", media_base("vmmedia"), clip_id, info.media_version, seq),
@@ -236,8 +246,19 @@ pub fn open_clip(st: St, clip_id: String, seq: u64) -> R<OpenClip> {
         probe: p,
         dar,
         direct_play: direct,
+        has_proxy: proxy.is_some(),
         note,
     })
+}
+
+pub fn proxy_key(clip_id: &str, ver: i64) -> String {
+    format!("proxy:{clip_id}:{ver}:v1")
+}
+
+/// 生成预览代理（H.264 720p，保持时间轴从原片首帧起算）。只用于浏览；逐帧确认与导出查原片。
+#[tauri::command]
+pub fn make_proxy(st: St, clip_id: String) -> R<String> {
+    st.queue.enqueue("proxy", json!({"clip_id": clip_id}), Some(format!("proxy:{clip_id}")))
 }
 
 pub fn media_base(scheme: &str) -> String {
@@ -1117,4 +1138,28 @@ pub fn waveform(st: St, clip_id: String, in_pts: String, out_pts: String, bucket
         })
         .collect();
     Ok(Some(v))
+}
+
+// ------------------------------------------------------------------ 播放诊断基准（仅当设置 VM_BENCH_PLAY 时启用）
+
+#[tauri::command]
+pub fn bench_config() -> Option<Value> {
+    let dir = std::env::var("VM_BENCH_PLAY").ok()?;
+    let rounds: u32 = std::env::var("VM_BENCH_ROUNDS").ok().and_then(|x| x.parse().ok()).unwrap_or(5);
+    let expect: u32 = std::env::var("VM_BENCH_CLIPS").ok().and_then(|x| x.parse().ok()).unwrap_or(10);
+    Some(json!({"dir": dir, "rounds": rounds, "clips": expect}))
+}
+
+#[tauri::command]
+pub fn save_bench(st: St, report: Value) -> R<String> {
+    let p = st.paths.data.join("bench-play.json");
+    let mut report = report;
+    report["media_stats"] = serde_json::to_value(st.media_stats.lock().unwrap().clone()).unwrap();
+    write_atomic(&p, serde_json::to_string_pretty(&report).unwrap().as_bytes()).map_err(|e| AppError::new(codes::IO, e.to_string()))?;
+    Ok(p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn exit_app(app: tauri::AppHandle) {
+    app.exit(0);
 }
