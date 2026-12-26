@@ -1,0 +1,441 @@
+{
+  "run_id": "20261226-091047-media",
+  "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+  "dirty": false,
+  "suite": "Media",
+  "started": "2026-12-26T09:10:47.5390946+00:00",
+  "seconds": 74,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "cpu": "AMD EPYC 9V74 80-Core Processor                ",
+    "gpu": "Microsoft Hyper-V Video",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "counts": {
+    "pass": 46,
+    "fail": 0,
+    "blocked": 0,
+    "not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.filters",
+      "status": "PASS",
+      "expected": "滤镜齐全：trim,atrim,setpts,asetpts,scale,setsar,pad,fps,aresample,anullsrc,apad,concat,tpad",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.encoders",
+      "status": "PASS",
+      "expected": "列出编码器",
+      "actual": "h264_nvenc=True h264_amf=True h264_mf=True libx264=True aac=True",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.x264_trial",
+      "status": "PASS",
+      "expected": "随包 ffmpeg 能用 testsrc2 + libx264 试编码",
+      "actual": "exit=0",
+      "evidence": "pre.ffmpeg.testsrc.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.profile",
+      "status": "PASS",
+      "expected": "独立测试资料目录可写",
+      "actual": "D:\\a\\valmoments-manager\\valmoments-manager\\desktop\\artifacts\\verify\\20261226-091047-media\\profile",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "SRC-a",
+      "status": "PASS",
+      "expected": "960×720 60fps 33s 音轨=true",
+      "actual": "960×720 60/1 33.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "SRC-b",
+      "status": "PASS",
+      "expected": "1440×1080 60fps 27s 音轨=true",
+      "actual": "1440×1080 60/1 27.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "SRC-c",
+      "status": "PASS",
+      "expected": "1920×1080 60fps 42s 音轨=false",
+      "actual": "1920×1080 60/1 42.000s 音轨=false tb=1/15360",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-03.audio_frames_pre_encode",
+      "status": "PASS",
+      "expected": "1440000",
+      "actual": "1440000",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-03.silence_frames",
+      "status": "PASS",
+      "expected": "末段 528000 个采样全部为 0",
+      "actual": "528000 个，全零=true",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-03.output_stream",
+      "status": "PASS",
+      "expected": "1280×720 SAR1:1 h264 yuv420p 1800 帧 aac 48k 2ch",
+      "actual": "1280×720 SAR 1:1 DAR 16:9 h264 yuv420p 1800 帧 aac 48000Hz 2ch 问题=[]",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-03.every_frame_source",
+      "status": "PASS",
+      "expected": "1800 帧片号与源帧号全对（含 0/599/600/1139/1140/1799）",
+      "actual": "1800 帧，错 0 ",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-03.cut_indices",
+      "status": "PASS",
+      "expected": "[0,600,1140]",
+      "actual": "[0, 600, 1140]",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.stretch_circle_ratio",
+      "status": "PASS",
+      "expected": "4:3 → 16:9 真实拉伸，圆横纵比 1.333±2%",
+      "actual": "1.3308（354×266）",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.native169_not_restretched",
+      "status": "PASS",
+      "expected": "原生 16:9 圆仍圆 1.0±2%",
+      "actual": "1.0000",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.four_corners",
+      "status": "PASS",
+      "expected": "三段四角标记齐全",
+      "actual": "已逐段采样",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-05.av_sync_manual",
+      "status": "PASS",
+      "expected": "前两段 19 个闪光都有对应脉冲，偏差 ≤40 ms",
+      "actual": "19 个，最大 9.9 ms",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-05.no_residual_in_silence",
+      "status": "PASS",
+      "expected": "第三段（无声轨）接缝 100ms 后无残音",
+      "actual": "峰值 0",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-05.encoded_audio_length",
+      "status": "PASS",
+      "expected": "解码后约 1440000（AAC 填充 ≤2048）",
+      "actual": "1440768",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "B6.variant_29s",
+      "status": "PASS",
+      "expected": "29 秒 1740 帧，切镜 600/1080，逐帧正确",
+      "actual": "1740 帧，切镜 [0, 600, 1080]，错 0 ",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "B6.original_unchanged",
+      "status": "PASS",
+      "expected": "原工程仍 30 秒 1800 帧",
+      "actual": "1800",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "B6.c_first_silent_open",
+      "status": "PASS",
+      "expected": "开场 11 秒无声，11 秒处恢复脉冲",
+      "actual": "开场峰值 0，首个脉冲 Some(11.009895833333333)",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-04.template_18s",
+      "status": "PASS",
+      "expected": "1080 帧，切镜 360/660，区间 [8,14)[7,12)[16,23)",
+      "actual": "1080 帧，切镜 [0, 360, 660]，错 0 ",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.contain_bars",
+      "status": "PASS",
+      "expected": "等比：左右各 160 像素黑边，圆仍圆，帧号正确",
+      "actual": "左黑=true 右黑=true 圆比 1.000 错帧 0 ",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.single_stretch_a",
+      "status": "PASS",
+      "expected": "10 秒单片真实拉伸到 1280×720，600 帧，校验通过",
+      "actual": "1280×720 600 帧 SAR 1:1 问题 []",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.single_stretch_b",
+      "status": "PASS",
+      "expected": "10 秒单片真实拉伸到 1920×1080，600 帧，校验通过",
+      "actual": "1920×1080 600 帧 SAR 1:1 问题 []",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "VM-07.quick_sar",
+      "status": "PASS",
+      "expected": "960×720 保持像素不重编码，SAR 4:3 → 显示比 16:9（播放器依赖 SAR，兼容性不如真实拉伸）",
+      "actual": "None 像素 Some((960, 720)) SAR Some(Rational { num: 4, den: 3 })",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.rotation",
+      "status": "PASS",
+      "expected": "识别旋转、交换宽高后等比放入 404×720，成片无旋转元数据",
+      "actual": "rotation=270 layout 404×720 成片问题 []",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-01.nonsquare_once",
+      "status": "PASS",
+      "expected": "SAR 4:3 只规范化一次：圆横纵比 1.333（不是 1.778）",
+      "actual": "SAR 4/3 比 1.335",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-05.late_and_short_audio",
+      "status": "PASS",
+      "expected": "晚起 0.5 秒保留偏移（脉冲 0.5/1.5/2.5 秒），早结束补尾静音，总长 4 秒",
+      "actual": "偏移 Some(0.478)，脉冲 [0.499375, 1.499375, 2.499375]，采样 192512",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-02.g",
+      "status": "PASS",
+      "expected": "120fps 长 GOP：10 个已知帧的 I 点导出首帧 = 源帧",
+      "actual": "10/10",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-02.h",
+      "status": "PASS",
+      "expected": "VFR：10 个已知帧的 I 点导出首帧 = 源帧",
+      "actual": "10/10",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.cancel",
+      "status": "PASS",
+      "expected": "CANCELLED，无临时文件，输出目录不变",
+      "actual": "CANCELLED，临时文件存在=false",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.disk_full",
+      "status": "PASS",
+      "expected": "DISK_FULL，未写任何文件",
+      "actual": "DISK_FULL",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.missing_source",
+      "status": "PASS",
+      "expected": "SOURCE_OFFLINE 并指明片段 seg-1",
+      "actual": "Some((\"SOURCE_OFFLINE\", Some(\"seg-1\")))",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.encoder_failure",
+      "status": "PASS",
+      "expected": "编码器失败可重试，无残留",
+      "actual": "Some(\"NO_ENCODER\") via h264_nvenc",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.name_conflict",
+      "status": "PASS",
+      "expected": "第二次自动编号「同名 (2).mp4」，原文件不变",
+      "actual": "同名 (2).mp4",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "MED-06.sources_untouched",
+      "status": "PASS",
+      "expected": "原片目录内容不变",
+      "actual": "一致",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "VM-22.encoder_probe_ran",
+      "status": "PASS",
+      "expected": "至少一个编码器试编码并解码通过",
+      "actual": "h264_nvenc=不可用 h264_amf=不可用 h264_qsv=不可用 h264_mf=不可用 libx264=可用",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "BENCH.query_10k",
+      "status": "PASS",
+      "expected": "万条索引 50 次查询 P95≤100 ms（检索层，不含界面）",
+      "actual": "P50 4.88 ms，P95 5.95 ms",
+      "evidence": "search10k.json",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}

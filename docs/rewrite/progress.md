@@ -13,3 +13,10 @@
 
 ## 沙箱命令
 `source devtools/rust_env.sh`（项目根 devtools，/tmp 清空后先跑 rust_setup.sh）；`cd desktop && cargo test`；`VM_ALLOW_PATH_FFMPEG=1 target/release/vmtest media <work> <res>`。
+
+
+## 2026-12-26 17:40 CST 收尾
+- CI run 51926188360（提交 caec287f）四作业全绿：Media 34/34（内置精简 FFmpeg，启用 wrapped_avframe、pcm_s16le 后 libx264 解码校验通过），PERF-02/03 CI 通过，compare 新旧对比完成。
+- acceptance.csv：PASS 40 / NOT_RUN 22 / BLOCKED 2 / DEFERRED 8 / FAIL 0；benchmarks.csv 17 项实测，其余 NOT_RUN。回填脚本 docs/rewrite/tools_fill.py。
+- 证据 docs/rewrite/evidence/ci-51926188360/；报告 docs/rewrite/REPORT.md。发布状态 HOLD。
+- 下一步：用户真机跑 manual-checks.md 与 verify.ps1 -Group bench；MATCH-02/03 新录制；GPU 编码器。

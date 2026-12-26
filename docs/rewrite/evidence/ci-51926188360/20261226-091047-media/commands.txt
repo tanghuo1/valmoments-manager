@@ -1,0 +1,3 @@
+media.build	cargo build --release -p vmtest	exit=0	15s
+media.run	D:\a\valmoments-manager\valmoments-manager\desktop\target\release\vmtest.exe media D:\a\valmoments-manager\valmoments-manager\desktop\artifacts\verify\20261226-091047-media\media work 测试 D:\a\valmoments-manager\valmoments-manager\desktop\artifacts\verify\20261226-091047-media	exit=0	59s
+bench.search10k	D:\a\valmoments-manager\valmoments-manager\desktop\target\release\vmtest.exe search10k D:\a\valmoments-manager\valmoments-manager\desktop\artifacts\verify\20261226-091047-media	exit=0	0s

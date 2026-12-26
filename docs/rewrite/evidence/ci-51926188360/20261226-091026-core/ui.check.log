@@ -1,0 +1,320 @@
+
+> valmoments-studio-ui@0.1.0 check D:\a\valmoments-manager\valmoments-manager\desktop\ui
+> svelte-check --tsconfig ./tsconfig.json --fail-on-warnings false
+
+Loading svelte-check in workspace: d:\a\valmoments-manager\valmoments-manager\desktop\ui
+Getting Svelte diagnostics...
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\components\Confirm.svelte[39m:15:3
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m{#if app.confirmReq}
+  [35m{@const r = app.confirmReq}[36m
+  <div class="mask" role="presentation" onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), done(false))}>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\components\Confirm.svelte[39m:28:17
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m        <button bind:this={cancelBtn} onclick={() => done(false)}>取消</button>
+        <button [35mclass:primary={true}[36m onclick={() => done(true)}>{r.ok}</button>
+      </div>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:344:18
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m
+<div class="lib" [35mclass:narrow={app.narrow === 'narrow'}[36m class:mid={app.narrow === 'mid'}>
+  <section class="left panel" class:hide={app.narrow === 'narrow' && app.narrowShowPreview} aria-label="素材列表">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:345:31
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m<div class="lib" class:narrow={app.narrow === 'narrow'} class:mid={app.narrow === 'mid'}>
+  <section class="left panel" [35mclass:hide={app.narrow === 'narrow' && app.narrowShowPreview}[36m aria-label="素材列表">
+    <div class="filters row wrap">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:353:63
+[33mWarn[39m: The attribute 'aria-pressed' is not supported by the role 'tab'
+https://svelte.dev/e/a11y_role_supports_aria_props (svelte)
+[36m          {#each CATS as [k, label]}
+            <button role="tab" aria-selected={category === k} [35maria-pressed={category === k}[36m onclick={() => (category = k)}>
+              {label}<span class="cnt">{counts[k] ?? 0}</span>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:392:13
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m          {#each visible as { c, i } (c.id)}
+            [35m{@const r = Math.floor(i / cols)}[36m
+            {@const col = i % cols}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:393:13
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m            {@const r = Math.floor(i / cols)}
+            [35m{@const col = i % cols}[36m
+            {@const picked = app.basket.indexOf(c.id)}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:394:13
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m            {@const col = i % cols}
+            [35m{@const picked = app.basket.indexOf(c.id)}[36m
+            <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:395:31
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m            {@const picked = app.basket.indexOf(c.id)}
+            <div class="item" [35mclass:card={grid}[36m class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+              style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:395:13
+[33mWarn[39m: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m            {@const picked = app.basket.indexOf(c.id)}
+            [35m<div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+              style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
+              role="option" aria-selected={app.highlight === c.id} tabindex="-1"
+              onclick={(e) => show(c, undefined, e)} ondblclick={() => show(c, true)}
+              oncontextmenu={(e) => { e.preventDefault(); void show(c, true, e); }}>
+              <div class="inner">
+                <div class="thumb">
+                  {#if c.status === 'ok' || c.status === 'recording'}<img loading="lazy" alt="" src={thumbUrl(c, grid ? 320 : 120)} onerror={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')} />{/if}
+                  {#if c.kills >= 3}<span class="pill kill k{c.kills}">{killLabel(c.kills)}{c.kills_manual ? '·手' : ''}</span>{:else if c.type_name}<span class="pill kill">{c.type_name}</span>{/if}
+                  {#if c.duration_ms}<span class="dur mono">{fmtTime(c.duration_ms / 1000)}</span>{/if}
+                  {#if c.status !== 'ok'}<span class="st">{({ offline: '离线', recording: '录制中', probe_failed: '无法读取', unsupported: '不支持' } as Record<string, string>)[c.status] ?? c.status}</span>{/if}
+                </div>
+                <div class="cap">
+                  <b class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</b>
+                  <small class="dim ellipsis">{c.agent || c.map ? fmtDate(c.time_ms) : fmtDate(c.time_ms) || '对局信息待补充'}{c.won === true ? ' · 胜' : c.won === false ? ' · 负' : ''}</small>
+                </div>
+                <button class="quiet star" class:on={c.favorite} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+                <button class="pick" class:on={picked >= 0} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
+                  {#if picked >= 0}{picked + 1}{:else}<Icon name="plus" size={14} />{/if}
+                </button>
+              </div>
+            </div>[36m
+          {/each}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:411:44
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m                </div>
+                <button class="quiet star" [35mclass:on={c.favorite}[36m aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+                <button class="pick" class:on={picked >= 0} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:412:38
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m                <button class="quiet star" class:on={c.favorite} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+                <button class="pick" [35mclass:on={picked >= 0}[36m aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
+                  {#if picked >= 0}{picked + 1}{:else}<Icon name="plus" size={14} />{/if}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:423:32
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m
+  <section class="right panel" [35mclass:hide={app.narrow === 'narrow' && !app.narrowShowPreview}[36m aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
+    {#if app.narrow === 'narrow'}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:423:3
+[33mWarn[39m: Non-interactive element `<section>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+[36m
+  [35m<section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
+    {#if app.narrow === 'narrow'}
+      <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.clear(); }}><Icon name="back" />返回素材</button>
+    {/if}
+    <div class="head row spread wrap">
+      <div class="grow">
+        {#if app.previewClip}
+          {@const c = app.previewClip}
+          <h2 class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</h2>
+          <div class="dim ellipsis">
+            {killLabel(c.kills) || c.type_name || '片段'}　{fmtDate(c.time_ms)}　{v ? `原片 ${v.width} × ${v.height}` : ''}
+            {c.score ? `　${c.score}` : ''}{c.kda ? `　KDA ${c.kda}` : ''}{c.won === true ? '　胜' : c.won === false ? '　负' : ''}
+            {#if !c.match_key}　<span class="warn">对局信息待补充</span>{/if}
+          </div>
+        {:else}
+          <h2>预览</h2><div class="dim">单击左侧素材打开预览</div>
+        {/if}
+      </div>
+      {#if app.previewClip?.match_key}<button class="quiet" onclick={() => app.previewClip && enterMatch(app.previewClip)}>同场素材</button>{/if}
+    </div>
+    <Preview bind:player aspect={app.aspect === 'stretch' ? [16, 9] : [dar * 1000, 1000]} fit="stretch"
+      overlay={pstate.state === 'loading' ? '加载中…' : pstate.state === 'error' ? (pstate.error ?? '播放失败') : !app.previewId ? '选择一段素材开始' : ''} />
+    {#if info?.note}<div class="warn small">{info.note}</div>{/if}
+    <div class="ctrl row wrap">
+      <button class="primary" aria-label={pstate.state === 'playing' ? '暂停（空格）' : '播放（空格）'} disabled={!info} onclick={() => player?.togglePlay()}>
+        <Icon name={pstate.state === 'playing' ? 'pause' : 'play'} />{pstate.state === 'playing' ? '暂停' : '播放'}
+      </button>
+      <button aria-label="上一帧（←）" title="上一帧（←）" disabled={!info} onclick={() => player?.step('prev')}><Icon name="left" /></button>
+      <button aria-label="下一帧（→）" title="下一帧（→）" disabled={!info} onclick={() => player?.step('next')}><Icon name="next" /></button>
+      <span class="mono dim">{fmtTime(pstate.time, true)} / {fmtTime(dur)}</span>
+      <span class="grow"></span>
+      <button title="当前帧设为首帧（I）" disabled={!info} onclick={markIn}>I 首帧</button>
+      <button title="当前帧设为末帧（O）" disabled={!info} onclick={markOut}>O 末帧</button>
+      <button class="quiet" aria-label="截图" title="截图（同一秒多次截图不覆盖）" disabled={!info} onclick={capture}><Icon name="camera" /></button>
+      <button class="quiet" aria-label="全屏" title="全屏（Esc 退出）" disabled={!info} onclick={() => player?.fullscreen()}><Icon name="expand" /></button>
+    </div>
+    <div class="ctrl row wrap small">
+      <label class="row dim">音量<input type="range" min="0" max="100" bind:value={volume} aria-label="音量" style="width:90px" /></label>
+      <label class="row dim">倍速<select bind:value={rate} aria-label="播放倍速（只影响预览）"><option value={0.25}>0.25×</option><option value={0.5}>0.5×</option><option value={1}>1×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label>
+      <label class="row dim"><input type="checkbox" bind:checked={loop} />循环区间</label>
+      <label class="row dim"><input type="checkbox" bind:checked={autoNext} />连播</label>
+      <label class="row dim"><input type="checkbox" bind:checked={autoplay} />选中即播放</label>
+      {#if info && (!info.direct_play || pstate.state === 'error')}<button class="quiet" onclick={proxy}>生成预览代理</button>{/if}
+    </div>
+    <div class="trim col">
+      <div class="row spread">
+        <span class="row"><Icon name="cut" size={14} />保留区间</span>
+        <span class="mono">{fmtTime(inSec, true)} – {fmtTime(outSec, true)} · {(outSec - inSec).toFixed(2)} 秒</span>
+      </div>
+      <RangeBar duration={dur} {inSec} {outSec} time={pstate.time} onseek={(s) => player?.seek(s)} onrange={setRange} />
+    </div>
+    <div class="row wrap aspect">
+      <div class="switch row" role="group" aria-label="画面比例">
+        <button aria-pressed={app.aspect === 'original'} onclick={() => (app.aspect = 'original')}>原始 {v ? `${Math.round(dar * 3)}:3`.replace('4:3', '4:3') : '4:3'}</button>
+        <button aria-pressed={app.aspect === 'stretch'} onclick={() => (app.aspect = 'stretch')}>拉伸 16:9</button>
+      </div>
+      {#if app.aspect === 'stretch'}
+        <select aria-label="输出高度" bind:value={app.outHeight}><option value={720}>720p</option><option value={1080}>1080p</option><option value={1440}>1440p</option></select>
+      {/if}
+      <span class="output row dim" aria-live="polite"><Icon name="aspect" size={14} />{outSize}{v && app.aspect === 'stretch' && app.outHeight > v.height ? '（放大）' : ''}</span>
+      <span class="grow"></span>
+      <button class="primary" disabled={!info || !range} onclick={exportSingle}><Icon name="out" />导出这段</button>
+    </div>
+  </section>[36m
+</div>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:430:11
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m        {#if app.previewClip}
+          [35m{@const c = app.previewClip}[36m
+          <h2 class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</h2>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:493:9
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m      {#each app.basket as id, i (id)}
+        [35m{@const c = app.basketInfo[id]}[36m
+        <span class="chip row"><b>{i + 1}</b><span class="ellipsis">{c ? (c.agent ?? c.file_name) : id}</span>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Library.svelte[39m:500:16
+[33mWarn[39m: Redundant role 'button'
+https://svelte.dev/e/a11y_no_redundant_roles (svelte)
+[36m    <details class="more">
+      <summary [35mrole="button"[36m>批量</summary>
+      <div class="menu panel col">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Export.svelte[39m:71:17
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m
+<div class="ex" [35mclass:narrow={app.narrow !== 'wide'}[36m>
+  <section class="left panel col" aria-label="最终画面">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\components\Waveform.svelte[39m:5:7
+[33mWarn[39m: `cv` is updated, but is not declared with `$state(...)`. Changing its value will not correctly trigger updates
+https://svelte.dev/e/non_reactive_update (svelte)
+[36m  let { clipId, inPts, outPts }: { clipId: string; inPts: string; outPts: string } = $props();
+  let [35mcv: HTMLCanvasElement[36m;
+  let peaks = $state<number[] | null>(null);[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:193:19
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m{:else}
+  <div class="wb" [35mclass:narrow={app.narrow === 'narrow'}[36m>
+    <section class="mats panel col" aria-label="素材">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:198:11
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m        {#each app.basket as id}
+          [35m{@const c = app.basketInfo[id]}[36m
+          {#if c}<div class="mat row"><img alt="" src={thumbUrl(c, 120)} /><span class="ellipsis grow">{c.agent ?? c.file_name}</span></div>{/if}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:229:9
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m      {#if selSeg}
+        [35m{@const m = media(selSeg)!}[36m
+        <div class="dim small ellipsis" title={m.path}>{m.path.split(/[\\/]/).pop()}</div>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:260:9
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m      {#each proj.timeline as s, i (s.id)}
+        [35m{@const m = media(s)}[36m
+        <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && pv.offline.includes(m.id)} role="listitem" tabindex="0"[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:261:26
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m        {@const m = media(s)}
+        <div class="seg" [35mclass:sel={sel === s.id}[36m class:locked={s.locked} class:off={m && pv.offline.includes(m.id)} role="listitem" tabindex="0"
+          style="flex:{segSec(s)} 0 0" draggable={!s.locked}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:261:9
+[33mWarn[39m: noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex (svelte)
+[36m        {@const m = media(s)}
+        [35m<div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && pv.offline.includes(m.id)} role="listitem" tabindex="0"
+          style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+          ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
+          onclick={() => (sel = s.id)} ondblclick={() => playFrom(i)} onkeydown={(e) => e.key === 'Enter' && playFrom(i)}
+          aria-label="第 {i + 1} 段，{segSec(s).toFixed(1)} 秒{s.locked ? '，已锁定' : ''}">
+          <div class="segtop row"><b>{i + 1}</b><span class="ellipsis">{m?.path.split(/[\\/]/).pop()}</span>{#if s.locked}<Icon name="lock" size={12} />{/if}<span class="grow"></span><span class="mono">{segSec(s).toFixed(1)}s</span></div>
+          {#if m?.clip_id}<Waveform clipId={m.clip_id} inPts={String(s.in_pts)} outPts={String(s.out_pts)} />{/if}
+          {#if i > 0}<button class="seam quiet" title="接缝预览（前后各 1 秒）" aria-label="接缝预览" onclick={(e) => { e.stopPropagation(); seam(i); }}>⇆</button>{/if}
+        </div>[36m
+      {/each}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Workbench.svelte[39m:261:9
+[33mWarn[39m: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+[36m        {@const m = media(s)}
+        [35m<div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && pv.offline.includes(m.id)} role="listitem" tabindex="0"
+          style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+          ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
+          onclick={() => (sel = s.id)} ondblclick={() => playFrom(i)} onkeydown={(e) => e.key === 'Enter' && playFrom(i)}
+          aria-label="第 {i + 1} 段，{segSec(s).toFixed(1)} 秒{s.locked ? '，已锁定' : ''}">
+          <div class="segtop row"><b>{i + 1}</b><span class="ellipsis">{m?.path.split(/[\\/]/).pop()}</span>{#if s.locked}<Icon name="lock" size={12} />{/if}<span class="grow"></span><span class="mono">{segSec(s).toFixed(1)}s</span></div>
+          {#if m?.clip_id}<Waveform clipId={m.clip_id} inPts={String(s.in_pts)} outPts={String(s.out_pts)} />{/if}
+          {#if i > 0}<button class="seam quiet" title="接缝预览（前后各 1 秒）" aria-label="接缝预览" onclick={(e) => { e.stopPropagation(); seam(i); }}>⇆</button>{/if}
+        </div>[36m
+      {/each}[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Templates.svelte[39m:40:17
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m
+<div class="tp" [35mclass:narrow={app.narrow === 'narrow'}[36m>
+  <section class="left panel col" aria-label="模板">[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Templates.svelte[39m:69:11
+[33mWarn[39m: `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated (svelte)
+[36m        {#each draft.slots as s}
+          [35m{@const c = clipOf(s.media_id)}[36m
+          <li class="slot row" class:missing={s.status === 'missing'}>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\pages\Templates.svelte[39m:70:32
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m          {@const c = clipOf(s.media_id)}
+          <li class="slot row" [35mclass:missing={s.status === 'missing'}[36m>
+            <span class="pill">{slotName(s.slot)}</span>[39m
+
+d:\a\valmoments-manager\valmoments-manager\desktop\ui\[32msrc\App.svelte[39m:111:25
+[33mWarn[39m: `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated (svelte)
+[36m    {#if app.boot}
+      <div class="page" [35mclass:hidden={app.page !== 'library'}[36m>
+        <Library bind:this={lib} onexport={goExport} onworkbench={makeProject} ontemplates={() => (app.page = 'templates')} />[39m
+
+====================================
+[33msvelte-check found 0 errors and 30 warnings in 7 files
+[39m

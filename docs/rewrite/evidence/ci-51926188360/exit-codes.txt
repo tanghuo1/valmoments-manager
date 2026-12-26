@@ -1,0 +1,4 @@
+core=0 media=0
+package=0
+ui=0
+bench=2

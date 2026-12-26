@@ -1,0 +1,95 @@
+[1m[92m    Updating[0m crates.io index
+[1m[92m   Compiling[0m vm-core v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/core)
+[1m[92m   Compiling[0m vm-library v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/library)
+[1m[92m   Compiling[0m vm-jobs v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/jobs)
+[1m[92m   Compiling[0m vm-media v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/media)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 3.50s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-core/4efaef8263158be1/out/vm_core-4efaef8263158be1)
+
+running 21 tests
+test canvas::tests::contain_960x720_has_160px_bars ... ok
+test canvas::tests::cover_crops ... ok
+test canvas::tests::default_tiers ... ok
+test canvas::tests::native_16x9_not_restretched ... ok
+test canvas::tests::rotation_swaps ... ok
+test canvas::tests::stretch_960x720_to_1280x720 ... ok
+test edit::tests::invalid_edit_keeps_project ... ok
+test edit::tests::locked_segments_protected ... ok
+test edit::tests::edits_undo_back_to_original ... ok
+test frame::tests::cfr_and_vfr ... ok
+test plan::tests::cumulative_rounding_not_per_segment ... ok
+test plan::tests::variant_7_15_is_29s ... ok
+test plan::tests::manual_sample_matches_expected ... ok
+test project::tests::parse_sample_and_roundtrip ... ok
+test rational::tests::overflow_detected ... ok
+test project::tests::rejects_bad ... ok
+test project::tests::unknown_fields_and_big_pts_preserved ... ok
+test rational::tests::basic ... ok
+test template::tests::kills18_matches_expected ... ok
+test template::tests::no_anchor_is_pending_not_invented ... ok
+test template::tests::locked_kept_and_missing_reported ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-jobs/9b87d5391efea0bc/out/vm_jobs-9b87d5391efea0bc)
+
+running 1 test
+test tests::lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-library/cb52193647b82592/out/vm_library-cb52193647b82592)
+
+running 10 tests
+test aclos::tests::decrypt_and_parse_synthetic ... ok
+test mapping::tests::names ... ok
+test paths::tests::normcase ... ok
+test scan::tests::diff_scan_offline_rename_replace ... ok
+test scan::tests::name_kills_boundaries ... ok
+test search::tests::data04_terms ... ok
+test fileops::tests::data05_fileops ... ok
+test search::tests::paging_stable_and_relocate ... ok
+test db::tests::create_reopen_and_interrupted_migration ... ok
+test legacy::tests::data01_manifest_twice_and_config ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+[1m[92m     Running[0m tests/match01.rs (target/debug/build/vm-library/22ffcd3bc99b8eb5/out/match01-22ffcd3bc99b8eb5)
+
+running 1 test
+test match01_sequential_events ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-media/9591d6fa1103debd/out/vm_media-9591d6fa1103debd)
+
+running 2 tests
+test compile::tests::graph_shape ... ok
+test export::tests::commit_never_overwrites ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m vm_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m vm_jobs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m vm_library
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m vm_media
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
