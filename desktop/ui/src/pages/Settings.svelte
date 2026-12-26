@@ -1,5 +1,6 @@
 <script lang="ts">
   // 设置：录像目录、旧版迁移（预检 → 确认）、对局来源状态、编码器能力、账号别名、存储与缓存、关于。
+  import { onMount } from 'svelte';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
   import { api, hint } from '../lib/api';
   import { app } from '../lib/state.svelte';
@@ -22,7 +23,7 @@
     report = await api.encoderReport(false).catch(() => null);
     info = await api.appInfo().catch(() => null);
   }
-  $effect(() => { void refresh(); });
+  onMount(() => { void refresh(); });
 
   async function addDir(kind: string) {
     const d = await openDialog({ directory: true, title: kind === 'replay_dir' ? '选择对局回放目录' : '选择录像目录' });

@@ -1,5 +1,6 @@
 <script lang="ts">
   // 导出：左 60% 最终画面（按渲染计划的画幅摆放），右侧配置。提交后冻结参数，防重复点击。
+  import { untrack } from 'svelte';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
   import { api, hint, thumbUrl } from '../lib/api';
   import { app } from '../lib/state.svelte';
@@ -37,7 +38,7 @@
       err = hint(e);
     }
   }
-  $effect(() => { req; void load(); });
+  $effect(() => { req; untrack(() => void load()); });
   $effect(() => { void api.encoderReport(false).then((r) => (report = r)); });
 
   async function pickDir() {

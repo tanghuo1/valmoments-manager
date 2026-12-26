@@ -84,6 +84,10 @@ function Suite-Preflight {
     $enc = (& $ff -hide_banner -encoders 2>&1) -join "`n"
     $e = @('h264_nvenc', 'h264_amf', 'h264_mf', 'libx264', 'aac') | ForEach-Object { "$_=" + ($enc -match "\s$_\s") }
     Add-Case 'PRE.ffmpeg.encoders' 'PASS' '列出编码器' ($e -join ' ')
+    $tlog = Join-Path $Out 'pre.ffmpeg.testsrc.log'
+    & $ff -hide_banner -y -filter_complex 'testsrc2=size=320x240:rate=30:duration=1,format=yuv420p' -c:v libx264 -preset veryfast -f mp4 (Join-Path $Out 'pre-x264.mp4') *>&1 | Out-File -Encoding utf8 $tlog
+    $ok = $LASTEXITCODE -eq 0
+    Add-Case 'PRE.ffmpeg.x264_trial' ($(if ($ok) { 'PASS' } else { 'FAIL' })) '随包 ffmpeg 能用 testsrc2 + libx264 试编码' "exit=$LASTEXITCODE" 'pre.ffmpeg.testsrc.log'
   } else {
     Add-Case 'PRE.ffmpeg' 'BLOCKED' 'desktop/ffmpeg-bin 下有 ffmpeg.exe/ffprobe.exe' '缺失' '' '先运行 tools/ffmpeg/build_ffmpeg_win.sh 或下载 CI 产物 ffmpeg-win' 'environment'
   }
@@ -171,7 +175,7 @@ function Sample-Group([int]$rootPid, [string]$profileDir, [int]$seconds) {
       $commit += $p.PrivateMemorySize64
       $cpu += $p.TotalProcessorTime.TotalSeconds
     }
-    $samples += [ordered]@{ t = ((Get-Date) - $t0).TotalSeconds; procs = @($grp).Count; private_bytes = $ws; commit_bytes = $commit; cpu_seconds = $cpu }
+    $samples += [pscustomobject]@{ t = ((Get-Date) - $t0).TotalSeconds; procs = @($grp).Count; private_bytes = $ws; commit_bytes = $commit; cpu_seconds = $cpu }
     Start-Sleep -Milliseconds 1000
   }
   $first = $samples[0]; $last = $samples[-1]

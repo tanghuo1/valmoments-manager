@@ -129,3 +129,46 @@ jobs:
             desktop/dist/
             desktop/artifacts/verify/
           retention-days: 30
+
+  # 新旧版同机对照：CI 一次性 Windows 虚拟机即隔离环境（旧版无法隔离 AppData，不能在日常机器上跑）
+  compare:
+    needs: windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-windows
+          path: new
+      - name: 下载旧版 v0.26
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.26 -R ${{ github.repository }} -p "*.exe" -D old
+      - name: 安装两版
+        run: |
+          $o = Get-ChildItem old\*.exe | Select-Object -First 1
+          Start-Process $o.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=C:\vmold' -Wait
+          $n = Get-ChildItem new -Recurse -Filter '*setup.exe' | Select-Object -First 1
+          Start-Process $n.FullName -ArgumentList '/S', '/D=C:\vmnew' -Wait
+          Start-Sleep 5
+          New-Item -ItemType Directory -Force cmp | Out-Null
+          foreach ($d in 'C:\vmold', 'C:\vmnew') { $s = (Get-ChildItem $d -Recurse -File | Measure-Object Length -Sum).Sum; "{0} {1}" -f $d, $s | Tee-Object -Append cmp/sizes.txt }
+          "installer_old {0}" -f $o.Length | Tee-Object -Append cmp/sizes.txt
+          "installer_new {0}" -f $n.Length | Tee-Object -Append cmp/sizes.txt
+      - name: 旧版采样
+        run: |
+          $exe = Get-ChildItem C:\vmold -Filter 'ValMoments.exe' -Recurse | Select-Object -First 1
+          ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label old -Out cmp -Runs 3 -IdleSeconds 60
+      - name: 新版采样
+        run: |
+          $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
+          New-Item -ItemType Directory -Force C:\vmprofile | Out-Null
+          ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label new -Out cmp -Runs 3 -IdleSeconds 60 -ProfileDir C:\vmprofile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: cmp/

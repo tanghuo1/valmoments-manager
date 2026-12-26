@@ -1,6 +1,6 @@
 <script lang="ts">
   // 首页：素材库快剪。左 41% 素材（两列卡片/紧凑列表，虚拟滚动），右 59% 原片信息、预览、播放控制、区间、画幅；底栏选片篮。
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
   import { api, hint, onLibrary, thumbUrl } from '../lib/api';
   import { app } from '../lib/state.svelte';
@@ -114,7 +114,7 @@
 
   $effect(() => {
     app.search; category; sort; days; matchKey;
-    void reload();
+    untrack(() => void reload()); // reload 读写 items，必须脱离依赖追踪，否则形成更新循环
   });
 
   onMount(() => {

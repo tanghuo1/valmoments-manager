@@ -95,7 +95,12 @@ fn main() {
             let sorts = ["new", "old", "kills", "long", "big"];
             let mut ms = Vec::new();
             for i in 0..50 {
-                let q = vm_library::search::Query { text: qs[i % qs.len()].into(), sort: Some(sorts[i % 5].into()), limit: 60, ..Default::default() };
+                let q = vm_library::search::Query {
+                    text: qs[i % qs.len()].into(),
+                    sort: Some(sorts[i % 5].into()),
+                    limit: 60,
+                    ..Default::default()
+                };
                 let t = std::time::Instant::now();
                 let r = vm_library::search::search(&idx, 1, &q, &[]);
                 ms.push(t.elapsed().as_secs_f64() * 1000.0);
@@ -109,7 +114,11 @@ fn main() {
             std::fs::create_dir_all(&out).unwrap();
             std::fs::write(out.join("search10k.json"), serde_json::to_string_pretty(&v).unwrap()).unwrap();
             println!("search10k P50 {p50:.2} ms P95 {p95:.2} ms");
-            if p95 <= 100.0 { 0 } else { 1 }
+            if p95 <= 100.0 {
+                0
+            } else {
+                1
+            }
         }
         "media" => {
             let work = PathBuf::from(&args[2]);
@@ -140,7 +149,24 @@ fn main() {
                 .and_then(|n| vm_media::encoders::ALL.into_iter().find(|e| e.ffmpeg_name() == n))
             {
                 Some(e) => e,
-                None => rep_enc.best(false).expect("没有可用编码器"),
+                None => match rep_enc.best(false) {
+                    Some(e) => e,
+                    None => {
+                        for r in &rep_enc.results {
+                            eprintln!("编码器 {} 可用={} 解码={} 错误={}", r.encoder.ffmpeg_name(), r.available, r.decoded_ok, r.error);
+                        }
+                        let mut rep = report::Report::default();
+                        rep.check(
+                            "VM-22.encoder_probe_ran",
+                            false,
+                            "至少一个编码器可用",
+                            format!("{:?}", rep_enc.results.iter().map(|r| (r.encoder.ffmpeg_name(), r.error.clone())).collect::<Vec<_>>()),
+                            "",
+                        );
+                        rep.write(&res, "media", env_json(&tools)).unwrap();
+                        std::process::exit(1);
+                    }
+                },
             };
             println!("编码器：{}", encoder.ffmpeg_name());
             let ctx = media::Ctx { tools, dir, out, encoder };
