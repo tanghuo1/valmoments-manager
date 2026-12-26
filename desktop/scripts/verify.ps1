@@ -338,5 +338,8 @@ $summary = [ordered]@{
   cases = $Cases
 }
 $summary | ConvertTo-Json -Depth 6 | Out-File -Encoding utf8 (Join-Path $Out 'summary.json')
+# 只保留日志与结果：删掉测试资料里的 WebView2 缓存和测试库（体积大，且不是证据）
+Get-ChildItem -Path $Out -Recurse -Directory -Filter 'webview' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path $Out -Recurse -File -Include 'library.sqlite*', '*.mp4' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 Write-Host "结果：$Out  exit=$exit（PASS $($summary.counts.pass) / FAIL $fail / BLOCKED $block / NOT_RUN $notrun）"
 exit $exit

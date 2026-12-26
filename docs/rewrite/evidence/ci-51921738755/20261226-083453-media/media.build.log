@@ -1,0 +1,5 @@
+   Compiling vm-core v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\core)
+   Compiling vm-library v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\library)
+   Compiling vm-media v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\media)
+   Compiling vmtest v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\tools\vmtest)
+    Finished `release` profile [optimized] target(s) in 18.54s

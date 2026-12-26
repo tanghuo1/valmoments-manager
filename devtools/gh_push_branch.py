@@ -46,7 +46,12 @@ def main():
     base_tree = req('GET', API + '/git/commits/' + head)['tree']['sha']
     existing = {e['path']: e['sha'] for e in req('GET', API + '/git/trees/%s?recursive=1' % base_tree)['tree'] if e['type'] == 'blob'}
     tree, n_up = [], 0
-    for rel in files(root):
+    local = set(files(root))
+    # 删除：仅限本脚本管理的新目录（desktop/、docs/rewrite/），本地已不存在的文件
+    for path in existing:
+        if path.startswith(('desktop/', 'docs/rewrite/')) and path not in local:
+            tree.append({'path': path, 'mode': '100644', 'type': 'blob', 'sha': None})
+    for rel in local:
         content = open(os.path.join(root, rel), 'rb').read()
         mode = '100755' if rel.endswith(('.sh',)) else '100644'
         s = git_sha(content)

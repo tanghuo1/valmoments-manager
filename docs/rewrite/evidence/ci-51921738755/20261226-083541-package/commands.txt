@@ -1,0 +1,1 @@
+pkg.build	pnpm dlx @tauri-apps/cli@2 build --config src-tauri/tauri.conf.json	exit=0	143s

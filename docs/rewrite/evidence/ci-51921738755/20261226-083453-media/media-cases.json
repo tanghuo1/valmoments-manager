@@ -1,0 +1,171 @@
+{
+  "blocked": 0,
+  "cases": [
+    {
+      "actual": "960×720 60/1 33.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "960×720 60fps 33s 音轨=true",
+      "id": "SRC-a",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1440×1080 60/1 27.000s 音轨=true tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "1440×1080 60fps 27s 音轨=true",
+      "id": "SRC-b",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1920×1080 60/1 42.000s 音轨=false tb=1/15360",
+      "evidence": "media-cases.json",
+      "expected": "1920×1080 60fps 42s 音轨=false",
+      "id": "SRC-c",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1440000",
+      "evidence": "media-cases.json",
+      "expected": "1440000",
+      "id": "MED-03.audio_frames_pre_encode",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "528000 个，全零=true",
+      "evidence": "media-cases.json",
+      "expected": "末段 528000 个采样全部为 0",
+      "id": "MED-03.silence_frames",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1280×720 SAR 1:1 DAR 16:9 h264 yuv420p 1800 帧 aac 48000Hz 2ch 问题=[]",
+      "evidence": "media-cases.json",
+      "expected": "1280×720 SAR1:1 h264 yuv420p 1800 帧 aac 48k 2ch",
+      "id": "MED-03.output_stream",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1800 帧，错 0 ",
+      "evidence": "media-cases.json",
+      "expected": "1800 帧片号与源帧号全对（含 0/599/600/1139/1140/1799）",
+      "id": "MED-03.every_frame_source",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "[0, 600, 1140]",
+      "evidence": "media-cases.json",
+      "expected": "[0,600,1140]",
+      "id": "MED-03.cut_indices",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1.3308（354×266）",
+      "evidence": "media-cases.json",
+      "expected": "4:3 → 16:9 真实拉伸，圆横纵比 1.333±2%",
+      "id": "MED-01.stretch_circle_ratio",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "1.0000",
+      "evidence": "media-cases.json",
+      "expected": "原生 16:9 圆仍圆 1.0±2%",
+      "id": "MED-01.native169_not_restretched",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "已逐段采样",
+      "evidence": "media-cases.json",
+      "expected": "三段四角标记齐全",
+      "id": "MED-01.four_corners",
+      "kind": "automated",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "ffmpeg 退出码 Some(-22)：[AVFormatContext @ 000001ff16503040] Requested output format 's16le' is not known.\r\n[out#0 @ 000001ff14981d40] Error initializing the muxer for pipe:1: Invalid argument\r\nError opening output file pipe:1.\r\nError opening output files: Invalid argument\r\n",
+      "evidence": "",
+      "expected": "完整执行",
+      "id": "MEDIA.run",
+      "kind": "automated",
+      "reason": "",
+      "status": "FAIL"
+    }
+  ],
+  "environment": {
+    "arch": "x86_64",
+    "encoder": "libx264",
+    "encoders": {
+      "results": [
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "nvenc",
+          "error": "ffmpeg 退出码 Some(-1)：[h264_nvenc @ 000002129f4fbc40] Cannot load nvcuda.dll\r\n[vost#0:0/h264_nvenc @ 000002129f4fb800] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r\n[fc#0 @ 000002129f395b40] Error sending frames to consumers: Operation not permitted",
+          "millis": 535
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "amf",
+          "error": "ffmpeg 退出码 Some(-1313558101)：[h264_amf @ 00000216170dadc0] DLL amfrt64.dll failed to open\r\n[vost#0:0/h264_amf @ 00000216170da540] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r\n[fc#0 @ 0000021618885a80] Error sending frames to consumers: Unknown er",
+          "millis": 521
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "qsv",
+          "error": "ffmpeg 退出码 Some(-1129203192)：[vost#0:0 @ 0000026ec324a400] Unknown encoder 'h264_qsv'\r\n[vost#0:0 @ 0000026ec324a400] Error selecting an encoder\r\nError opening output file D:\\a\\valmoments-manager\\valmoments-manager\\desktop\\artifacts\\verify\\20261226-083453-media\\media work 测试\\导出 成片\\enc-test-h264_qsv.m",
+          "millis": 20
+        },
+        {
+          "available": false,
+          "decoded_ok": false,
+          "encoder": "mf",
+          "error": "ffmpeg 退出码 Some(-40)：[h264_mf @ 000001c61073a7c0] could not find any MFT for the given media type\r\n[h264_mf @ 000001c61073a7c0] could not create MFT\r\n[vost#0:0/h264_mf @ 000001c61073a3c0] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\r\n[fc#0 @ 00000",
+          "millis": 521
+        },
+        {
+          "available": true,
+          "decoded_ok": true,
+          "encoder": "x264",
+          "error": "",
+          "millis": 120
+        }
+      ],
+      "tool_version": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    "export_timings": [
+      {
+        "duration_sec": 30.0,
+        "millis": 6673,
+        "name": "手动 30 秒"
+      }
+    ],
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+    "os": "windows",
+    "seconds": 12,
+    "vmtest": "0.1.0"
+  },
+  "failed": 1,
+  "passed": 11,
+  "suite": "media"
+}

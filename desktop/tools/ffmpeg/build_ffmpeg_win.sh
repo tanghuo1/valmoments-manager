@@ -32,7 +32,7 @@ cd ffmpeg
   --disable-ffplay --enable-ffprobe --enable-ffmpeg \
   --enable-protocol=file,pipe \
   --enable-demuxer=mov,matroska,webm_dash_manifest,h264,hevc,aac,mp3,wav,rawvideo,flv,avi \
-  --enable-muxer=mp4,mov,null,wav,rawvideo,s16le,image2,mjpeg \
+  --enable-muxer=mp4,mov,null,wav,rawvideo,pcm_s16le,image2,mjpeg \
   --enable-decoder=h264,hevc,mpeg4,vp9,aac,mp3,opus,pcm_s16le,pcm_f32le,rawvideo,mjpeg \
   --enable-encoder=aac,mjpeg,rawvideo,pcm_s16le,libx264,wrapped_avframe \
   --enable-parser=h264,hevc,aac,mpegaudio,vp9,opus,mjpeg \

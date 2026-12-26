@@ -1,0 +1,620 @@
+{
+  "correct": 50,
+  "kind": "PLAY-01 诊断（帧回调计时 + 画布读条码核对）",
+  "measured": 50,
+  "media_stats": {
+    "bytes": 65745296,
+    "max_chunk": 1764255,
+    "requests": 51,
+    "status_200": 0,
+    "status_206": 51,
+    "status_416": 0
+  },
+  "p50_ms": 30.5,
+  "p95_ms": 37.3,
+  "planned": 50,
+  "samples": [
+    {
+      "clip": "bench-d.mp4",
+      "code": {
+        "frame": 0,
+        "id": "d"
+      },
+      "correct": true,
+      "expect": "d",
+      "media_time": 0,
+      "ms": 36.3,
+      "round": 0
+    },
+    {
+      "clip": "bench-e.mp4",
+      "code": {
+        "frame": 0,
+        "id": "e"
+      },
+      "correct": true,
+      "expect": "e",
+      "media_time": 0,
+      "ms": 27.4,
+      "round": 0
+    },
+    {
+      "clip": "bench-f.mp4",
+      "code": {
+        "frame": 0,
+        "id": "f"
+      },
+      "correct": true,
+      "expect": "f",
+      "media_time": 0,
+      "ms": 30.5,
+      "round": 0
+    },
+    {
+      "clip": "bench-g.mp4",
+      "code": {
+        "frame": 0,
+        "id": "g"
+      },
+      "correct": true,
+      "expect": "g",
+      "media_time": 0,
+      "ms": 24.1,
+      "round": 0
+    },
+    {
+      "clip": "bench-h.mp4",
+      "code": {
+        "frame": 0,
+        "id": "h"
+      },
+      "correct": true,
+      "expect": "h",
+      "media_time": 0,
+      "ms": 33.4,
+      "round": 0
+    },
+    {
+      "clip": "bench-i.mp4",
+      "code": {
+        "frame": 0,
+        "id": "i"
+      },
+      "correct": true,
+      "expect": "i",
+      "media_time": 0,
+      "ms": 28,
+      "round": 0
+    },
+    {
+      "clip": "bench-j.mp4",
+      "code": {
+        "frame": 0,
+        "id": "j"
+      },
+      "correct": true,
+      "expect": "j",
+      "media_time": 0,
+      "ms": 32.8,
+      "round": 0
+    },
+    {
+      "clip": "bench-k.mp4",
+      "code": {
+        "frame": 0,
+        "id": "k"
+      },
+      "correct": true,
+      "expect": "k",
+      "media_time": 0,
+      "ms": 28.7,
+      "round": 0
+    },
+    {
+      "clip": "bench-l.mp4",
+      "code": {
+        "frame": 0,
+        "id": "l"
+      },
+      "correct": true,
+      "expect": "l",
+      "media_time": 0,
+      "ms": 36.3,
+      "round": 0
+    },
+    {
+      "clip": "bench-m.mp4",
+      "code": {
+        "frame": 0,
+        "id": "m"
+      },
+      "correct": true,
+      "expect": "m",
+      "media_time": 0,
+      "ms": 28.8,
+      "round": 0
+    },
+    {
+      "clip": "bench-d.mp4",
+      "code": {
+        "frame": 0,
+        "id": "d"
+      },
+      "correct": true,
+      "expect": "d",
+      "media_time": 0,
+      "ms": 33.1,
+      "round": 1
+    },
+    {
+      "clip": "bench-e.mp4",
+      "code": {
+        "frame": 0,
+        "id": "e"
+      },
+      "correct": true,
+      "expect": "e",
+      "media_time": 0,
+      "ms": 27.6,
+      "round": 1
+    },
+    {
+      "clip": "bench-f.mp4",
+      "code": {
+        "frame": 0,
+        "id": "f"
+      },
+      "correct": true,
+      "expect": "f",
+      "media_time": 0,
+      "ms": 30.5,
+      "round": 1
+    },
+    {
+      "clip": "bench-g.mp4",
+      "code": {
+        "frame": 0,
+        "id": "g"
+      },
+      "correct": true,
+      "expect": "g",
+      "media_time": 0,
+      "ms": 25,
+      "round": 1
+    },
+    {
+      "clip": "bench-h.mp4",
+      "code": {
+        "frame": 0,
+        "id": "h"
+      },
+      "correct": true,
+      "expect": "h",
+      "media_time": 0,
+      "ms": 32.8,
+      "round": 1
+    },
+    {
+      "clip": "bench-i.mp4",
+      "code": {
+        "frame": 0,
+        "id": "i"
+      },
+      "correct": true,
+      "expect": "i",
+      "media_time": 0,
+      "ms": 26.9,
+      "round": 1
+    },
+    {
+      "clip": "bench-j.mp4",
+      "code": {
+        "frame": 0,
+        "id": "j"
+      },
+      "correct": true,
+      "expect": "j",
+      "media_time": 0,
+      "ms": 37.7,
+      "round": 1
+    },
+    {
+      "clip": "bench-k.mp4",
+      "code": {
+        "frame": 0,
+        "id": "k"
+      },
+      "correct": true,
+      "expect": "k",
+      "media_time": 0,
+      "ms": 28.2,
+      "round": 1
+    },
+    {
+      "clip": "bench-l.mp4",
+      "code": {
+        "frame": 0,
+        "id": "l"
+      },
+      "correct": true,
+      "expect": "l",
+      "media_time": 0,
+      "ms": 37.3,
+      "round": 1
+    },
+    {
+      "clip": "bench-m.mp4",
+      "code": {
+        "frame": 0,
+        "id": "m"
+      },
+      "correct": true,
+      "expect": "m",
+      "media_time": 0,
+      "ms": 28.5,
+      "round": 1
+    },
+    {
+      "clip": "bench-d.mp4",
+      "code": {
+        "frame": 0,
+        "id": "d"
+      },
+      "correct": true,
+      "expect": "d",
+      "media_time": 0,
+      "ms": 34.6,
+      "round": 2
+    },
+    {
+      "clip": "bench-e.mp4",
+      "code": {
+        "frame": 0,
+        "id": "e"
+      },
+      "correct": true,
+      "expect": "e",
+      "media_time": 0,
+      "ms": 26.6,
+      "round": 2
+    },
+    {
+      "clip": "bench-f.mp4",
+      "code": {
+        "frame": 0,
+        "id": "f"
+      },
+      "correct": true,
+      "expect": "f",
+      "media_time": 0,
+      "ms": 30.4,
+      "round": 2
+    },
+    {
+      "clip": "bench-g.mp4",
+      "code": {
+        "frame": 0,
+        "id": "g"
+      },
+      "correct": true,
+      "expect": "g",
+      "media_time": 0,
+      "ms": 26.5,
+      "round": 2
+    },
+    {
+      "clip": "bench-h.mp4",
+      "code": {
+        "frame": 0,
+        "id": "h"
+      },
+      "correct": true,
+      "expect": "h",
+      "media_time": 0,
+      "ms": 32.9,
+      "round": 2
+    },
+    {
+      "clip": "bench-i.mp4",
+      "code": {
+        "frame": 0,
+        "id": "i"
+      },
+      "correct": true,
+      "expect": "i",
+      "media_time": 0,
+      "ms": 27.6,
+      "round": 2
+    },
+    {
+      "clip": "bench-j.mp4",
+      "code": {
+        "frame": 0,
+        "id": "j"
+      },
+      "correct": true,
+      "expect": "j",
+      "media_time": 0,
+      "ms": 37.5,
+      "round": 2
+    },
+    {
+      "clip": "bench-k.mp4",
+      "code": {
+        "frame": 0,
+        "id": "k"
+      },
+      "correct": true,
+      "expect": "k",
+      "media_time": 0,
+      "ms": 28.6,
+      "round": 2
+    },
+    {
+      "clip": "bench-l.mp4",
+      "code": {
+        "frame": 0,
+        "id": "l"
+      },
+      "correct": true,
+      "expect": "l",
+      "media_time": 0,
+      "ms": 36.9,
+      "round": 2
+    },
+    {
+      "clip": "bench-m.mp4",
+      "code": {
+        "frame": 0,
+        "id": "m"
+      },
+      "correct": true,
+      "expect": "m",
+      "media_time": 0,
+      "ms": 28.3,
+      "round": 2
+    },
+    {
+      "clip": "bench-d.mp4",
+      "code": {
+        "frame": 0,
+        "id": "d"
+      },
+      "correct": true,
+      "expect": "d",
+      "media_time": 0,
+      "ms": 33.2,
+      "round": 3
+    },
+    {
+      "clip": "bench-e.mp4",
+      "code": {
+        "frame": 0,
+        "id": "e"
+      },
+      "correct": true,
+      "expect": "e",
+      "media_time": 0,
+      "ms": 26.8,
+      "round": 3
+    },
+    {
+      "clip": "bench-f.mp4",
+      "code": {
+        "frame": 0,
+        "id": "f"
+      },
+      "correct": true,
+      "expect": "f",
+      "media_time": 0,
+      "ms": 31,
+      "round": 3
+    },
+    {
+      "clip": "bench-g.mp4",
+      "code": {
+        "frame": 0,
+        "id": "g"
+      },
+      "correct": true,
+      "expect": "g",
+      "media_time": 0,
+      "ms": 25.8,
+      "round": 3
+    },
+    {
+      "clip": "bench-h.mp4",
+      "code": {
+        "frame": 0,
+        "id": "h"
+      },
+      "correct": true,
+      "expect": "h",
+      "media_time": 0,
+      "ms": 33.9,
+      "round": 3
+    },
+    {
+      "clip": "bench-i.mp4",
+      "code": {
+        "frame": 0,
+        "id": "i"
+      },
+      "correct": true,
+      "expect": "i",
+      "media_time": 0,
+      "ms": 27.5,
+      "round": 3
+    },
+    {
+      "clip": "bench-j.mp4",
+      "code": {
+        "frame": 0,
+        "id": "j"
+      },
+      "correct": true,
+      "expect": "j",
+      "media_time": 0,
+      "ms": 34.9,
+      "round": 3
+    },
+    {
+      "clip": "bench-k.mp4",
+      "code": {
+        "frame": 0,
+        "id": "k"
+      },
+      "correct": true,
+      "expect": "k",
+      "media_time": 0,
+      "ms": 27.3,
+      "round": 3
+    },
+    {
+      "clip": "bench-l.mp4",
+      "code": {
+        "frame": 0,
+        "id": "l"
+      },
+      "correct": true,
+      "expect": "l",
+      "media_time": 0,
+      "ms": 32.8,
+      "round": 3
+    },
+    {
+      "clip": "bench-m.mp4",
+      "code": {
+        "frame": 0,
+        "id": "m"
+      },
+      "correct": true,
+      "expect": "m",
+      "media_time": 0,
+      "ms": 28.5,
+      "round": 3
+    },
+    {
+      "clip": "bench-d.mp4",
+      "code": {
+        "frame": 0,
+        "id": "d"
+      },
+      "correct": true,
+      "expect": "d",
+      "media_time": 0,
+      "ms": 32.9,
+      "round": 4
+    },
+    {
+      "clip": "bench-e.mp4",
+      "code": {
+        "frame": 0,
+        "id": "e"
+      },
+      "correct": true,
+      "expect": "e",
+      "media_time": 0,
+      "ms": 26,
+      "round": 4
+    },
+    {
+      "clip": "bench-f.mp4",
+      "code": {
+        "frame": 0,
+        "id": "f"
+      },
+      "correct": true,
+      "expect": "f",
+      "media_time": 0,
+      "ms": 30.5,
+      "round": 4
+    },
+    {
+      "clip": "bench-g.mp4",
+      "code": {
+        "frame": 0,
+        "id": "g"
+      },
+      "correct": true,
+      "expect": "g",
+      "media_time": 0,
+      "ms": 30.5,
+      "round": 4
+    },
+    {
+      "clip": "bench-h.mp4",
+      "code": {
+        "frame": 0,
+        "id": "h"
+      },
+      "correct": true,
+      "expect": "h",
+      "media_time": 0,
+      "ms": 35.1,
+      "round": 4
+    },
+    {
+      "clip": "bench-i.mp4",
+      "code": {
+        "frame": 0,
+        "id": "i"
+      },
+      "correct": true,
+      "expect": "i",
+      "media_time": 0,
+      "ms": 27.4,
+      "round": 4
+    },
+    {
+      "clip": "bench-j.mp4",
+      "code": {
+        "frame": 0,
+        "id": "j"
+      },
+      "correct": true,
+      "expect": "j",
+      "media_time": 0,
+      "ms": 34.7,
+      "round": 4
+    },
+    {
+      "clip": "bench-k.mp4",
+      "code": {
+        "frame": 0,
+        "id": "k"
+      },
+      "correct": true,
+      "expect": "k",
+      "media_time": 0,
+      "ms": 28.2,
+      "round": 4
+    },
+    {
+      "clip": "bench-l.mp4",
+      "code": {
+        "frame": 0,
+        "id": "l"
+      },
+      "correct": true,
+      "expect": "l",
+      "media_time": 0,
+      "ms": 35.1,
+      "round": 4
+    },
+    {
+      "clip": "bench-m.mp4",
+      "code": {
+        "frame": 0,
+        "id": "m"
+      },
+      "correct": true,
+      "expect": "m",
+      "media_time": 0,
+      "ms": 30.5,
+      "round": 4
+    }
+  ],
+  "timeouts": 0,
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+}

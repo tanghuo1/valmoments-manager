@@ -1,0 +1,435 @@
+{
+  "peak_mib": 67.1,
+  "samples": [
+    {
+      "t": 2.4934253,
+      "procs": 7,
+      "private_bytes": 69713920.0,
+      "commit_bytes": 108077056,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 3.8696201,
+      "procs": 7,
+      "private_bytes": 69709824.0,
+      "commit_bytes": 108072960,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 5.2294031,
+      "procs": 7,
+      "private_bytes": 69718016.0,
+      "commit_bytes": 108085248,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 6.5842472,
+      "procs": 7,
+      "private_bytes": 69726208.0,
+      "commit_bytes": 108085248,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 7.9765148,
+      "procs": 7,
+      "private_bytes": 69726208.0,
+      "commit_bytes": 108085248,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 9.3388513,
+      "procs": 7,
+      "private_bytes": 69750784.0,
+      "commit_bytes": 108109824,
+      "cpu_seconds": 1.765625
+    },
+    {
+      "t": 10.7013569,
+      "procs": 7,
+      "private_bytes": 69775360.0,
+      "commit_bytes": 108130304,
+      "cpu_seconds": 1.78125
+    },
+    {
+      "t": 12.0609188,
+      "procs": 7,
+      "private_bytes": 69763072.0,
+      "commit_bytes": 108118016,
+      "cpu_seconds": 1.78125
+    },
+    {
+      "t": 13.4211092,
+      "procs": 7,
+      "private_bytes": 69763072.0,
+      "commit_bytes": 108118016,
+      "cpu_seconds": 1.78125
+    },
+    {
+      "t": 14.7849394,
+      "procs": 7,
+      "private_bytes": 69791744.0,
+      "commit_bytes": 108146688,
+      "cpu_seconds": 1.78125
+    },
+    {
+      "t": 16.1471646,
+      "procs": 7,
+      "private_bytes": 69775360.0,
+      "commit_bytes": 108146688,
+      "cpu_seconds": 1.828125
+    },
+    {
+      "t": 17.5075522,
+      "procs": 7,
+      "private_bytes": 70365184.0,
+      "commit_bytes": 109338624,
+      "cpu_seconds": 1.828125
+    },
+    {
+      "t": 18.8676424,
+      "procs": 7,
+      "private_bytes": 70246400.0,
+      "commit_bytes": 109338624,
+      "cpu_seconds": 1.828125
+    },
+    {
+      "t": 20.2270455,
+      "procs": 7,
+      "private_bytes": 70107136.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 21.5971338,
+      "procs": 7,
+      "private_bytes": 70078464.0,
+      "commit_bytes": 108523520,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 22.9523649,
+      "procs": 7,
+      "private_bytes": 69976064.0,
+      "commit_bytes": 108421120,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 24.3017122,
+      "procs": 7,
+      "private_bytes": 69963776.0,
+      "commit_bytes": 108408832,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 25.6576653,
+      "procs": 7,
+      "private_bytes": 70070272.0,
+      "commit_bytes": 108748800,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 27.0198198,
+      "procs": 7,
+      "private_bytes": 70057984.0,
+      "commit_bytes": 108748800,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 28.3807915,
+      "procs": 7,
+      "private_bytes": 70057984.0,
+      "commit_bytes": 108748800,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 29.7422992,
+      "procs": 7,
+      "private_bytes": 70070272.0,
+      "commit_bytes": 108761088,
+      "cpu_seconds": 1.9375
+    },
+    {
+      "t": 31.0955368,
+      "procs": 7,
+      "private_bytes": 70057984.0,
+      "commit_bytes": 108748800,
+      "cpu_seconds": 1.96875
+    },
+    {
+      "t": 32.4532936,
+      "procs": 7,
+      "private_bytes": 70037504.0,
+      "commit_bytes": 108711936,
+      "cpu_seconds": 1.96875
+    },
+    {
+      "t": 33.8023924,
+      "procs": 7,
+      "private_bytes": 70037504.0,
+      "commit_bytes": 108711936,
+      "cpu_seconds": 1.96875
+    },
+    {
+      "t": 35.1677425,
+      "procs": 7,
+      "private_bytes": 70037504.0,
+      "commit_bytes": 108711936,
+      "cpu_seconds": 2.015625
+    },
+    {
+      "t": 36.5220077,
+      "procs": 7,
+      "private_bytes": 70045696.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.015625
+    },
+    {
+      "t": 37.875943,
+      "procs": 7,
+      "private_bytes": 70045696.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.015625
+    },
+    {
+      "t": 39.2336522,
+      "procs": 7,
+      "private_bytes": 70045696.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.015625
+    },
+    {
+      "t": 40.5846263,
+      "procs": 7,
+      "private_bytes": 70049792.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.03125
+    },
+    {
+      "t": 41.9399029,
+      "procs": 7,
+      "private_bytes": 70049792.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.03125
+    },
+    {
+      "t": 43.3132503,
+      "procs": 7,
+      "private_bytes": 70049792.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.03125
+    },
+    {
+      "t": 44.6652717,
+      "procs": 7,
+      "private_bytes": 70049792.0,
+      "commit_bytes": 108720128,
+      "cpu_seconds": 2.03125
+    },
+    {
+      "t": 46.0259496,
+      "procs": 7,
+      "private_bytes": 69959680.0,
+      "commit_bytes": 108535808,
+      "cpu_seconds": 2.046875
+    },
+    {
+      "t": 47.3799433,
+      "procs": 7,
+      "private_bytes": 69898240.0,
+      "commit_bytes": 108400640,
+      "cpu_seconds": 2.0625
+    },
+    {
+      "t": 48.7434132,
+      "procs": 7,
+      "private_bytes": 69898240.0,
+      "commit_bytes": 108400640,
+      "cpu_seconds": 2.0625
+    },
+    {
+      "t": 50.1001463,
+      "procs": 7,
+      "private_bytes": 67772416.0,
+      "commit_bytes": 105988096,
+      "cpu_seconds": 2.109375
+    },
+    {
+      "t": 51.4517715,
+      "procs": 7,
+      "private_bytes": 67661824.0,
+      "commit_bytes": 105906176,
+      "cpu_seconds": 2.109375
+    },
+    {
+      "t": 52.8031325,
+      "procs": 7,
+      "private_bytes": 67645440.0,
+      "commit_bytes": 105877504,
+      "cpu_seconds": 2.109375
+    },
+    {
+      "t": 54.1605353,
+      "procs": 7,
+      "private_bytes": 68268032.0,
+      "commit_bytes": 106541056,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 55.5116568,
+      "procs": 7,
+      "private_bytes": 68194304.0,
+      "commit_bytes": 106459136,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 56.8651669,
+      "procs": 7,
+      "private_bytes": 68194304.0,
+      "commit_bytes": 106459136,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 58.2164346,
+      "procs": 7,
+      "private_bytes": 68227072.0,
+      "commit_bytes": 106401792,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 59.569352,
+      "procs": 7,
+      "private_bytes": 68149248.0,
+      "commit_bytes": 106319872,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 60.9277246,
+      "procs": 7,
+      "private_bytes": 68153344.0,
+      "commit_bytes": 106323968,
+      "cpu_seconds": 2.125
+    },
+    {
+      "t": 62.2938511,
+      "procs": 7,
+      "private_bytes": 67809280.0,
+      "commit_bytes": 106024960,
+      "cpu_seconds": 2.15625
+    },
+    {
+      "t": 63.645662,
+      "procs": 7,
+      "private_bytes": 67682304.0,
+      "commit_bytes": 105897984,
+      "cpu_seconds": 2.15625
+    },
+    {
+      "t": 64.9964179,
+      "procs": 7,
+      "private_bytes": 67682304.0,
+      "commit_bytes": 105897984,
+      "cpu_seconds": 2.15625
+    },
+    {
+      "t": 66.3499965,
+      "procs": 7,
+      "private_bytes": 67670016.0,
+      "commit_bytes": 105885696,
+      "cpu_seconds": 2.203125
+    },
+    {
+      "t": 67.7045058,
+      "procs": 7,
+      "private_bytes": 67670016.0,
+      "commit_bytes": 105885696,
+      "cpu_seconds": 2.203125
+    },
+    {
+      "t": 69.0655136,
+      "procs": 7,
+      "private_bytes": 67670016.0,
+      "commit_bytes": 105885696,
+      "cpu_seconds": 2.203125
+    },
+    {
+      "t": 70.4153372,
+      "procs": 7,
+      "private_bytes": 67899392.0,
+      "commit_bytes": 105885696,
+      "cpu_seconds": 2.21875
+    },
+    {
+      "t": 71.7745412,
+      "procs": 7,
+      "private_bytes": 67796992.0,
+      "commit_bytes": 105783296,
+      "cpu_seconds": 2.21875
+    },
+    {
+      "t": 73.1350042,
+      "procs": 7,
+      "private_bytes": 67821568.0,
+      "commit_bytes": 105803776,
+      "cpu_seconds": 2.21875
+    },
+    {
+      "t": 74.4865279,
+      "procs": 7,
+      "private_bytes": 67989504.0,
+      "commit_bytes": 105988096,
+      "cpu_seconds": 2.234375
+    },
+    {
+      "t": 75.8370517,
+      "procs": 7,
+      "private_bytes": 67883008.0,
+      "commit_bytes": 105963520,
+      "cpu_seconds": 2.234375
+    },
+    {
+      "t": 77.1911193,
+      "procs": 7,
+      "private_bytes": 67862528.0,
+      "commit_bytes": 105943040,
+      "cpu_seconds": 2.234375
+    },
+    {
+      "t": 78.5425576,
+      "procs": 7,
+      "private_bytes": 67784704.0,
+      "commit_bytes": 105783296,
+      "cpu_seconds": 2.234375
+    },
+    {
+      "t": 79.8936827,
+      "procs": 7,
+      "private_bytes": 67870720.0,
+      "commit_bytes": 105934848,
+      "cpu_seconds": 2.234375
+    },
+    {
+      "t": 81.2520645,
+      "procs": 7,
+      "private_bytes": 67858432.0,
+      "commit_bytes": 105922560,
+      "cpu_seconds": 2.25
+    },
+    {
+      "t": 82.6053912,
+      "procs": 7,
+      "private_bytes": 66969600.0,
+      "commit_bytes": 104812544,
+      "cpu_seconds": 2.25
+    },
+    {
+      "t": 83.9564749,
+      "procs": 7,
+      "private_bytes": 66969600.0,
+      "commit_bytes": 104812544,
+      "cpu_seconds": 2.25
+    }
+  ],
+  "cpu_pct": 0.149,
+  "avg_mib": 65.8,
+  "max_procs": 7.0
+}

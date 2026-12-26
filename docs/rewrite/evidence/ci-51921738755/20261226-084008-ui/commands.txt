@@ -1,0 +1,1 @@
+ui.build	pnpm run build	exit=0	4s
