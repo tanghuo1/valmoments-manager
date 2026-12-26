@@ -1,0 +1,144 @@
+{
+  "run_id": "20261226-081130-media",
+  "commit": "1730b1dc272e6ad9de0e94cbccb7521a77e3ea82",
+  "dirty": false,
+  "suite": "Media",
+  "started": "2026-12-26T08:11:30.7334734+00:00",
+  "seconds": 21,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor                ",
+    "gpu": "Microsoft Hyper-V Video",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "automated_status": "FAIL",
+  "release_status": "HOLD",
+  "counts": {
+    "pass": 12,
+    "fail": 1,
+    "blocked": 0,
+    "not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.filters",
+      "status": "PASS",
+      "expected": "滤镜齐全：trim,atrim,setpts,asetpts,scale,setsar,pad,fps,aresample,anullsrc,apad,concat,tpad",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.encoders",
+      "status": "PASS",
+      "expected": "列出编码器",
+      "actual": "h264_nvenc=True h264_amf=True h264_mf=True libx264=True aac=True",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.x264_trial",
+      "status": "PASS",
+      "expected": "随包 ffmpeg 能用 testsrc2 + libx264 试编码",
+      "actual": "exit=0",
+      "evidence": "pre.ffmpeg.testsrc.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.profile",
+      "status": "PASS",
+      "expected": "独立测试资料目录可写",
+      "actual": "D:\\a\\valmoments-manager\\valmoments-manager\\desktop\\artifacts\\verify\\20261226-081130-media\\profile",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "VM-22.encoder_probe_ran",
+      "status": "FAIL",
+      "expected": "至少一个编码器可用",
+      "actual": "[(\"h264_nvenc\", \"ffmpeg 退出码 Some(-1)：[h264_nvenc @ 000002019bdabc40] Cannot load nvcuda.dll\\r\\n[vost#0:0/h264_nvenc @ 000002019bdab800] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 000002019d765b40] Error sending frames to consumers: Operation not permitted\"), (\"h264_amf\", \"ffmpeg 退出码 Some(-1313558101)：[h264_amf @ 000002073457adc0] DLL amfrt64.dll failed to open\\r\\n[vost#0:0/h264_amf @ 000002073457a540] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 00000207343f5a80] Error sending frames to consumers: Unknown er\"), (\"h264_qsv\", \"ffmpeg 退出码 Some(-1129203192)：[vost#0:0 @ 0000013ce8a0a400] Unknown encoder 'h264_qsv'\\r\\n[vost#0:0 @ 0000013ce8a0a400] Error selecting an encoder\\r\\nError opening output file D:\\\\a\\\\valmoments-manager\\\\valmoments-manager\\\\desktop\\\\artifacts\\\\verify\\\\20261226-081130-media\\\\media work 测试\\\\导出 成片\\\\enc-test-h264_qsv.m\"), (\"h264_mf\", \"ffmpeg 退出码 Some(-40)：[h264_mf @ 000001fb0280a7c0] could not find any MFT for the given media type\\r\\n[h264_mf @ 000001fb0280a7c0] could not create MFT\\r\\n[vost#0:0/h264_mf @ 000001fb0280a3c0] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 00000\"), (\"libx264\", \"解码确认失败：ffmpeg 退出码 Some(-1129203192)：[vost#0:0 @ 000002361184a240] Automatic encoder selection failed Default encoder for format null (codec wrapped_avframe) is probably disabled. Please choose an encoder manually.\\r\\n[vost#0:0 @ 000002361184a240] Error selecting an encoder\\r\\nError opening output file -.\\r\\nError opening output files: Encoder not found\\r\\n\")]",
+      "evidence": "media-cases.json",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "BENCH.query_10k",
+      "status": "PASS",
+      "expected": "万条索引 50 次查询 P95≤100 ms（检索层，不含界面）",
+      "actual": "P50 4.08 ms，P95 5.13 ms",
+      "evidence": "search10k.json",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}

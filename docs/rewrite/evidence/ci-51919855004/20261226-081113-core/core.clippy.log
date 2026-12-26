@@ -1,0 +1,227 @@
+    Updating crates.io index
+    Checking vm-core v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\core)
+    Checking vm-library v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\library)
+warning: this `map_or` can be simplified
+   --> crates\library\src\aclos.rs:297:36
+    |
+297 |                         let keep = by_id.get(&r.record_id).map_or(true, |o| o.revision <= r.revision);
+    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_none_or` instead
+    |
+297 -                         let keep = by_id.get(&r.record_id).map_or(true, |o| o.revision <= r.revision);
+297 +                         let keep = by_id.get(&r.record_id).is_none_or(|o| o.revision <= r.revision);
+    |
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+  --> crates\library\src\fileops.rs:51:18
+   |
+51 |         let row: Option<(String, i64, Option<String>, Option<String>, i64)> = c
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+   = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: this `map_or` can be simplified
+   --> crates\library\src\matchsync.rs:188:12
+    |
+188 |         if old.map_or(false, |o| o >= rec.revision) {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_some_and` instead
+    |
+188 -         if old.map_or(false, |o| o >= rec.revision) {
+188 +         if old.is_some_and(|o| o >= rec.revision) {
+    |
+
+warning: this `map_or` can be simplified
+  --> crates\library\src\scan.rs:52:5
+   |
+52 |     p.extension().and_then(|e| e.to_str()).map_or(false, |e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_some_and` instead
+   |
+52 -     p.extension().and_then(|e| e.to_str()).map_or(false, |e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+52 +     p.extension().and_then(|e| e.to_str()).is_some_and(|e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+   |
+
+warning: using `contains()` instead of `iter().any()` is more efficient
+  --> crates\library\src\scan.rs:72:25
+   |
+72 |     let has = |w: &str| toks.iter().any(|t| *t == w);
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `toks.contains(&w)`
+   |
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#manual_contains
+   = note: `#[warn(clippy::manual_contains)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates\library\src\scan.rs:147:23
+    |
+147 |         let existing: Option<(String, i64, i64, String, Option<String>, Option<String>)> = c
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+
+warning: this `map_or` can be simplified
+   --> crates\library\src\search.rs:240:12
+    |
+240 |         if c.time_ms.map_or(true, |t| t < start) {
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_none_or` instead
+    |
+240 -         if c.time_ms.map_or(true, |t| t < start) {
+240 +         if c.time_ms.is_none_or(|t| t < start) {
+    |
+
+warning: method `add` can be confused for the standard trait method `std::ops::Add::add`
+  --> crates\core\src\rational.rs:63:5
+   |
+63 | /     pub fn add(self, o: Rational) -> Result<Self, RationalError> {
+64 | |         let n = (self.num as i128) * (o.den as i128) + (o.num as i128) * (self.den as i128);
+65 | |         Self::from_i128(n, (self.den as i128) * (o.den as i128))
+66 | |     }
+   | |_____^
+   |
+   = help: consider implementing the trait `std::ops::Add` or choosing a less ambiguous method name
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+   = note: `#[warn(clippy::should_implement_trait)]` on by default
+
+warning: method `sub` can be confused for the standard trait method `std::ops::Sub::sub`
+  --> crates\core\src\rational.rs:67:5
+   |
+67 | /     pub fn sub(self, o: Rational) -> Result<Self, RationalError> {
+68 | |         self.add(Rational { num: -o.num, den: o.den })
+69 | |     }
+   | |_____^
+   |
+   = help: consider implementing the trait `std::ops::Sub` or choosing a less ambiguous method name
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+warning: method `mul` can be confused for the standard trait method `std::ops::Mul::mul`
+  --> crates\core\src\rational.rs:70:5
+   |
+70 | /     pub fn mul(self, o: Rational) -> Result<Self, RationalError> {
+71 | |         Self::from_i128((self.num as i128) * (o.num as i128), (self.den as i128) * (o.den as i128))
+72 | |     }
+   | |_____^
+   |
+   = help: consider implementing the trait `std::ops::Mul` or choosing a less ambiguous method name
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+warning: method `div` can be confused for the standard trait method `std::ops::Div::div`
+  --> crates\core\src\rational.rs:73:5
+   |
+73 | /     pub fn div(self, o: Rational) -> Result<Self, RationalError> {
+74 | |         if o.num == 0 {
+75 | |             return Err(RationalError::ZeroDenominator);
+...  |
+78 | |     }
+   | |_____^
+   |
+   = help: consider implementing the trait `std::ops::Div` or choosing a less ambiguous method name
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+warning: this `map_or` can be simplified
+   --> crates\core\src\template.rs:214:25
+    |
+214 |             .filter(|c| slot.required_kills.map_or(true, |k| c.kills == k))
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_none_or` instead
+    |
+214 -             .filter(|c| slot.required_kills.map_or(true, |k| c.kills == k))
+214 +             .filter(|c| slot.required_kills.is_none_or(|k| c.kills == k))
+    |
+
+warning: this `map_or` can be simplified
+   --> crates\core\src\template.rs:220:22
+    |
+220 |             let da = a.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_some_and` instead
+    |
+220 -             let da = a.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+220 +             let da = a.match_key.as_ref().is_some_and(|k| used_match.contains(k));
+    |
+
+warning: this `map_or` can be simplified
+   --> crates\core\src\template.rs:221:22
+    |
+221 |             let db = b.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_some_and` instead
+    |
+221 -             let db = b.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+221 +             let db = b.match_key.as_ref().is_some_and(|k| used_match.contains(k));
+    |
+
+warning: `vm-library` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p vm-library -- -D clippy::correctness` to apply 5 suggestions)
+warning: `vm-core` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p vm-core -- -D clippy::correctness` to apply 3 suggestions)
+    Checking vm-media v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\media)
+    Checking vm-jobs v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\jobs)
+warning: very complex type used. Consider factoring parts into `type` definitions
+   --> crates\jobs\src\lib.rs:123:15
+    |
+123 |     handlers: Mutex<HashMap<String, (Lane, Arc<dyn Handler>)>>,
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+    = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: this `map_or` can be simplified
+   --> crates\jobs\src\lib.rs:147:59
+    |
+147 |         let emit = force || j.snap.state.is_terminal() || j.last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
+    |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_none_or` instead
+    |
+147 -         let emit = force || j.snap.state.is_terminal() || j.last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
+147 +         let emit = force || j.snap.state.is_terminal() || j.last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(100));
+    |
+
+warning: `vm-jobs` (lib) generated 2 warnings (run `cargo clippy --fix --lib -p vm-jobs -- -D clippy::correctness` to apply 1 suggestion)
+warning: this `map_or` can be simplified
+  --> crates\media\src\verify.rs:46:17
+   |
+46 |                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+   = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_some_and` instead
+   |
+46 -                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+46 +                 s["side_data_list"].as_array().is_some_and(|l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   |
+
+warning: this `map_or` can be simplified
+  --> crates\media\src\verify.rs:46:83
+   |
+46 |                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   |                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+help: use `is_some_and` instead
+   |
+46 -                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+46 +                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().is_some_and(|x| x != 0)));
+   |
+
+warning: `vm-media` (lib) generated 2 warnings (run `cargo clippy --fix --lib -p vm-media -- -D clippy::correctness` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.93s

@@ -1,0 +1,23 @@
+{
+  "blocked": 0,
+  "cases": [
+    {
+      "actual": "[(\"h264_nvenc\", \"ffmpeg 退出码 Some(-1)：[h264_nvenc @ 000002019bdabc40] Cannot load nvcuda.dll\\r\\n[vost#0:0/h264_nvenc @ 000002019bdab800] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 000002019d765b40] Error sending frames to consumers: Operation not permitted\"), (\"h264_amf\", \"ffmpeg 退出码 Some(-1313558101)：[h264_amf @ 000002073457adc0] DLL amfrt64.dll failed to open\\r\\n[vost#0:0/h264_amf @ 000002073457a540] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 00000207343f5a80] Error sending frames to consumers: Unknown er\"), (\"h264_qsv\", \"ffmpeg 退出码 Some(-1129203192)：[vost#0:0 @ 0000013ce8a0a400] Unknown encoder 'h264_qsv'\\r\\n[vost#0:0 @ 0000013ce8a0a400] Error selecting an encoder\\r\\nError opening output file D:\\\\a\\\\valmoments-manager\\\\valmoments-manager\\\\desktop\\\\artifacts\\\\verify\\\\20261226-081130-media\\\\media work 测试\\\\导出 成片\\\\enc-test-h264_qsv.m\"), (\"h264_mf\", \"ffmpeg 退出码 Some(-40)：[h264_mf @ 000001fb0280a7c0] could not find any MFT for the given media type\\r\\n[h264_mf @ 000001fb0280a7c0] could not create MFT\\r\\n[vost#0:0/h264_mf @ 000001fb0280a3c0] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.\\r\\n[fc#0 @ 00000\"), (\"libx264\", \"解码确认失败：ffmpeg 退出码 Some(-1129203192)：[vost#0:0 @ 000002361184a240] Automatic encoder selection failed Default encoder for format null (codec wrapped_avframe) is probably disabled. Please choose an encoder manually.\\r\\n[vost#0:0 @ 000002361184a240] Error selecting an encoder\\r\\nError opening output file -.\\r\\nError opening output files: Encoder not found\\r\\n\")]",
+      "evidence": "",
+      "expected": "至少一个编码器可用",
+      "id": "VM-22.encoder_probe_ran",
+      "kind": "automated",
+      "reason": "",
+      "status": "FAIL"
+    }
+  ],
+  "environment": {
+    "arch": "x86_64",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+    "os": "windows",
+    "vmtest": "0.1.0"
+  },
+  "failed": 1,
+  "passed": 0,
+  "suite": "media"
+}

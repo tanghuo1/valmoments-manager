@@ -1,0 +1,198 @@
+{
+  "run_id": "20261226-081153-package",
+  "commit": "1730b1dc272e6ad9de0e94cbccb7521a77e3ea82",
+  "dirty": false,
+  "suite": "Package",
+  "started": "2026-12-26T08:11:53.4258949+00:00",
+  "seconds": 215,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor                ",
+    "gpu": "Microsoft Hyper-V Video",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "counts": {
+    "pass": 19,
+    "fail": 0,
+    "blocked": 0,
+    "not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.filters",
+      "status": "PASS",
+      "expected": "滤镜齐全：trim,atrim,setpts,asetpts,scale,setsar,pad,fps,aresample,anullsrc,apad,concat,tpad",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.encoders",
+      "status": "PASS",
+      "expected": "列出编码器",
+      "actual": "h264_nvenc=True h264_amf=True h264_mf=True libx264=True aac=True",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.x264_trial",
+      "status": "PASS",
+      "expected": "随包 ffmpeg 能用 testsrc2 + libx264 试编码",
+      "actual": "exit=0",
+      "evidence": "pre.ffmpeg.testsrc.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.profile",
+      "status": "PASS",
+      "expected": "独立测试资料目录可写",
+      "actual": "D:\\a\\valmoments-manager\\valmoments-manager\\desktop\\artifacts\\verify\\20261226-081153-package\\profile",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.build",
+      "status": "PASS",
+      "expected": "锁定依赖构建 release 安装包",
+      "actual": "exit=0",
+      "evidence": "pkg.build.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.installer_size",
+      "status": "PASS",
+      "expected": "压缩安装包大小（单列报告）",
+      "actual": "7.61 MiB",
+      "evidence": "ValMoments Studio_0.1.0_x64-setup.exe",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.install_dir",
+      "status": "PASS",
+      "expected": "基础安装目录（含随包 ffmpeg/ffprobe）≤80 MiB",
+      "actual": "24.3 MiB（exe=5.31MiB，ffmpeg=18.99MiB）；系统 WebView2 另计",
+      "evidence": "install",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.webview2",
+      "status": "PASS",
+      "expected": "记录系统 WebView2 版本",
+      "actual": "158.0.4370.61",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PERF-01.idle_ci",
+      "status": "PASS",
+      "expected": "空闲 60 秒：平均 CPU <1%，平均私有内存 ≤300 MiB（CI 虚拟机参考）",
+      "actual": "CPU 0.151% · 平均 66.6 MiB · 峰值 67.8 MiB · 最多 7 个进程",
+      "evidence": "perf01-idle.json",
+      "reason": "",
+      "kind": "automated-ci"
+    },
+    {
+      "id": "PERF-03.exit_residue_ci",
+      "status": "PASS",
+      "expected": "退出 10 秒后无遗留进程",
+      "actual": "遗留 0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.uninstall",
+      "status": "PASS",
+      "expected": "静默卸载后程序文件移除（用户数据保留在独立资料目录）",
+      "actual": "残留程序=False",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PKG.old_version_untouched",
+      "status": "PASS",
+      "expected": "安装不触碰旧版目录与 %APPDATA%\\ValMomentsManager",
+      "actual": "新版标识 com.valmoments.studio，独立安装目录",
+      "evidence": "",
+      "reason": "",
+      "kind": "static"
+    }
+  ]
+}

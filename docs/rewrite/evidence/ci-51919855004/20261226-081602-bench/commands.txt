@@ -1,0 +1,1 @@
+bench.gen10	D:\a\valmoments-manager\valmoments-manager\desktop\target\release\vmtest.exe gen10 D:\a\valmoments-manager\valmoments-manager\desktop\artifacts\verify\20261226-081602-bench\bench clips 校准	exit=0	12s

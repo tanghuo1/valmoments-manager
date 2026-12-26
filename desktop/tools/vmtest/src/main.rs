@@ -179,6 +179,15 @@ fn main() {
             env["encoder"] = ctx.encoder.ffmpeg_name().into();
             env["encoders"] = serde_json::to_value(&rep_enc).unwrap();
             env["seconds"] = t.elapsed().as_secs().into();
+            env["export_timings"] = serde_json::to_value(
+                media::TIMINGS
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|(n, ms, d)| serde_json::json!({"name": n, "millis": ms, "duration_sec": d}))
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
             rep.write(&res, "media", env).unwrap();
             println!(
                 "Media: {} 通过 / {} 失败 / {} 缺测",

@@ -1,0 +1,388 @@
+{
+  "label": "new",
+  "exe": "C:\\vmnew\\valmoments-studio.exe",
+  "runs": 3,
+  "window_ms": [
+    97,
+    66,
+    63
+  ],
+  "idle_seconds": 60,
+  "idle_cpu_pct": 0.098,
+  "idle_ws_private_avg_mib": 66.2,
+  "idle_ws_private_peak_mib": 67.5,
+  "max_procs": 7.0,
+  "residue_after_10s": 0,
+  "logical_processors": 4,
+  "os": "Microsoft Windows NT 10.0.26100.0",
+  "cpu": "AMD EPYC 9V74 80-Core Processor                ",
+  "note": "窗口出现时间 = 进程启动到主窗口句柄出现（不等于首屏可交互）；空闲 = 启动后 15 秒再采样",
+  "samples": [
+    {
+      "t": 0,
+      "procs": 7,
+      "ws_private": 70189056.0,
+      "cpu_s": 1.234375
+    },
+    {
+      "t": 1,
+      "procs": 7,
+      "ws_private": 70197248.0,
+      "cpu_s": 1.234375
+    },
+    {
+      "t": 2,
+      "procs": 7,
+      "ws_private": 70197248.0,
+      "cpu_s": 1.234375
+    },
+    {
+      "t": 3,
+      "procs": 7,
+      "ws_private": 70234112.0,
+      "cpu_s": 1.234375
+    },
+    {
+      "t": 4,
+      "procs": 7,
+      "ws_private": 70234112.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 5,
+      "procs": 7,
+      "ws_private": 70225920.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 6,
+      "procs": 7,
+      "ws_private": 70238208.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 7,
+      "procs": 7,
+      "ws_private": 70230016.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 8,
+      "procs": 7,
+      "ws_private": 70172672.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 9,
+      "procs": 7,
+      "ws_private": 70172672.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 10,
+      "procs": 7,
+      "ws_private": 70123520.0,
+      "cpu_s": 1.25
+    },
+    {
+      "t": 11,
+      "procs": 7,
+      "ws_private": 70823936.0,
+      "cpu_s": 1.265625
+    },
+    {
+      "t": 12,
+      "procs": 7,
+      "ws_private": 70574080.0,
+      "cpu_s": 1.28125
+    },
+    {
+      "t": 13,
+      "procs": 7,
+      "ws_private": 70574080.0,
+      "cpu_s": 1.28125
+    },
+    {
+      "t": 14,
+      "procs": 7,
+      "ws_private": 70455296.0,
+      "cpu_s": 1.28125
+    },
+    {
+      "t": 15,
+      "procs": 7,
+      "ws_private": 70598656.0,
+      "cpu_s": 1.28125
+    },
+    {
+      "t": 16,
+      "procs": 7,
+      "ws_private": 70598656.0,
+      "cpu_s": 1.28125
+    },
+    {
+      "t": 17,
+      "procs": 7,
+      "ws_private": 70598656.0,
+      "cpu_s": 1.296875
+    },
+    {
+      "t": 18,
+      "procs": 7,
+      "ws_private": 70598656.0,
+      "cpu_s": 1.296875
+    },
+    {
+      "t": 19,
+      "procs": 7,
+      "ws_private": 70615040.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 20,
+      "procs": 7,
+      "ws_private": 70610944.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 21,
+      "procs": 7,
+      "ws_private": 70610944.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 22,
+      "procs": 7,
+      "ws_private": 70610944.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 23,
+      "procs": 7,
+      "ws_private": 70447104.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 24,
+      "procs": 7,
+      "ws_private": 70447104.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 25,
+      "procs": 7,
+      "ws_private": 70438912.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 26,
+      "procs": 7,
+      "ws_private": 70438912.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 27,
+      "procs": 7,
+      "ws_private": 70447104.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 28,
+      "procs": 7,
+      "ws_private": 70447104.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 29,
+      "procs": 7,
+      "ws_private": 70447104.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 30,
+      "procs": 7,
+      "ws_private": 70463488.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 31,
+      "procs": 7,
+      "ws_private": 70463488.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 32,
+      "procs": 7,
+      "ws_private": 70463488.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 33,
+      "procs": 7,
+      "ws_private": 70463488.0,
+      "cpu_s": 1.3125
+    },
+    {
+      "t": 34,
+      "procs": 7,
+      "ws_private": 68333568.0,
+      "cpu_s": 1.34375
+    },
+    {
+      "t": 35,
+      "procs": 7,
+      "ws_private": 68210688.0,
+      "cpu_s": 1.359375
+    },
+    {
+      "t": 36,
+      "procs": 7,
+      "ws_private": 68829184.0,
+      "cpu_s": 1.359375
+    },
+    {
+      "t": 37,
+      "procs": 7,
+      "ws_private": 68415488.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 38,
+      "procs": 7,
+      "ws_private": 68427776.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 39,
+      "procs": 7,
+      "ws_private": 68411392.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 40,
+      "procs": 7,
+      "ws_private": 68435968.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 41,
+      "procs": 7,
+      "ws_private": 68386816.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 42,
+      "procs": 7,
+      "ws_private": 68382720.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 43,
+      "procs": 7,
+      "ws_private": 68542464.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 44,
+      "procs": 7,
+      "ws_private": 68460544.0,
+      "cpu_s": 1.375
+    },
+    {
+      "t": 45,
+      "procs": 7,
+      "ws_private": 68300800.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 46,
+      "procs": 7,
+      "ws_private": 68222976.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 47,
+      "procs": 7,
+      "ws_private": 68222976.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 48,
+      "procs": 7,
+      "ws_private": 68222976.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 49,
+      "procs": 7,
+      "ws_private": 68251648.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 50,
+      "procs": 7,
+      "ws_private": 68349952.0,
+      "cpu_s": 1.390625
+    },
+    {
+      "t": 51,
+      "procs": 7,
+      "ws_private": 68276224.0,
+      "cpu_s": 1.40625
+    },
+    {
+      "t": 52,
+      "procs": 7,
+      "ws_private": 68272128.0,
+      "cpu_s": 1.40625
+    },
+    {
+      "t": 53,
+      "procs": 7,
+      "ws_private": 68476928.0,
+      "cpu_s": 1.453125
+    },
+    {
+      "t": 54,
+      "procs": 7,
+      "ws_private": 68386816.0,
+      "cpu_s": 1.453125
+    },
+    {
+      "t": 55,
+      "procs": 7,
+      "ws_private": 68317184.0,
+      "cpu_s": 1.453125
+    },
+    {
+      "t": 56,
+      "procs": 7,
+      "ws_private": 68423680.0,
+      "cpu_s": 1.46875
+    },
+    {
+      "t": 57,
+      "procs": 7,
+      "ws_private": 67440640.0,
+      "cpu_s": 1.46875
+    },
+    {
+      "t": 58,
+      "procs": 7,
+      "ws_private": 67399680.0,
+      "cpu_s": 1.46875
+    },
+    {
+      "t": 59,
+      "procs": 7,
+      "ws_private": 67420160.0,
+      "cpu_s": 1.46875
+    },
+    {
+      "t": 60,
+      "procs": 7,
+      "ws_private": 67444736.0,
+      "cpu_s": 1.46875
+    }
+  ]
+}

@@ -125,11 +125,14 @@ fn project_for(ctx: &Ctx) -> Result<ProjectV1, String> {
     Ok(p)
 }
 
+pub static TIMINGS: std::sync::Mutex<Vec<(String, u64, f64)>> = std::sync::Mutex::new(Vec::new());
+
 fn export(ctx: &Ctx, p: &ProjectV1, name: &str) -> Result<(RenderPlan, PathBuf), String> {
     let plan = RenderPlan::compile(p).map_err(|e| e.to_string())?;
     let req =
         ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: name, job_id: name, free_space_override: None };
     let o = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {}).map_err(|e| e.to_string())?;
+    TIMINGS.lock().unwrap().push((name.to_string(), o.millis, plan.total_duration.to_f64()));
     Ok((plan, o.output))
 }
 
@@ -387,6 +390,27 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         format!("左黑={left_black} 右黑={right_black} 圆比 {:.3} 错帧 {bad} {first}", dx / dy),
         ev,
     );
+
+    // ---------- 单片物理拉伸计时：a（960×720）10 秒 → 1280×720；b（1440×1080）10 秒 → 1920×1080
+    for (id, w, h) in [("a", 1280u32, 720u32), ("b", 1920, 1080)] {
+        let mut one = p.clone();
+        one.timeline.retain(|s| s.media_id == id);
+        let m = one.media(id).unwrap().clone();
+        one.timeline[0].fit = Fit::Stretch;
+        one.timeline[0].in_pts = m.start_pts;
+        one.timeline[0].out_pts = m.start_pts + Rational::int(10).div(m.time_base).unwrap().round_half_up();
+        one.output.width = w;
+        one.output.height = h;
+        let (pl, out) = export(ctx, &one, &format!("单片拉伸 {id} {w}x{h}"))?;
+        let v = vm_media::verify::verify_output(&ctx.tools, &out, &pl)?;
+        rep.check(
+            &format!("MED-01.single_stretch_{id}"),
+            v.ok && v.width == w && v.height == h && v.frames == 600,
+            format!("10 秒单片真实拉伸到 {w}×{h}，600 帧，校验通过"),
+            format!("{}×{} {} 帧 SAR {} 问题 {:?}", v.width, v.height, v.frames, v.sar, v.problems),
+            ev,
+        );
+    }
 
     // ---------- 变体：旋转、非方形像素、晚起声、VFR、120fps 长 GOP
     variants(ctx, rep)?;

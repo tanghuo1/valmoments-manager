@@ -1,0 +1,225 @@
+{
+  "run_id": "20261226-081530-ui",
+  "commit": "1730b1dc272e6ad9de0e94cbccb7521a77e3ea82",
+  "dirty": false,
+  "suite": "UI",
+  "started": "2026-12-26T08:15:30.0879314+00:00",
+  "seconds": 31,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor                ",
+    "gpu": "Microsoft Hyper-V Video",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "counts": {
+    "pass": 14,
+    "fail": 0,
+    "blocked": 0,
+    "not_run": 8
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.filters",
+      "status": "PASS",
+      "expected": "滤镜齐全：trim,atrim,setpts,asetpts,scale,setsar,pad,fps,aresample,anullsrc,apad,concat,tpad",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.encoders",
+      "status": "PASS",
+      "expected": "列出编码器",
+      "actual": "h264_nvenc=True h264_amf=True h264_mf=True libx264=True aac=True",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.ffmpeg.x264_trial",
+      "status": "PASS",
+      "expected": "随包 ffmpeg 能用 testsrc2 + libx264 试编码",
+      "actual": "exit=0",
+      "evidence": "pre.ffmpeg.testsrc.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "PRE.profile",
+      "status": "PASS",
+      "expected": "独立测试资料目录可写",
+      "actual": "D:\\a\\valmoments-manager\\valmoments-manager\\desktop\\artifacts\\verify\\20261226-081530-ui\\profile",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "UI.build",
+      "status": "PASS",
+      "expected": "前端发布构建",
+      "actual": "exit=0",
+      "evidence": "ui.build.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "UI.smoke_window",
+      "status": "PASS",
+      "expected": "窗口启动、独立资料目录建库",
+      "actual": "存活=True 进程=7 1798272933128 启动 325 ms，素材 0",
+      "evidence": "ui-profile",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "UI.exit_no_residue",
+      "status": "PASS",
+      "expected": "退出 10 秒后无本应用遗留进程",
+      "actual": "遗留 0",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "UI-01",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "UI-02",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "UI-03",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "UI-04",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "UI-05",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "UI-06",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "PLAY-02",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    },
+    {
+      "id": "PLAY-03",
+      "status": "NOT_RUN",
+      "expected": "见 docs/rewrite/manual-checks.md",
+      "actual": "需要人工在真实窗口操作",
+      "evidence": "",
+      "reason": "人工项：自动冒烟不能代替",
+      "kind": "manual"
+    }
+  ]
+}
