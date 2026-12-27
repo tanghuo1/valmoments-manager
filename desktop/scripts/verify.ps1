@@ -249,7 +249,13 @@ function Group-Sample([int]$rootPid, [string]$profileDir) {
 }
 function Sample-Group([int]$rootPid, [string]$profileDir, [int]$seconds) {
   $samples = @()
-  for ($i = 0; $i -le $seconds; $i++) { $samples += Group-Sample $rootPid $profileDir; Start-Sleep -Milliseconds 1000 }
+  # 按墙钟 1 Hz 采样：每次采样本身要花几百毫秒，只睡剩余时间，保证 60 秒窗口有约 60 个样本
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
+  for ($i = 0; $i -le $seconds; $i++) {
+    $samples += Group-Sample $rootPid $profileDir
+    $wait = ($i + 1) * 1000 - $sw.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+  }
   $first = $samples[0]; $last = $samples[-1]
   $win = [math]::Max(1, ($last.t - $first.t) / 1000)
   $cpuPct = 100.0 * ($last.cpu_seconds - $first.cpu_seconds) / $win / [Environment]::ProcessorCount
@@ -396,10 +402,12 @@ function Suite-Bench {
     $p = Start-Process -FilePath $exe -PassThru
     $rep = Join-Path $prof 'bench-play.json'
     $mem = New-Object System.Collections.ArrayList
-    for ($i = 0; $i -lt 1800 -and -not (Test-Path $rep); $i++) {
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    for ($i = 0; $i -lt 2400 -and -not (Test-Path $rep); $i++) {
       if ($p.HasExited) { break }
       [void]$mem.Add((Group-Sample $p.Id $prof))
-      Start-Sleep -Milliseconds 1000
+      $wait = ($i + 1) * 1000 - $sw.ElapsedMilliseconds
+      if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
     }
     $memFile = Join-Path $Out 'perf02-memory.json'
     ConvertTo-Json -InputObject @($mem) -Depth 3 | Out-File -Encoding utf8 $memFile
