@@ -339,6 +339,36 @@ async function r5(browser, fmt) {
   }
 }
 
+async function r7(browser, fmt) {
+  // 自动保存失败必须可见
+  {
+    const { page } = await newPage(browser, fmt);
+    await openProject(page, [0]);
+    await page.evaluate(() => { window.__mock.autosaveFail = true; });
+    await page.getByRole('button', { name: /锁定/ }).first().click().catch(() => {});
+    await page.locator('.seg').first().click();
+    await sleep(300);
+    await page.getByText('锁定', { exact: false }).first().click().catch(() => {});
+    await sleep(400);
+    const txt = await page.locator('.center .err').allTextContents();
+    add('R7.autosave_error_visible', txt.some((t) => t.includes('自动保存失败')), '自动保存失败时工作台显示错误', txt);
+    await page.close();
+  }
+  // 打开工程发现更新的自动保存：给出恢复 / 保留原版 / 稍后处理
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.recovery = { autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3 }; });
+    await openProject(page, [0]);
+    const btns = await page.locator('.center .warn button').allTextContents();
+    await page.getByText('恢复草稿', { exact: true }).click().catch(() => {});
+    await sleep(300);
+    const calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery').map((t) => t.args.action));
+    const gone = (await page.locator('.center .warn button', { hasText: '恢复草稿' }).count()) === 0;
+    add('R7.recovery_choices', btns.join('|') === '恢复草稿|保留原版|稍后处理' && calls[0] === 'restore' && gone, '三种选择；点「恢复草稿」后发送 restore 并收起提示', { btns, calls, gone });
+    await page.close();
+  }
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -350,7 +380,7 @@ async function r5(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

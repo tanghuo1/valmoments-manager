@@ -12,12 +12,18 @@ $lp = [Environment]::ProcessorCount
 $exeName = [IO.Path]::GetFileNameWithoutExtension($Exe)
 
 function Group-Ids([int]$root) {
-  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CommandLine
+  # 子进程创建时间不得早于父进程（避免 PID 复用把无关进程算进来）
+  $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate, CommandLine)
+  $byId = @{}; foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
   $ids = New-Object System.Collections.Generic.HashSet[int]
+  if (-not $byId.ContainsKey($root)) { return @() }
   [void]$ids.Add($root)
   do {
     $n = $ids.Count
-    foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId)) { [void]$ids.Add([int]$p.ProcessId) } }
+    foreach ($p in $all) {
+      $par = [int]$p.ParentProcessId
+      if ($ids.Contains($par) -and [int]$p.ProcessId -ne $par -and $p.CreationDate -ge $byId[$par].CreationDate) { [void]$ids.Add([int]$p.ProcessId) }
+    }
   } while ($ids.Count -ne $n)
   if ($ProfileDir) { foreach ($p in $all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($ProfileDir) }) { [void]$ids.Add([int]$p.ProcessId) } }
   return @($ids)

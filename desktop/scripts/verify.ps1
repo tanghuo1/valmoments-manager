@@ -139,9 +139,10 @@ function Suite-Preflight {
 function Parse-CargoTests([string]$log) {
   $crate = '?'
   $n = 0
-  foreach ($line in Get-Content $log -Encoding UTF8) {
-    $mm = [regex]::Match($line, 'Running (?:unittests )?(\S+) \(.*[\\/](\w+?)-[0-9a-f]+(?:\.exe)?\)')
-    if ($mm.Success) { $crate = $mm.Groups[2].Value -replace '_', '-'; continue }
+  foreach ($raw in Get-Content $log -Encoding UTF8) {
+    $line = $raw -replace "\x1b\[[0-9;]*m", ''
+    $mm = [regex]::Match($line, 'Running .*[\\/](\w+?)-[0-9a-f]{16}(?:\.exe)?\)')
+    if ($mm.Success) { $crate = $mm.Groups[1].Value -replace '_', '-'; continue }
     $t = [regex]::Match($line, '^test (\S+) \.\.\. (ok|FAILED|ignored)')
     if ($t.Success) {
       $st = @{ ok = 'PASS'; FAILED = 'FAIL'; ignored = 'NOT_RUN' }[$t.Groups[2].Value]
@@ -221,17 +222,21 @@ function Suite-Media {
 
 # ---------------------------------------------------------------- 进程组采样（Windows）
 function Get-Group([int]$rootPid, [string]$profileDir) {
-  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate, CommandLine
-  $set = @{}; $queue = New-Object System.Collections.Queue
-  $queue.Enqueue($rootPid)
+  # 只收真正的子孙进程：子进程的创建时间必须不早于父进程（Windows 会复用 PID，
+  # 早已退出的父进程 PID 可能等于本应用 PID，不加这条会把一大批无关的系统进程算进来）
+  $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate, CommandLine)
+  $root = $all | Where-Object { $_.ProcessId -eq $rootPid } | Select-Object -First 1
+  if (-not $root) { return @() }
+  $set = @{ "$($root.ProcessId)" = $root }
+  $queue = New-Object System.Collections.Queue
+  $queue.Enqueue($root)
   while ($queue.Count) {
     $p = $queue.Dequeue()
-    foreach ($c in $all | Where-Object { $_.ProcessId -eq $p -or $_.ParentProcessId -eq $p }) {
-      $key = "$($c.ProcessId)@$($c.CreationDate)"
-      if (-not $set.ContainsKey($key)) { $set[$key] = $c; if ($c.ProcessId -ne $p) { $queue.Enqueue($c.ProcessId) } }
+    foreach ($c in $all | Where-Object { $_.ParentProcessId -eq $p.ProcessId -and $_.ProcessId -ne $p.ProcessId -and $_.CreationDate -ge $p.CreationDate }) {
+      if (-not $set.ContainsKey("$($c.ProcessId)")) { $set["$($c.ProcessId)"] = $c; $queue.Enqueue($c) }
     }
   }
-  foreach ($c in $all | Where-Object { $_.Name -like 'msedgewebview2*' -and $_.CommandLine -and $_.CommandLine.Contains($profileDir) }) { $set["$($c.ProcessId)@$($c.CreationDate)"] = $c }
+  foreach ($c in $all | Where-Object { $_.Name -like 'msedgewebview2*' -and $_.CommandLine -and $_.CommandLine.Contains($profileDir) }) { $set["$($c.ProcessId)"] = $c }
   return $set.Values
 }
 function Group-Sample([int]$rootPid, [string]$profileDir) {
@@ -262,7 +267,8 @@ function Find-AppExe {
 $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1.no_page_errors', 'R1.stale_response_ABA', 'R1.load_failure_then_recover', 'R1.autoplay_off',
   'R1.narrow_right_click', 'R8.native_16x9_label', 'R2.cancel_keeps_window', 'R2.esc_keeps_window', 'R2.disk_full_keeps_window', 'R2.unwritable_keeps_window',
   'R2.stale_save_keeps_window', 'R2.save_then_destroy', 'R2.discard_needs_confirm', 'R3.select_B_marks_B', 'R3.slow_resolve_discarded', 'R3.split_uses_selected_media',
-  'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text')
+  'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
+  'R7.autosave_error_visible', 'R7.recovery_choices')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -373,8 +379,13 @@ function Suite-Bench {
   Expect @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci')
   $exe = Find-AppExe
   $vt = Join-Path $Target "release/vmtest$Exe"
-  if (-not $OnWindows -or -not $exe -or -not (Test-Path $vt) -or -not (Test-Path (Join-Path $FfDir "ffmpeg$Exe"))) {
-    Block-All @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci') '缺少 Windows 发布版可执行文件、vmtest 或随包 ffmpeg（先运行 -Suite Package 与 -Suite Media）'
+  $miss = @()
+  if (-not $OnWindows) { $miss += '非 Windows' }
+  if (-not $exe) { $miss += "发布版可执行文件（$Target/release）" }
+  if (-not (Test-Path $vt)) { $miss += "vmtest（$vt）" }
+  if (-not (Test-Path (Join-Path $FfDir "ffmpeg$Exe"))) { $miss += '随包 ffmpeg' }
+  if ($miss.Count) {
+    Block-All @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci') ('缺少：' + ($miss -join '、') + '（先运行 -Suite Package 与 -Suite Media）')
   } else {
     $clips = Join-Path $Out 'bench clips 校准'
     $r = Run-Step 'bench.gen10' $vt @('gen10', $clips) $Desktop @{ VM_FFMPEG_DIR = $FfDir }

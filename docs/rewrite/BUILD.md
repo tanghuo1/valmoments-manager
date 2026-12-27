@@ -12,9 +12,11 @@
 | `desktop/crates/jobs` | 任务队列（状态机、请求键防双击、取消、重试、重启后 interrupted） |
 | `desktop/src-tauri` | Tauri 2 壳：IPC 命令、媒体协议 `vmmedia`（HTTP 范围 206/416，单次最多 2 MiB）、封面协议 `vmthumb`、后台扫描/探测/导出、目录监视、周期核对 |
 | `desktop/ui` | Svelte 5 + TypeScript：素材库快剪（首页）、时间线工作台、模板成片、导出、设置、任务面板 |
-| `desktop/tools/vmtest` | 测试工具：校准片生成、Media 组断言（不进安装包） |
+| `desktop/tools/vmtest` | 测试工具：校准片生成、Media 组断言、性能判定 analyze-bench、新录像取证 livematch-watch/recheck（不进安装包） |
+| `desktop/ui/e2e` | 前端交互回归（Playwright-core + 真实前端构建 + 真实解码 + 模拟后端，R1–R4、UI-02） |
 | `desktop/tools/ffmpeg/build_ffmpeg_win.sh` | 随包 ffmpeg/ffprobe 静态构建（mingw 交叉编译，含所需滤镜、NVENC/AMF/MF/x264） |
-| `desktop/scripts/verify.ps1` | 独立复测入口（Preflight/Core/Media/UI/Package/All/LiveMatch/Bench） |
+| `desktop/scripts/verify.ps1` | 独立复测入口（Preflight/Core/Media/UI/Package/All/Bench/BenchAnalyze/LiveMatch/LiveMatchRecheck/GateSelfTest；-Group 是 -Suite 的别名） |
+| `docs/rewrite/ledger.py` + `ledger-map.json` | 从原始 summary.json 按 case_id 生成验收台账与性能记录 |
 | `desktop/tests/fixtures/valmoments` | 交接包固定样例（未修改） |
 | `docs/rewrite/` | 计划原文（plan/）、台账 acceptance.csv、benchmarks.csv、进度、证据 |
 
@@ -46,7 +48,16 @@ cd desktop/ui; pnpm install --frozen-lockfile; pnpm run build; cd ..
 
 ## CI
 
-`.github/workflows/desktop.yml`（仅 `rust-rewrite` 分支与手动触发）：ffmpeg 交叉编译 → Linux 单元测试与 Media 交叉参考 → Windows：前端构建、Core、Media（随包 ffmpeg）、Package（安装/启动/空闲资源/卸载）、UI 冒烟，上传安装包与 `artifacts/verify/`。
+`.github/workflows/desktop.yml`（仅 `rust-rewrite` 分支与手动触发）：ffmpeg 交叉编译 → Linux 单元测试与 Media 交叉参考 → gate-selftest（失败注入，证明放行门有效）→ Windows：前端构建、Core、Media（随包 ffmpeg）、Package（安装/启动/空闲资源/卸载/旧版不受影响）、UI（交互回归 + 真实窗口冒烟）、Bench（PLAY-01 诊断 + PERF-02/03），上传安装包与 `artifacts/verify/` → compare（新旧同机）→ ledger（生成台账）。
+
+每个套件步骤以 verify.ps1 的真实退出码结束（0 通过 / 1 失败 / 2 环境或必测缺失）；后续步骤在前一步失败后仍执行以保留证据，但作业结论为失败。
+
+## 前端交互回归（本机）
+
+```bash
+cd desktop/ui && pnpm install --frozen-lockfile && pnpm run build
+VM_UI_DIST=$PWD/dist node e2e/run.cjs e2e-out      # Windows 用系统 Edge；Linux 需 PLAYWRIGHT_BROWSERS_PATH 下有 chromium（自动改用 WebM 样片）
+```
 
 ## 沙箱（Linux aarch64）开发说明
 

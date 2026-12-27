@@ -324,6 +324,8 @@
    "E2E.R2.stale_save_keeps_window",
    "E2E.R2.save_then_destroy",
    "E2E.R2.discard_needs_confirm",
+   "E2E.R7.autosave_error_visible",
+   "E2E.R7.recovery_choices",
    "TEST.vm-core.project::tests::parse_sample_and_roundtrip",
    "TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved"
   ],

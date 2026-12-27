@@ -49,7 +49,7 @@ function mockInit(fmt) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
-    offline: [], changed: [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: null, can_undo: p.revision > 1, can_redo: false, read_only: false });
+    offline: [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, can_undo: p.revision > 1, can_redo: false, read_only: false });
   function mediaOf(cid, mid) { const c = CLIPS[cid]; return { id: mid, clip_id: cid, path: 'D:/测试/' + c.file_name, time_base: c.tb, fps: [60, 1], duration_pts: c.dur, start_pts: 0, width: c.w, height: c.h, sar: [1, 1], rotation: 0, media_version: 1 }; }
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
@@ -84,15 +84,17 @@ function mockInit(fmt) {
           timeline.push({ id: 's' + (i + 1), media_id: m.id, in_pts: it.in_pts ?? 0, out_pts: it.out_pts ?? m.duration_pts, fit: 'stretch', speed: [1, 1], locked: false, transition: 'cut' }); });
         if (M.projectOverride) { const o = M.projectOverride(media, timeline); media.splice(0, media.length, ...o.media); timeline.splice(0, timeline.length, ...o.timeline); }
         const p = { id: 'p1', revision: 1, dirty: true, path: null, project: { version: 1, id: 'p1', name: '测试工程', media, timeline, output: { width: 1280, height: 720, fps: [60, 1] } } };
+        if (M.recovery) p.recovery = M.recovery;
         projects.p1 = p; return view(p);
       }
+      if (cmd === 'resolve_recovery') { const p = projects[args.id]; p.recovery = null; if (args.action === 'restore') { p.dirty = true; p.revision++; } return view(p); }
       if (cmd === 'apply_edit') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         const e = args.edit; const s = p.project.timeline.find((x) => x.id === e.segment_id);
         if (e.op === 'set_range' && s) { s.in_pts = e.in_pts; s.out_pts = e.out_pts; }
         if (e.op === 'split' && s) { const b = { ...s, id: e.new_id, in_pts: e.at_pts }; s.out_pts = e.at_pts; p.project.timeline.splice(p.project.timeline.indexOf(s) + 1, 0, b); }
         if (e.op === 'reorder') { p.project.timeline = e.order.map((id) => p.project.timeline.find((x) => x.id === id)); }
-        p.revision++; p.dirty = true; return view(p);
+        p.revision++; p.dirty = true; if (M.autosaveFail) p.autosave_error = '自动保存失败：磁盘已满（测试注入）'; return view(p);
       }
       if (cmd === 'undo_project' || cmd === 'redo_project') { const p = projects[args.id]; p.revision++; return view(p); }
       if (cmd === 'get_project') return view(projects[args.id]);
