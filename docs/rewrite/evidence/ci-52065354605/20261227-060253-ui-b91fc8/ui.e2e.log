@@ -1,0 +1,27 @@
+[PASS] R1.wide_duration_and_controls: {"time":"00:00.09 / 00:33","playing":true,"src":"http://vm.test/clipA.mp4?s=1","current":0.316149,"disabled":{"pause":false,"next":false,"markIn":false,"markOut":false,"export":false}}
+[PASS] R1.export_range_8_to_18: {"clip_id":"clipA","in_pts":"720000","out_pts":"1620000","fit":"stretch","aspect":"wide16x9","height":720,"fps":60}
+[PASS] R1.no_page_errors: 无
+[PASS] R1.stale_response_ABA: {"time":"00:01.24 / 00:33","playing":true,"src":"http://vm.test/clipA.mp4?s=3","current":1.394381,"disabled":{"pause":false,"next":false,"markIn":false,"markOut":false,"export":false},"opens":[["clipA",1],["clipB",2],["clipA",3]]}
+[PASS] R1.load_failure_then_recover: {"bad":{"time":"00:00.00 / 00:00","playing":false,"src":"","current":0,"disabled":{"pause":true,"next":true,"markIn":true,"markOut":true,"export":true}},"overlay":"无法读取这个视频（测试注入）。这个视频的编码暂不支持预览，可尝试生成预览代理。","ok":{"time":"00:00.18 / 00:33","playing":true,"src":"http://vm.test/clipA.mp4?s=2","current":0.214654,"disabled":{"pause":false,"next":false,"markIn":false,"markOut":false,"export":false}}}
+[PASS] R1.autoplay_off: {"time":"00:00.00 / 00:27","playing":false,"src":"http://vm.test/clipB.mp4?s=1","current":0,"disabled":{"pause":false,"next":false,"markIn":false,"markOut":false,"export":false}}
+[PASS] R1.narrow_right_click: {"time":"00:00.17 / 00:33","playing":true,"src":"http://vm.test/clipA.mp4?s=1","current":0.210352,"disabled":{"pause":false,"next":false,"markIn":false,"markOut":false,"export":false},"visible":true}
+[PASS] R8.native_16x9_label: 原始 16:9
+[PASS] R2.cancel_keeps_window: []
+[PASS] R2.esc_keeps_window: []
+[PASS] R2.disk_full_keeps_window: {"calls":["save_project"],"title":"测试工程 *"}
+[PASS] R2.unwritable_keeps_window: {"calls":["save_project"],"title":"测试工程 *"}
+[PASS] R2.stale_save_keeps_window: {"calls":["save_project","get_project","waveform"],"title":"测试工程 *"}
+[PASS] R2.save_then_destroy: ["save_project","waveform","plugin:window|destroy"]
+[PASS] R2.discard_needs_confirm: {"mid":[],"c":["close_project","set_playing","plugin:window|destroy"]}
+[PASS] R3.select_B_marks_B: [{"cmd":"open_clip","args":{"clipId":"clipA","seq":1,"useProxy":false}},{"cmd":"open_clip","args":{"clipId":"clipA","seq":2,"useProxy":false}},{"cmd":"open_clip","args":{"clipId":"clipB","seq":3,"useProxy":false}},{"cmd":"resolve_frame","args":{"clipId":"clipB","pts":"0","step":"at"}},{"cmd":"apply_edit","args":{"id":"p1","expectedRevision":1,"edit":{"op":"set_range","segment_id":"s2","in_pts":"0","out_pts":"1620000"}}}]
+[PASS] R3.slow_resolve_discarded: []
+[PASS] R3.split_uses_selected_media: [{"op":"split","segment_id":"s2","at_pts":"210000","new_id":"s2-my5fzwvf"}]
+[PASS] R4.hidden_library_paused: [{"visible":false,"paused":true,"t":0},{"visible":true,"paused":false,"t":1.11746}]
+[PASS] R4.no_playback_on_templates: 0
+[PASS] R4.timeline_stops_at_out: [{"visible":false,"paused":true,"t":0},{"visible":true,"paused":true,"t":0.986716}]
+[PASS] R4.seam_preview_stops: {"src":"http://vm.test/clipB.mp4?s=2","paused":true,"t":0.994444,"head":"00:03.99 / 00:06.00"}
+[PASS] UI-02.delete_targets_highlight_only: {"plans":[["clipB"]],"items":["D:/测试/校准 B.mp4"],"applied":0}
+[PASS] UI-02.search_delete_edits_text: 1
+[PASS] R7.autosave_error_visible: ["自动保存失败：磁盘已满（测试注入）。请尽快手动保存。"]
+[PASS] R7.recovery_choices: {"btns":["恢复草稿","保留原版","稍后处理"],"calls":["restore"],"gone":true}
+结果：PASS 26 / FAIL 0

@@ -1,0 +1,4 @@
+[FAIL] PLAY-01.diag: 计划 50（配置 10 段 × 5 轮，实际找到 10 段），测得 50，正确 49，超时/无帧 1，P50 43.0 ms，P95 46.0 ms
+[PASS] PERF-02.ci: 基线 70.0 MiB；峰值 70.0/70.0/70.0；恢复 70.0 MiB/0.050%，70.0 MiB/0.050%，70.0 MiB/0.050%；切片 300 条；取消 15 条；无问题
+[PASS] PERF-03.ci: 末轮较基线 +0.0 MiB，逐轮增长=false；残留 0；无问题
+结果：/home/runner/work/valmoments-manager/valmoments-manager/desktop/artifacts/verify/20261227-055400-benchanalyze-9e608c  exit=1（PASS 2 / FAIL 1 / 必测缺失或阻塞 0 / 人工未做 0）

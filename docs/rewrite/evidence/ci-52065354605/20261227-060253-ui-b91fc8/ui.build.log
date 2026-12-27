@@ -1,0 +1,267 @@
+
+> valmoments-studio-ui@0.1.0 build D:\a\valmoments-manager\valmoments-manager\desktop\ui
+> vite build
+
+[36mvite v6.4.6 [32mbuilding for production...[36m[39m
+transforming...
+6:02:57 AM [vite-plugin-svelte] src/App.svelte:130:24 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+128:   <main class="col">
+129:     {#if app.boot}
+130:       <div class="page" class:hidden={app.page !== 'library'}>
+                                                                  ^
+131:         <Library bind:this={lib} onexport={goExport} onworkbench={makeProject} ontemplates={() => (app.page = 'templates')} />
+132:       </div>
+6:02:57 AM [vite-plugin-svelte] src/components/Confirm.svelte:31:2 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+29: 
+30: {#if app.confirmReq}
+31:   {@const r = app.confirmReq}
+                                 ^
+32:   <div class="mask" role="presentation">
+33:     <div class="dlg panel" role="alertdialog" aria-modal="true" aria-labelledby="cf-t">
+6:02:57 AM [vite-plugin-svelte] src/components/Confirm.svelte:46:20 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+44:         {#if r.options}
+45:           {#each r.options as o}
+46:             <button class:primary={!!o.primary} class:danger={!!o.danger} onclick={() => pick(o.id)}>{o.label}</button>
+                                                   ^
+47:           {/each}
+48:         {:else}
+6:02:57 AM [vite-plugin-svelte] src/components/Confirm.svelte:49:18 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+47:           {/each}
+48:         {:else}
+49:           <button class:primary={true} class:danger={!!r.danger} onclick={() => done(true)}>{r.ok}</button>
+                                          ^
+50:         {/if}
+51:       </div>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:370:17 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+368: </script>
+369: 
+370: <div class="lib" class:narrow={app.narrow === 'narrow'} class:mid={app.narrow === 'mid'}>
+                                                            ^
+371:   <section class="left panel" class:hide={app.narrow === 'narrow' && app.narrowShowPreview} aria-label="素材列表">
+372:     <div class="filters row wrap">
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:371:30 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+369: 
+370: <div class="lib" class:narrow={app.narrow === 'narrow'} class:mid={app.narrow === 'mid'}>
+371:   <section class="left panel" class:hide={app.narrow === 'narrow' && app.narrowShowPreview} aria-label="素材列表">
+                                                                                                ^
+372:     <div class="filters row wrap">
+373:       {#if matchKey}
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:379:62 The attribute 'aria-pressed' is not supported by the role 'tab'
+https://svelte.dev/e/a11y_role_supports_aria_props
+377:         <div class="row wrap cats" role="tablist" aria-label="分类">
+378:           {#each CATS as [k, label]}
+379:             <button role="tab" aria-selected={category === k} aria-pressed={category === k} onclick={() => (category = k)}>
+                                                                                                ^
+380:               {label}<span class="cnt">{counts[k] ?? 0}</span>
+381:             </button>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:418:12 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+416:         <div style="height:{rows * rowH}px;position:relative">
+417:           {#each visible as { c, i } (c.id)}
+418:             {@const r = Math.floor(i / cols)}
+                                                  ^
+419:             {@const col = i % cols}
+420:             {@const picked = app.basket.indexOf(c.id)}
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:419:12 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+417:           {#each visible as { c, i } (c.id)}
+418:             {@const r = Math.floor(i / cols)}
+419:             {@const col = i % cols}
+                                        ^
+420:             {@const picked = app.basket.indexOf(c.id)}
+421:             <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:420:12 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+418:             {@const r = Math.floor(i / cols)}
+419:             {@const col = i % cols}
+420:             {@const picked = app.basket.indexOf(c.id)}
+                                                           ^
+421:             <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+422:               style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:421:30 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+419:             {@const col = i % cols}
+420:             {@const picked = app.basket.indexOf(c.id)}
+421:             <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+                                                    ^
+422:               style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
+423:               role="option" aria-selected={app.highlight === c.id} tabindex="-1"
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:421:12 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+419:             {@const col = i % cols}
+420:             {@const picked = app.basket.indexOf(c.id)}
+421:             <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+                       ^
+422:               style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
+423:               role="option" aria-selected={app.highlight === c.id} tabindex="-1"
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:437:43 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+435:                   <small class="dim ellipsis">{c.agent || c.map ? fmtDate(c.time_ms) : fmtDate(c.time_ms) || '对局信息待补充'}{c.won === true ? ' · 胜' : c.won === false ? ' · 负' : ''}</small>
+436:                 </div>
+437:                 <button class="quiet star" class:on={c.favorite} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+                                                                     ^
+438:                 <button class="pick" class:on={picked >= 0} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
+439:                   {#if picked >= 0}{picked + 1}{:else}<Icon name="plus" size={14} />{/if}
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:438:37 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+436:                 </div>
+437:                 <button class="quiet star" class:on={c.favorite} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+438:                 <button class="pick" class:on={picked >= 0} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
+                                                                ^
+439:                   {#if picked >= 0}{picked + 1}{:else}<Icon name="plus" size={14} />{/if}
+440:                 </button>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:449:31 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+447:   </section>
+448: 
+449:   <section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
+                                                                                                  ^
+450:     {#if app.narrow === 'narrow'}
+451:       <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.suspend(); }}><Icon name="back" />返回素材</button>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:449:2 Non-interactive element `<section>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+447:   </section>
+448: 
+449:   <section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
+                 ^
+450:     {#if app.narrow === 'narrow'}
+451:       <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.suspend(); }}><Icon name="back" />返回素材</button>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:456:10 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+454:       <div class="grow">
+455:         {#if app.previewClip}
+456:           {@const c = app.previewClip}
+                                           ^
+457:           <h2 class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</h2>
+458:           <div class="dim ellipsis">
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:519:8 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+517:     <div class="chips row grow scroll">
+518:       {#each app.basket as id, i (id)}
+519:         {@const c = app.basketInfo[id]}
+                                            ^
+520:         <span class="chip row"><b>{i + 1}</b><span class="ellipsis">{c ? (c.agent ?? c.file_name) : id}</span>
+521:           <button class="quiet x" aria-label="移出选片" onclick={() => (app.basket = app.basket.filter((x) => x !== id))}><Icon name="x" size={12} /></button></span>
+6:02:58 AM [vite-plugin-svelte] src/pages/Library.svelte:526:15 Redundant role 'button'
+https://svelte.dev/e/a11y_no_redundant_roles
+524:     <span class="dim mono">已选 {app.basket.length} 段 · 约 {fmtTime(basketDur)} · 源文件 {fmtBytes(basketSize)}</span>
+525:     <details class="more">
+526:       <summary role="button">批量</summary>
+                                 ^
+527:       <div class="menu panel col">
+528:         <button class="quiet" onclick={batchFav}>收藏</button>
+6:02:58 AM [vite-plugin-svelte] src/pages/Export.svelte:72:16 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+70: </script>
+71: 
+72: <div class="ex" class:narrow={app.narrow !== 'wide'}>
+                                                        ^
+73:   <section class="left panel col" aria-label="最终画面">
+74:     <div class="row"><button class="quiet" onclick={onback}><Icon name="back" />返回编辑</button><h2>导出预览</h2></div>
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:270:18 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+268:   </div>
+269: {:else}
+270:   <div class="wb" class:narrow={app.narrow === 'narrow'}>
+                                                             ^
+271:     <section class="mats panel col" aria-label="素材">
+272:       <h3>选片篮</h3>
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:275:10 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+273:       <div class="scroll col grow">
+274:         {#each app.basket as id}
+275:           {@const c = app.basketInfo[id]}
+                                              ^
+276:           {#if c}<div class="mat row"><img alt="" src={thumbUrl(c, 120)} /><span class="ellipsis grow">{c.agent ?? c.file_name}</span></div>{/if}
+277:         {/each}
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:312:8 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+310:       <h3>片段属性</h3>
+311:       {#if selSeg}
+312:         {@const m = media(selSeg)!}
+                                        ^
+313:         <div class="dim small ellipsis" title={m.path}>{m.path.split(/[\\/]/).pop()}</div>
+314:         <div class="mono">{fmtTime(ptsToSec(selSeg.in_pts, m.time_base, m.start_pts), true)} – {fmtTime(ptsToSec(selSeg.out_pts, m.time_base, m.start_pts), true)}（{segSec(selSeg).toFixed(2)} 秒）</div>
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:344:8 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+342:     <div class="segs row" role="list">
+343:       {#each proj.timeline as s, i (s.id)}
+344:         {@const m = media(s)}
+                                  ^
+345:         <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="listitem" tabindex="0"
+346:           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:345:25 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+343:       {#each proj.timeline as s, i (s.id)}
+344:         {@const m = media(s)}
+345:         <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="listitem" tabindex="0"
+                                                      ^
+346:           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+347:           ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:345:8 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+343:       {#each proj.timeline as s, i (s.id)}
+344:         {@const m = media(s)}
+345:         <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="listitem" tabindex="0"
+                   ^
+346:           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+347:           ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
+6:02:58 AM [vite-plugin-svelte] src/pages/Workbench.svelte:345:8 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+343:       {#each proj.timeline as s, i (s.id)}
+344:         {@const m = media(s)}
+345:         <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="listitem" tabindex="0"
+                   ^
+346:           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
+347:           ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
+6:02:58 AM [vite-plugin-svelte] src/pages/Templates.svelte:42:16 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+40: </script>
+41: 
+42: <div class="tp" class:narrow={app.narrow === 'narrow'}>
+                                                          ^
+43:   <section class="left panel col" aria-label="模板">
+44:     <h3>选择模板</h3>
+6:02:58 AM [vite-plugin-svelte] src/pages/Templates.svelte:71:10 `{@const ...}` is deprecated in runes mode. Use declaration tags with `$derived` instead. You can auto-migrate with `npx sv migrate const`
+https://svelte.dev/e/const_tag_deprecated
+69:       <ol class="slots col">
+70:         {#each draft.slots as s}
+71:           {@const c = clipOf(s.media_id)}
+                                             ^
+72:           <li class="slot row" class:missing={s.status === 'missing'}>
+73:             <span class="pill">{slotName(s.slot)}</span>
+6:02:58 AM [vite-plugin-svelte] src/pages/Templates.svelte:72:31 `class:` directives are deprecated. Use a `class` attribute with an object or array instead
+https://svelte.dev/e/class_directive_deprecated
+70:         {#each draft.slots as s}
+71:           {@const c = clipOf(s.media_id)}
+72:           <li class="slot row" class:missing={s.status === 'missing'}>
+                                                                         ^
+73:             <span class="pill">{slotName(s.slot)}</span>
+74:             {#if c}<img alt="" src={thumbUrl(c, 160)} />{/if}
+6:02:58 AM [vite-plugin-svelte] src/components/Waveform.svelte:5:6 `cv` is updated, but is not declared with `$state(...)`. Changing its value will not correctly trigger updates
+https://svelte.dev/e/non_reactive_update
+3:   import { invoke } from '@tauri-apps/api/core';
+4:   let { clipId, inPts, outPts }: { clipId: string; inPts: string; outPts: string } = $props();
+5:   let cv: HTMLCanvasElement;
+                              ^
+6:   let peaks = $state<number[] | null>(null);
+7:   let none = $state(false);
+[32m✓[39m 146 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                     [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:  0.28 kB[22m
+[2mdist/[22m[35massets/Settings-BS7l_FbE.css   [39m[1m[2m  0.41 kB[22m[1m[22m[2m │ gzip:  0.23 kB[22m
+[2mdist/[22m[35massets/Templates--E6jBila.css  [39m[1m[2m  0.89 kB[22m[1m[22m[2m │ gzip:  0.40 kB[22m
+[2mdist/[22m[35massets/Workbench-BJHwCHqQ.css  [39m[1m[2m  1.66 kB[22m[1m[22m[2m │ gzip:  0.65 kB[22m
+[2mdist/[22m[35massets/index-Df6eyG7H.css      [39m[1m[2m 10.54 kB[22m[1m[22m[2m │ gzip:  2.80 kB[22m
+[2mdist/[22m[36massets/Templates-rISu-khE.js   [39m[1m[2m  4.85 kB[22m[1m[22m[2m │ gzip:  2.60 kB[22m
+[2mdist/[22m[36massets/Settings-BThpi5IY.js    [39m[1m[2m  9.15 kB[22m[1m[22m[2m │ gzip:  3.96 kB[22m
+[2mdist/[22m[36massets/Workbench-C_SJOdMx.js   [39m[1m[2m 17.71 kB[22m[1m[22m[2m │ gzip:  7.24 kB[22m
+[2mdist/[22m[36massets/index-BwcqSrFN.js       [39m[1m[2m133.82 kB[22m[1m[22m[2m │ gzip: 49.51 kB[22m
+[32m✓ built in 2.00s[39m

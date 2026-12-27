@@ -1,0 +1,62 @@
+{
+  "run_id": "20261227-055400-benchanalyze-e7290c",
+  "commit": "bb545fc152316fb54e30089ab3fd0e379e12f6dc",
+  "dirty": false,
+  "suite": "BenchAnalyze",
+  "inject": "missing_mem_window",
+  "ci_run": "52065354605",
+  "synthetic": true,
+  "started": "2026-12-27T05:54:00.1283147+00:00",
+  "seconds": 0,
+  "environment": {
+    "os": "Unix 7.0.0.1024",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v24.24.0",
+    "ffmpeg": null
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "FAIL",
+  "release_status": "HOLD",
+  "exit_code": 1,
+  "expected": [
+    "PLAY-01.diag",
+    "PERF-02.ci",
+    "PERF-03.ci"
+  ],
+  "counts": {
+    "pass": 1,
+    "fail": 2,
+    "blocked_or_not_run": 0,
+    "manual_not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PLAY-01.diag",
+      "status": "PASS",
+      "expected": "诊断：固定 10 段 × 5 轮 = 50 次，全部正确画面且 5 秒内；帧回调 P50≤300 ms、P95≤750 ms",
+      "actual": "计划 50（配置 10 段 × 5 轮，实际找到 10 段），测得 50，正确 50，超时/无帧 0，P50 43.0 ms，P95 46.0 ms",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "diagnostic"
+    },
+    {
+      "id": "PERF-02.ci",
+      "status": "FAIL",
+      "expected": "三轮 × 100 次切片全部正确 + 每轮 5 次编码开始后取消且终态为已取消；基线与每轮恢复各采满 60 秒；恢复内存 ≤300 MiB、CPU <1%",
+      "actual": "基线 70.0 MiB；峰值 70.0/70.0/70.0；恢复 70.0 MiB/0.050%，缺，70.0 MiB/0.050%；切片 300 条；取消 15 条；第 2 轮恢复 采样窗口只有 0 个样本（至少 50）",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "automated-ci"
+    },
+    {
+      "id": "PERF-03.ci",
+      "status": "FAIL",
+      "expected": "恢复均值不逐轮增长超过 32 MiB 或 15%；退出 10 秒后无本应用遗留进程",
+      "actual": "数据不全；残留 0；恢复或基线数据不全，不能判定",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "automated-ci"
+    }
+  ]
+}

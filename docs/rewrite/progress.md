@@ -27,3 +27,4 @@
 - 第三批（R7/R8）：自动保存失败可见、撤销重做也写草稿、打开时恢复三选、启动找回孤儿草稿、拒绝覆盖高版本工程；Rust 唯一画幅函数 canvas_for/aspect_label，原始比例按 DAR（含 SAR/旋转）；成片校验加 SAR 未知单列、音视频时长、首尾与每个接缝解码。
 - 第四批：bench.ts 逐次记录切片与取消终态，判定移到 vmtest analyze-bench（有单测与注入自检）；LiveMatch 新增 vmtest livematch-watch / livematch-recheck 取证工具。
 - 前端交互回归 desktop/ui/e2e（Playwright + 真实前端构建 + 真实解码 + 模拟后端）：基线 2/21 通过 → 修复后 24/24。Rust 复现测试 repro_round1：基线 0/4 → 修复后 4/4。
+- 2026-12-27 收尾：受测提交 bb545fc1，CI run 52065354605 七个作业全绿（gate-selftest 12/12 注入被拦）；台账 PASS 13 / NOT_RUN 46 / BLOCKED 5 / DEFERRED 8 / FAIL 0（规则变严：需人工证据的项不再记 PASS）；报告 docs/rewrite/ValMoments Studio 第二轮修复交付报告.md；发布状态 HOLD。

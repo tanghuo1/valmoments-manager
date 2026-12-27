@@ -1,0 +1,363 @@
+[1m[92m    Updating[0m crates.io index
+[1m[92m    Checking[0m vm-core v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\core)
+[1m[92m    Checking[0m vm-library v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\library)
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\library\src\aclos.rs:297:36
+    [1m[96m|[0m
+[1m[96m297[0m [1m[96m|[0m                         let keep = by_id.get(&r.record_id).map_or(true, |o| o.revision <= r.revision);
+    [1m[96m|[0m                                    [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::unnecessary_map_or)]` on by default
+[1m[96mhelp[0m: use `is_none_or` instead
+    [1m[96m|[0m
+[1m[96m297[0m [91m- [0m                        let keep = by_id.get(&r.record_id).[91mmap_or[0m([91mtrue, [0m|o| o.revision <= r.revision);
+[1m[96m297[0m [92m+ [0m                        let keep = by_id.get(&r.record_id).[92mis_none_or[0m(|o| o.revision <= r.revision);
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: very complex type used. Consider factoring parts into `type` definitions[0m
+  [1m[96m--> [0mcrates\library\src\fileops.rs:55:18
+   [1m[96m|[0m
+[1m[96m55[0m [1m[96m|[0m         let row: Option<(String, i64, Option<String>, Option<String>, i64, i64, Option<String>, String)> = c
+   [1m[96m|[0m                  [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::type_complexity)]` on by default
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+  [1m[96m--> [0mcrates\library\src\scan.rs:54:5
+   [1m[96m|[0m
+[1m[96m54[0m [1m[96m|[0m     p.extension().and_then(|e| e.to_str()).map_or(false, |e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+   [1m[96m|[0m
+[1m[96m54[0m [91m- [0m    p.extension().and_then(|e| e.to_str()).[91mmap_or[0m([91mfalse, [0m|e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+[1m[96m54[0m [92m+ [0m    p.extension().and_then(|e| e.to_str()).[92mis_some_and[0m(|e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+   [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: using `contains()` instead of `iter().any()` is more efficient[0m
+  [1m[96m--> [0mcrates\library\src\scan.rs:74:25
+   [1m[96m|[0m
+[1m[96m74[0m [1m[96m|[0m     let has = |w: &str| toks.iter().any(|t| *t == w);
+   [1m[96m|[0m                         [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[93mhelp: try: `toks.contains(&w)`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#manual_contains
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::manual_contains)]` on by default
+
+[1m[93mwarning[0m[1m[97m: very complex type used. Consider factoring parts into `type` definitions[0m
+   [1m[96m--> [0mcrates\library\src\scan.rs:159:23
+    [1m[96m|[0m
+[1m[96m159[0m [1m[96m|[0m         let existing: Option<(String, i64, i64, String, Option<String>, Option<String>, Option<String>)> = c
+    [1m[96m|[0m                       [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\library\src\search.rs:240:12
+    [1m[96m|[0m
+[1m[96m240[0m [1m[96m|[0m         if c.time_ms.map_or(true, |t| t < start) {
+    [1m[96m|[0m            [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_none_or` instead
+    [1m[96m|[0m
+[1m[96m240[0m [91m- [0m        if c.time_ms.[91mmap_or[0m([91mtrue, [0m|t| t < start) {
+[1m[96m240[0m [92m+ [0m        if c.time_ms.[92mis_none_or[0m(|t| t < start) {
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: method `add` can be confused for the standard trait method `std::ops::Add::add`[0m
+  [1m[96m--> [0mcrates\core\src\rational.rs:63:5
+   [1m[96m|[0m
+[1m[96m63[0m [1m[96m|[0m [1m[93m/[0m     pub fn add(self, o: Rational) -> Result<Self, RationalError> {
+[1m[96m64[0m [1m[96m|[0m [1m[93m|[0m         let n = (self.num as i128) * (o.den as i128) + (o.num as i128) * (self.den as i128);
+[1m[96m65[0m [1m[96m|[0m [1m[93m|[0m         Self::from_i128(n, (self.den as i128) * (o.den as i128))
+[1m[96m66[0m [1m[96m|[0m [1m[93m|[0m     }
+   [1m[96m|[0m [1m[93m|_____^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: consider implementing the trait `std::ops::Add` or choosing a less ambiguous method name
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::should_implement_trait)]` on by default
+
+[1m[93mwarning[0m[1m[97m: method `sub` can be confused for the standard trait method `std::ops::Sub::sub`[0m
+  [1m[96m--> [0mcrates\core\src\rational.rs:67:5
+   [1m[96m|[0m
+[1m[96m67[0m [1m[96m|[0m [1m[93m/[0m     pub fn sub(self, o: Rational) -> Result<Self, RationalError> {
+[1m[96m68[0m [1m[96m|[0m [1m[93m|[0m         self.add(Rational { num: -o.num, den: o.den })
+[1m[96m69[0m [1m[96m|[0m [1m[93m|[0m     }
+   [1m[96m|[0m [1m[93m|_____^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: consider implementing the trait `std::ops::Sub` or choosing a less ambiguous method name
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+[1m[93mwarning[0m[1m[97m: method `mul` can be confused for the standard trait method `std::ops::Mul::mul`[0m
+  [1m[96m--> [0mcrates\core\src\rational.rs:70:5
+   [1m[96m|[0m
+[1m[96m70[0m [1m[96m|[0m [1m[93m/[0m     pub fn mul(self, o: Rational) -> Result<Self, RationalError> {
+[1m[96m71[0m [1m[96m|[0m [1m[93m|[0m         Self::from_i128((self.num as i128) * (o.num as i128), (self.den as i128) * (o.den as i128))
+[1m[96m72[0m [1m[96m|[0m [1m[93m|[0m     }
+   [1m[96m|[0m [1m[93m|_____^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: consider implementing the trait `std::ops::Mul` or choosing a less ambiguous method name
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+[1m[93mwarning[0m[1m[97m: method `div` can be confused for the standard trait method `std::ops::Div::div`[0m
+  [1m[96m--> [0mcrates\core\src\rational.rs:73:5
+   [1m[96m|[0m
+[1m[96m73[0m [1m[96m|[0m [1m[93m/[0m     pub fn div(self, o: Rational) -> Result<Self, RationalError> {
+[1m[96m74[0m [1m[96m|[0m [1m[93m|[0m         if o.num == 0 {
+[1m[96m75[0m [1m[96m|[0m [1m[93m|[0m             return Err(RationalError::ZeroDenominator);
+[1m[96m...[0m  [1m[93m|[0m
+[1m[96m78[0m [1m[96m|[0m [1m[93m|[0m     }
+   [1m[96m|[0m [1m[93m|_____^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: consider implementing the trait `std::ops::Div` or choosing a less ambiguous method name
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#should_implement_trait
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\core\src\template.rs:214:25
+    [1m[96m|[0m
+[1m[96m214[0m [1m[96m|[0m             .filter(|c| slot.required_kills.map_or(true, |k| c.kills == k))
+    [1m[96m|[0m                         [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::unnecessary_map_or)]` on by default
+[1m[96mhelp[0m: use `is_none_or` instead
+    [1m[96m|[0m
+[1m[96m214[0m [91m- [0m            .filter(|c| slot.required_kills.[91mmap_or[0m([91mtrue, [0m|k| c.kills == k))
+[1m[96m214[0m [92m+ [0m            .filter(|c| slot.required_kills.[92mis_none_or[0m(|k| c.kills == k))
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\core\src\template.rs:220:22
+    [1m[96m|[0m
+[1m[96m220[0m [1m[96m|[0m             let da = a.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+    [1m[96m|[0m                      [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+    [1m[96m|[0m
+[1m[96m220[0m [91m- [0m            let da = a.match_key.as_ref().[91mmap_or[0m([91mfalse, [0m|k| used_match.contains(k));
+[1m[96m220[0m [92m+ [0m            let da = a.match_key.as_ref().[92mis_some_and[0m(|k| used_match.contains(k));
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\core\src\template.rs:221:22
+    [1m[96m|[0m
+[1m[96m221[0m [1m[96m|[0m             let db = b.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+    [1m[96m|[0m                      [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+    [1m[96m|[0m
+[1m[96m221[0m [91m- [0m            let db = b.match_key.as_ref().[91mmap_or[0m([91mfalse, [0m|k| used_match.contains(k));
+[1m[96m221[0m [92m+ [0m            let db = b.match_key.as_ref().[92mis_some_and[0m(|k| used_match.contains(k));
+    [1m[96m|[0m
+
+[1m[93mwarning[0m: `vm-library` (lib) generated 6 warnings (run `cargo clippy --fix --lib -p vm-library -- -D clippy::correctness` to apply 4 suggestions)
+[1m[93mwarning[0m: `vm-core` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p vm-core -- -D clippy::correctness` to apply 3 suggestions)
+[1m[92m    Checking[0m vm-media v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\media)
+[1m[92m    Checking[0m vm-jobs v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\jobs)
+[1m[93mwarning[0m[1m[97m: very complex type used. Consider factoring parts into `type` definitions[0m
+   [1m[96m--> [0mcrates\jobs\src\lib.rs:123:15
+    [1m[96m|[0m
+[1m[96m123[0m [1m[96m|[0m     handlers: Mutex<HashMap<String, (Lane, Arc<dyn Handler>)>>,
+    [1m[96m|[0m               [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#type_complexity
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::type_complexity)]` on by default
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mcrates\jobs\src\lib.rs:147:59
+    [1m[96m|[0m
+[1m[96m147[0m [1m[96m|[0m         let emit = force || j.snap.state.is_terminal() || j.last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
+    [1m[96m|[0m                                                           [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::unnecessary_map_or)]` on by default
+[1m[96mhelp[0m: use `is_none_or` instead
+    [1m[96m|[0m
+[1m[96m147[0m [91m- [0m        let emit = force || j.snap.state.is_terminal() || j.last_emit.[91mmap_or[0m([91mtrue, [0m|t| t.elapsed() >= Duration::from_millis(100));
+[1m[96m147[0m [92m+ [0m        let emit = force || j.snap.state.is_terminal() || j.last_emit.[92mis_none_or[0m(|t| t.elapsed() >= Duration::from_millis(100));
+    [1m[96m|[0m
+
+[1m[93mwarning[0m: `vm-jobs` (lib) generated 2 warnings (run `cargo clippy --fix --lib -p vm-jobs -- -D clippy::correctness` to apply 1 suggestion)
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+  [1m[96m--> [0mcrates\media\src\verify.rs:54:17
+   [1m[96m|[0m
+[1m[96m54[0m [1m[96m|[0m                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   [1m[96m|[0m                 [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::unnecessary_map_or)]` on by default
+[1m[96mhelp[0m: use `is_some_and` instead
+   [1m[96m|[0m
+[1m[96m54[0m [91m- [0m                s["side_data_list"].as_array().[91mmap_or[0m([91mfalse, [0m|l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+[1m[96m54[0m [92m+ [0m                s["side_data_list"].as_array().[92mis_some_and[0m(|l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+  [1m[96m--> [0mcrates\media\src\verify.rs:54:83
+   [1m[96m|[0m
+[1m[96m54[0m [1m[96m|[0m                 s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+   [1m[96m|[0m                                                                                   [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+   [1m[96m|[0m
+[1m[96m54[0m [91m- [0m                s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().[91mmap_or[0m([91mfalse, [0m|x| x != 0)));
+[1m[96m54[0m [92m+ [0m                s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().[92mis_some_and[0m(|x| x != 0)));
+   [1m[96m|[0m
+
+[1m[93mwarning[0m: `vm-media` (lib) generated 2 warnings (run `cargo clippy --fix --lib -p vm-media -- -D clippy::correctness` to apply 2 suggestions)
+[1m[92m    Checking[0m vmtest v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\tools\vmtest)
+[1m[93mwarning[0m[1m[97m: operator precedence might not be obvious[0m
+   [1m[96m--> [0mtools\vmtest\src\calib.rs:158:27
+    [1m[96m|[0m
+[1m[96m158[0m [1m[96m|[0m         let (fx0, fx1) = (w * 2 / 5 & !1, w * 3 / 5 & !1);
+    [1m[96m|[0m                           [1m[93m^^^^^^^^^^^^^^[0m [1m[93mhelp: consider parenthesizing your expression: `(w * 2 / 5) & !1`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#precedence
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::precedence)]` on by default
+
+[1m[93mwarning[0m[1m[97m: operator precedence might not be obvious[0m
+   [1m[96m--> [0mtools\vmtest\src\calib.rs:158:43
+    [1m[96m|[0m
+[1m[96m158[0m [1m[96m|[0m         let (fx0, fx1) = (w * 2 / 5 & !1, w * 3 / 5 & !1);
+    [1m[96m|[0m                                           [1m[93m^^^^^^^^^^^^^^[0m [1m[93mhelp: consider parenthesizing your expression: `(w * 3 / 5) & !1`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#precedence
+
+[1m[93mwarning[0m[1m[97m: operator precedence might not be obvious[0m
+   [1m[96m--> [0mtools\vmtest\src\calib.rs:159:21
+    [1m[96m|[0m
+[1m[96m159[0m [1m[96m|[0m         f.rect(fx0, h * 85 / 100 & !1, fx1, h * 95 / 100 & !1, (255, 255, 255));
+    [1m[96m|[0m                     [1m[93m^^^^^^^^^^^^^^^^^[0m [1m[93mhelp: consider parenthesizing your expression: `(h * 85 / 100) & !1`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#precedence
+
+[1m[93mwarning[0m[1m[97m: operator precedence might not be obvious[0m
+   [1m[96m--> [0mtools\vmtest\src\calib.rs:159:45
+    [1m[96m|[0m
+[1m[96m159[0m [1m[96m|[0m         f.rect(fx0, h * 85 / 100 & !1, fx1, h * 95 / 100 & !1, (255, 255, 255));
+    [1m[96m|[0m                                             [1m[93m^^^^^^^^^^^^^^^^^[0m [1m[93mhelp: consider parenthesizing your expression: `(h * 95 / 100) & !1`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#precedence
+
+[1m[93mwarning[0m[1m[97m: manual implementation of `.is_multiple_of()`[0m
+   [1m[96m--> [0mtools\vmtest\src\calib.rs:157:8
+    [1m[96m|[0m
+[1m[96m157[0m [1m[96m|[0m     if n % spec.fps == 0 {
+    [1m[96m|[0m        [1m[93m^^^^^^^^^^^^^^^^^[0m [1m[93mhelp: replace with: `n.is_multiple_of(spec.fps)`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#manual_is_multiple_of
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::manual_is_multiple_of)]` on by default
+
+[1m[93mwarning[0m[1m[97m: doc list item without indentation[0m
+ [1m[96m--> [0mtools\vmtest\src\livematch.rs:7:5
+  [1m[96m|[0m
+[1m[96m7[0m [1m[96m|[0m //!   两侧就绪后 60 秒内字段一致才判通过。没有新录像时判 NOT_RUN，不用任何预置清单代替。
+  [1m[96m|[0m     [1m[93m^^[0m
+  [1m[96m|[0m
+  [1m[96m= [0m[1m[97mhelp[0m: if this is supposed to be its own paragraph, add a blank line
+  [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#doc_lazy_continuation
+  [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::doc_lazy_continuation)]` on by default
+[1m[96mhelp[0m: indent this line
+  [1m[96m|[0m
+[1m[96m7[0m [1m[96m| [0m//!   [92m  [0m两侧就绪后 60 秒内字段一致才判通过。没有新录像时判 NOT_RUN，不用任何预置清单代替。
+  [1m[96m|[0m       [92m++[0m
+
+[1m[93mwarning[0m[1m[97m: doc list item without indentation[0m
+ [1m[96m--> [0mtools\vmtest\src\livematch.rs:8:5
+  [1m[96m|[0m
+[1m[96m8[0m [1m[96m|[0m //! `recheck`：接续 watch 的结果，在重启、重复同步、断开并恢复来源后核对 ID 不变、无重复、收藏与手动几杀 0 仍在。
+  [1m[96m|[0m     [1m[93m^[0m
+  [1m[96m|[0m
+  [1m[96m= [0m[1m[97mhelp[0m: if this is supposed to be its own paragraph, add a blank line
+  [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#doc_lazy_continuation
+[1m[96mhelp[0m: indent this line
+  [1m[96m|[0m
+[1m[96m8[0m [1m[96m| [0m//! [92m    [0m`recheck`：接续 watch 的结果，在重启、重复同步、断开并恢复来源后核对 ID 不变、无重复、收藏与手动几杀 0 仍在。
+  [1m[96m|[0m     [92m++++[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mtools\vmtest\src\livematch.rs:134:12
+    [1m[96m|[0m
+[1m[96m134[0m [1m[96m|[0m         if lat.map_or(true, |l| l > 60_000) {
+    [1m[96m|[0m            [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::unnecessary_map_or)]` on by default
+[1m[96mhelp[0m: use `is_none_or` instead
+    [1m[96m|[0m
+[1m[96m134[0m [91m- [0m        if lat.[91mmap_or[0m([91mtrue, [0m|l| l > 60_000) {
+[1m[96m134[0m [92m+ [0m        if lat.[92mis_none_or[0m(|l| l > 60_000) {
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: using `chunks_exact` with a constant chunk size[0m
+  [1m[96m--> [0mtools\vmtest\src\media.rs:68:17
+   [1m[96m|[0m
+[1m[96m68[0m [1m[96m|[0m     Ok(o.stdout.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect())
+   [1m[96m|[0m                 [1m[93m^^^^^^^^^^^^^^^[0m [1m[93mhelp: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#chunks_exact_to_as_chunks
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(clippy::chunks_exact_to_as_chunks)]` on by default
+
+[1m[93mwarning[0m[1m[97m: using `chunks_exact` with a constant chunk size[0m
+  [1m[96m--> [0mtools\vmtest\src\media.rs:83:17
+   [1m[96m|[0m
+[1m[96m83[0m [1m[96m|[0m     Ok(b[pos..].chunks_exact(2).map(|x| i16::from_le_bytes([x[0], x[1]])).collect())
+   [1m[96m|[0m                 [1m[93m^^^^^^^^^^^^^^^[0m [1m[93mhelp: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#chunks_exact_to_as_chunks
+
+[1m[93mwarning[0m[1m[97m: using `chunks_exact` with a constant chunk size[0m
+  [1m[96m--> [0mtools\vmtest\src\media.rs:90:24
+   [1m[96m|[0m
+[1m[96m90[0m [1m[96m|[0m     for (i, fr) in pcm.chunks_exact(2).enumerate() {
+   [1m[96m|[0m                        [1m[93m^^^^^^^^^^^^^^^[0m [1m[93mhelp: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#chunks_exact_to_as_chunks
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mtools\vmtest\src\media.rs:365:28
+    [1m[96m|[0m
+[1m[96m365[0m [1m[96m|[0m         open_peak < 100 && later.first().map_or(false, |t| (*t - 11.0).abs() < 0.04),
+    [1m[96m|[0m                            [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+    [1m[96m|[0m
+[1m[96m365[0m [91m- [0m        open_peak < 100 && later.first().[91mmap_or[0m([91mfalse, [0m|t| (*t - 11.0).abs() < 0.04),
+[1m[96m365[0m [92m+ [0m        open_peak < 100 && later.first().[92mis_some_and[0m(|t| (*t - 11.0).abs() < 0.04),
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mtools\vmtest\src\media.rs:458:16
+    [1m[96m|[0m
+[1m[96m458[0m [1m[96m|[0m [1m[96m...[0m&& pr.as_ref().map_or(false, |p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
+    [1m[96m|[0m       [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+    [1m[96m|[0m
+[1m[96m458[0m [91m- [0m            && pr.as_ref().[91mmap_or[0m([91mfalse, [0m|p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
+[1m[96m458[0m [92m+ [0m            && pr.as_ref().[92mis_some_and[0m(|p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
+    [1m[96m|[0m
+
+[1m[93mwarning[0m[1m[97m: this `map_or` can be simplified[0m
+   [1m[96m--> [0mtools\vmtest\src\media.rs:802:13
+    [1m[96m|[0m
+[1m[96m802[0m [1m[96m|[0m             e.as_ref().map_or(false, |e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
+    [1m[96m|[0m             [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mhelp[0m: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#unnecessary_map_or
+[1m[96mhelp[0m: use `is_some_and` instead
+    [1m[96m|[0m
+[1m[96m802[0m [91m- [0m            e.as_ref().[91mmap_or[0m([91mfalse, [0m|e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
+[1m[96m802[0m [92m+ [0m            e.as_ref().[92mis_some_and[0m(|e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
+    [1m[96m|[0m
+
+[1m[93mwarning[0m: `vmtest` (bin "vmtest") generated 14 warnings (run `cargo clippy --fix --bin "vmtest" -p vmtest -- -D clippy::correctness` to apply 12 suggestions)
+[1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 6.24s

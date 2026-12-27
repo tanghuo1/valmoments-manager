@@ -1,0 +1,1 @@
+verify.ps1：未知参数 -Suit（只接受完整参数名：-Suite/-Group、-TestProfile、-Installer、-IdleSeconds、-BenchInput、-LiveMinutes）。未执行任何测试。

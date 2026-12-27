@@ -1,0 +1,14 @@
+[BLOCKED] PRE.cargo: 未找到
+[BLOCKED] PRE.rustc: 未找到
+[PASS] PRE.node: v24.24.0
+[BLOCKED] PRE.pnpm: 未找到
+[PASS] PRE.toolchain: 1.101.0
+[PASS] PRE.lock.Cargo.lock: Cargo.lock
+[PASS] PRE.lock.ui/pnpm-lock.yaml: ui/pnpm-lock.yaml
+[BLOCKED] PRE.ffmpeg: 缺失
+[BLOCKED] CORE.fmt: 环境缺失，未执行
+[BLOCKED] CORE.clippy: 环境缺失，未执行
+[BLOCKED] CORE.cargo_test: 环境缺失，未执行
+[NOT_RUN] CORE.ui_typecheck: 失败注入模式跳过
+[NOT_RUN] CORE.ui_tests: 失败注入模式跳过
+结果：/home/runner/work/valmoments-manager/valmoments-manager/desktop/artifacts/verify/20261227-055401-core-09e14a  exit=2（PASS 4 / FAIL 0 / 必测缺失或阻塞 9 / 人工未做 0）

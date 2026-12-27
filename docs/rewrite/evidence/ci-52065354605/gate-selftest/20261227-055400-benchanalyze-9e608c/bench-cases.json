@@ -1,0 +1,38 @@
+{
+  "blocked": 0,
+  "cases": [
+    {
+      "actual": "计划 50（配置 10 段 × 5 轮，实际找到 10 段），测得 50，正确 49，超时/无帧 1，P50 43.0 ms，P95 46.0 ms",
+      "evidence": "play01-diag.json",
+      "expected": "诊断：固定 10 段 × 5 轮 = 50 次，全部正确画面且 5 秒内；帧回调 P50≤300 ms、P95≤750 ms",
+      "id": "PLAY-01.diag",
+      "kind": "diagnostic",
+      "reason": "",
+      "status": "FAIL"
+    },
+    {
+      "actual": "基线 70.0 MiB；峰值 70.0/70.0/70.0；恢复 70.0 MiB/0.050%，70.0 MiB/0.050%，70.0 MiB/0.050%；切片 300 条；取消 15 条；无问题",
+      "evidence": "perf02-memory.json",
+      "expected": "三轮 × 100 次切片全部正确 + 每轮 5 次编码开始后取消且终态为已取消；基线与每轮恢复各采满 60 秒；恢复内存 ≤300 MiB、CPU <1%",
+      "id": "PERF-02.ci",
+      "kind": "automated-ci",
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "末轮较基线 +0.0 MiB，逐轮增长=false；残留 0；无问题",
+      "evidence": "perf02-memory.json",
+      "expected": "恢复均值不逐轮增长超过 32 MiB 或 15%；退出 10 秒后无本应用遗留进程",
+      "id": "PERF-03.ci",
+      "kind": "automated-ci",
+      "reason": "",
+      "status": "PASS"
+    }
+  ],
+  "environment": {
+    "tool": "vmtest analyze-bench"
+  },
+  "failed": 1,
+  "passed": 2,
+  "suite": "bench"
+}

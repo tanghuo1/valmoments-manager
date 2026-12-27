@@ -1,0 +1,44 @@
+[1m[92m   Compiling[0m vm-core v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/core)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-core/4efaef8263158be1/out/vm_core-4efaef8263158be1)
+
+running 23 tests
+test canvas::tests::contain_960x720_has_160px_bars ... ok
+test canvas::tests::cover_crops ... ok
+test canvas::tests::default_tiers ... ok
+test canvas::tests::stretch_960x720_to_1280x720 ... ok
+test canvas::tests::native_16x9_not_restretched ... ok
+test canvas::tests::r8_original_canvas_and_labels ... ok
+test canvas::tests::rotation_swaps ... ok
+test edit::tests::edits_undo_back_to_original ... ok
+test edit::tests::invalid_edit_keeps_project ... ok
+test edit::tests::locked_segments_protected ... ok
+test frame::tests::cfr_and_vfr ... ok
+test gate_selftest::injected_failure_is_detected ... FAILED
+test plan::tests::cumulative_rounding_not_per_segment ... ok
+test plan::tests::variant_7_15_is_29s ... ok
+test project::tests::parse_sample_and_roundtrip ... ok
+test project::tests::rejects_bad ... ok
+test plan::tests::manual_sample_matches_expected ... ok
+test rational::tests::basic ... ok
+test rational::tests::overflow_detected ... ok
+test project::tests::unknown_fields_and_big_pts_preserved ... ok
+test template::tests::no_anchor_is_pending_not_invented ... ok
+test template::tests::kills18_matches_expected ... ok
+test template::tests::locked_kept_and_missing_reported ... ok
+
+failures:
+
+---- gate_selftest::injected_failure_is_detected stdout ----
+
+thread 'gate_selftest::injected_failure_is_detected' (2732) panicked at crates/core/src/lib.rs:73:9:
+注入的失败断言（VM_INJECT_FAIL）
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gate_selftest::injected_failure_is_detected
+
+test result: FAILED. 22 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[91merror[0m: test failed, to rerun pass `-p vm-core --lib`

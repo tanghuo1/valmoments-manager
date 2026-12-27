@@ -1,0 +1,37 @@
+[PASS] PRE.cargo: cargo 1.101.0 (6b5fa4792 2026-12-16)
+[PASS] PRE.rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+[PASS] PRE.node: v24.24.0
+[BLOCKED] PRE.pnpm: 未找到
+[PASS] PRE.toolchain: 1.101.0
+[PASS] PRE.lock.Cargo.lock: Cargo.lock
+[PASS] PRE.lock.ui/pnpm-lock.yaml: ui/pnpm-lock.yaml
+[BLOCKED] PRE.ffmpeg: 缺失
+[NOT_RUN] CORE.fmt: 失败注入模式跳过
+[NOT_RUN] CORE.clippy: 失败注入模式跳过
+[PASS] TEST.vm-core.canvas::tests::contain_960x720_has_160px_bars: ok
+[PASS] TEST.vm-core.canvas::tests::cover_crops: ok
+[PASS] TEST.vm-core.canvas::tests::default_tiers: ok
+[PASS] TEST.vm-core.canvas::tests::stretch_960x720_to_1280x720: ok
+[PASS] TEST.vm-core.canvas::tests::native_16x9_not_restretched: ok
+[PASS] TEST.vm-core.canvas::tests::r8_original_canvas_and_labels: ok
+[PASS] TEST.vm-core.canvas::tests::rotation_swaps: ok
+[PASS] TEST.vm-core.edit::tests::edits_undo_back_to_original: ok
+[PASS] TEST.vm-core.edit::tests::invalid_edit_keeps_project: ok
+[PASS] TEST.vm-core.edit::tests::locked_segments_protected: ok
+[PASS] TEST.vm-core.frame::tests::cfr_and_vfr: ok
+[FAIL] TEST.vm-core.gate_selftest::injected_failure_is_detected: FAILED
+[PASS] TEST.vm-core.plan::tests::cumulative_rounding_not_per_segment: ok
+[PASS] TEST.vm-core.plan::tests::variant_7_15_is_29s: ok
+[PASS] TEST.vm-core.project::tests::parse_sample_and_roundtrip: ok
+[PASS] TEST.vm-core.project::tests::rejects_bad: ok
+[PASS] TEST.vm-core.plan::tests::manual_sample_matches_expected: ok
+[PASS] TEST.vm-core.rational::tests::basic: ok
+[PASS] TEST.vm-core.rational::tests::overflow_detected: ok
+[PASS] TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved: ok
+[PASS] TEST.vm-core.template::tests::no_anchor_is_pending_not_invented: ok
+[PASS] TEST.vm-core.template::tests::kills18_matches_expected: ok
+[PASS] TEST.vm-core.template::tests::locked_kept_and_missing_reported: ok
+[FAIL] CORE.cargo_test: exit=101，解析到 23 条，失败 1 条
+[NOT_RUN] CORE.ui_typecheck: 失败注入模式跳过
+[NOT_RUN] CORE.ui_tests: 失败注入模式跳过
+结果：/home/runner/work/valmoments-manager/valmoments-manager/desktop/artifacts/verify/20261227-055402-core-e152fa  exit=1（PASS 28 / FAIL 2 / 必测缺失或阻塞 6 / 人工未做 0）

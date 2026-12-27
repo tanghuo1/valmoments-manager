@@ -1,0 +1,3 @@
+ui.install	pnpm install --frozen-lockfile	exit=0	1s
+ui.build	pnpm run build	exit=0	4s
+ui.e2e	node e2e/run.cjs D:\a\valmoments-manager\valmoments-manager\desktop\artifacts\verify\20261227-060253-ui-b91fc8\e2e	exit=0	52s

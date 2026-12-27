@@ -1,0 +1,5 @@
+[1m[92m   Compiling[0m vm-core v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\core)
+[1m[92m   Compiling[0m vm-library v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\library)
+[1m[92m   Compiling[0m vm-media v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\crates\media)
+[1m[92m   Compiling[0m vmtest v0.1.0 (D:\a\valmoments-manager\valmoments-manager\desktop\tools\vmtest)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 22.00s

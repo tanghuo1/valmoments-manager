@@ -1,0 +1,139 @@
+{
+  "run_id": "20261227-055353-gateselftest-f8e1d9",
+  "commit": "bb545fc152316fb54e30089ab3fd0e379e12f6dc",
+  "dirty": false,
+  "suite": "GateSelfTest",
+  "inject": "",
+  "ci_run": "52065354605",
+  "synthetic": true,
+  "started": "2026-12-27T05:53:53.3135457+00:00",
+  "seconds": 11,
+  "environment": {
+    "os": "Unix 7.0.0.1024",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v24.24.0",
+    "ffmpeg": null
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "exit_code": 0,
+  "expected": [],
+  "counts": {
+    "pass": 12,
+    "fail": 0,
+    "blocked_or_not_run": 0,
+    "manual_not_run": 0
+  },
+  "cases": [
+    {
+      "id": "GATE.unknown_suite",
+      "status": "PASS",
+      "expected": "拼错的 -Group 值在执行前报错，不运行 All",
+      "actual": "退出码 1，新生成结果目录 0 个",
+      "evidence": "child--Group_Preflite-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.unknown_param",
+      "status": "PASS",
+      "expected": "未知参数在执行前报错",
+      "actual": "退出码 2，新生成结果目录 0 个",
+      "evidence": "child--Suit_Core-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.group_alias",
+      "status": "PASS",
+      "expected": "-Group 与 -Suite 等价；合格输入判定通过（退出 0）",
+      "actual": "退出码 0，新生成结果目录 1 个",
+      "evidence": "child--Group_BenchAnalyze-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_zero_videos",
+      "status": "PASS",
+      "expected": "注入 zero_videos 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-zero_videos.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_sample",
+      "status": "PASS",
+      "expected": "注入 missing_sample 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_sample.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_cancel",
+      "status": "PASS",
+      "expected": "注入 missing_cancel 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_cancel.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_switch",
+      "status": "PASS",
+      "expected": "注入 missing_switch 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_switch.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_mem_window",
+      "status": "PASS",
+      "expected": "注入 missing_mem_window 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_mem_window.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_wrong_frame",
+      "status": "PASS",
+      "expected": "注入 wrong_frame 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-wrong_frame.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_dep",
+      "status": "PASS",
+      "expected": "缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）",
+      "actual": "退出码 2，新生成结果目录 1 个",
+      "evidence": "child--Suite_Core-missing_dep.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_fail_assert",
+      "status": "PASS",
+      "expected": "注入一条失败断言后退出 1",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_Core-fail_assert.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.missing_dep_summary_complete",
+      "status": "PASS",
+      "expected": "缺依赖时 summary.json 完整、结论 BLOCKED、无脚本异常",
+      "actual": "BLOCKED，用例 13 条",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}

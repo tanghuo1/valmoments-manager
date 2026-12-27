@@ -1,0 +1,1 @@
+core.test	cargo test -p vm-core	exit=101	1s

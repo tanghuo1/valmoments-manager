@@ -177,7 +177,7 @@ def bench(cases, root, commit, run_id, out):
         elif scen == '组合查询' and new:
             a, s, src = case_val('BENCH.query_10k')
             if a:
-                val, n, verdict, note = a, 50, ('达标' if s == 'PASS' else '未达标'), '检索层耗时，不含 IPC 与界面渲染（不等于「提交至可见」）'
+                val, n, verdict, note = a, 50, ('检索层达标' if s == 'PASS' else '未达标'), '检索层耗时，不含 IPC 与界面渲染（不等于「提交至可见」）'
         elif scen == '单片物理拉伸' and new:
             pref = '单片拉伸 a' if '960' in r['样本'] else '单片拉伸 b'
             v = tm(pref)

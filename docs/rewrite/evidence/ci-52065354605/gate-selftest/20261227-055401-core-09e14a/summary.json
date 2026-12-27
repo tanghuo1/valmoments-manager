@@ -1,0 +1,154 @@
+{
+  "run_id": "20261227-055401-core-09e14a",
+  "commit": "bb545fc152316fb54e30089ab3fd0e379e12f6dc",
+  "dirty": false,
+  "suite": "Core",
+  "inject": "missing_dep",
+  "ci_run": "52065354605",
+  "synthetic": false,
+  "started": "2026-12-27T05:54:01.7886018+00:00",
+  "seconds": 0,
+  "environment": {
+    "os": "Unix 7.0.0.1024",
+    "logical_processors": 4,
+    "rustc": null,
+    "node": "v24.24.0",
+    "ffmpeg": null
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "BLOCKED",
+  "release_status": "HOLD",
+  "exit_code": 2,
+  "expected": [
+    "CORE.fmt",
+    "CORE.clippy",
+    "CORE.cargo_test",
+    "CORE.ui_typecheck",
+    "CORE.ui_tests"
+  ],
+  "counts": {
+    "pass": 4,
+    "fail": 0,
+    "blocked_or_not_run": 9,
+    "manual_not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "BLOCKED",
+      "expected": "cargo 可用",
+      "actual": "未找到",
+      "evidence": "",
+      "reason": "缺少 cargo；请按 docs/rewrite/BUILD.md 准备环境",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "BLOCKED",
+      "expected": "rustc 可用",
+      "actual": "未找到",
+      "evidence": "",
+      "reason": "缺少 rustc；请按 docs/rewrite/BUILD.md 准备环境",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v24.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "BLOCKED",
+      "expected": "pnpm 可用",
+      "actual": "未找到",
+      "evidence": "",
+      "reason": "缺少 pnpm；请按 docs/rewrite/BUILD.md 准备环境",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.ffmpeg",
+      "status": "BLOCKED",
+      "expected": "desktop/ffmpeg-bin 下有 ffmpeg/ffprobe",
+      "actual": "缺失",
+      "evidence": "",
+      "reason": "先运行 tools/ffmpeg/build_ffmpeg_win.sh 或下载 CI 产物 ffmpeg-win",
+      "kind": "environment"
+    },
+    {
+      "id": "CORE.fmt",
+      "status": "BLOCKED",
+      "expected": "可执行",
+      "actual": "环境缺失，未执行",
+      "evidence": "",
+      "reason": "缺少 cargo（Rust 工具链）",
+      "kind": "environment"
+    },
+    {
+      "id": "CORE.clippy",
+      "status": "BLOCKED",
+      "expected": "可执行",
+      "actual": "环境缺失，未执行",
+      "evidence": "",
+      "reason": "缺少 cargo（Rust 工具链）",
+      "kind": "environment"
+    },
+    {
+      "id": "CORE.cargo_test",
+      "status": "BLOCKED",
+      "expected": "可执行",
+      "actual": "环境缺失，未执行",
+      "evidence": "",
+      "reason": "缺少 cargo（Rust 工具链）",
+      "kind": "environment"
+    },
+    {
+      "id": "CORE.ui_typecheck",
+      "status": "NOT_RUN",
+      "expected": "前端类型检查",
+      "actual": "失败注入模式跳过",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "CORE.ui_tests",
+      "status": "NOT_RUN",
+      "expected": "前端单测",
+      "actual": "失败注入模式跳过",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}
