@@ -1,0 +1,11 @@
+test r5_account_backfill_ignored ... FAILED
+test r5_missing_path_row_shifts_fields ... FAILED
+test r6_plan_executes_on_swapped_file ... FAILED
+test r6_replaced_file_inherits_favorite ... FAILED
+thread 'r5_account_backfill_ignored' (32942) panicked at crates/library/tests/repro_round1.rs:56:5:
+assertion `left == right` failed: 补齐账号重导后应关联 1 段
+thread 'r5_missing_path_row_shifts_fields' (32943) panicked at crates/library/tests/repro_round1.rs:37:5:
+assertion `left == right` failed: b.mp4 的英雄被第一行（缺路径）的字段顶替
+thread 'r6_plan_executes_on_swapped_file' (32944) panicked at crates/library/tests/repro_round1.rs:111:5:
+thread 'r6_replaced_file_inherits_favorite' (32945) panicked at crates/library/tests/repro_round1.rs:88:5:
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

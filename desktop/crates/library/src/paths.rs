@@ -65,6 +65,28 @@ pub fn file_identity(p: &Path) -> Option<(String, String)> {
     }
 }
 
+/// 内容签名：取文件 64 KiB 之后的 64 KiB（不足 128 KiB 取全文件）做摘要，再拼上大小以外的信息。
+/// 原地续录只在末尾追加、并改写开头的封装头，这段数据不变；换成另一个文件则必然不同。
+pub fn content_sig(p: &Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(p).ok()?;
+    let len = f.metadata().ok()?.len();
+    let mut buf = vec![0u8; 65536];
+    let mut h = Sha256::new();
+    if len >= 131072 {
+        f.seek(SeekFrom::Start(65536)).ok()?;
+        f.read_exact(&mut buf).ok()?;
+        h.update(&buf);
+    } else {
+        let mut all = Vec::new();
+        f.read_to_end(&mut all).ok()?;
+        h.update(&all);
+        h.update(b"small");
+    }
+    Some(hex::encode(&h.finalize()[..12]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

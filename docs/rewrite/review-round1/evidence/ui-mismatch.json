@@ -1,0 +1,53 @@
+{
+  "trace": [
+    {
+      "cmd": "open_clip",
+      "args": {
+        "clipId": "clipA",
+        "seq": 1,
+        "useProxy": false
+      }
+    },
+    {
+      "cmd": "open_clip",
+      "args": {
+        "clipId": "clipA",
+        "seq": 1,
+        "useProxy": false
+      }
+    },
+    {
+      "cmd": "resolve_frame",
+      "args": {
+        "clipId": "clipA",
+        "pts": "66760",
+        "step": "at"
+      }
+    },
+    {
+      "cmd": "apply_edit",
+      "args": {
+        "id": "test-p",
+        "expectedRevision": 1,
+        "edit": {
+          "op": "set_range",
+          "segment_id": "s2",
+          "in_pts": 66000,
+          "out_pts": 600000
+        }
+      }
+    }
+  ],
+  "video": [
+    {
+      "paused": false,
+      "visible": false,
+      "current": 1.90107
+    },
+    {
+      "paused": false,
+      "visible": true,
+      "current": 0.921076
+    }
+  ]
+}

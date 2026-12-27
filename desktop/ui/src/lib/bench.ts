@@ -2,7 +2,7 @@
 // 计时：点击时刻（performance.now）→ 帧回调报告的送显时间（诊断值，不等于屏幕可见时间）。
 // 正确性：把呈现的帧画到画布上读条码，核对片号与首帧帧号，错误画面计失败。
 import { invoke } from '@tauri-apps/api/core';
-import { api } from './api';
+import { api, uid } from './api';
 import type { Player } from './player';
 
 const BITS = 24, X0 = 0.1, X1 = 0.9, Y0 = 0.77, Y1 = 0.83;
@@ -42,24 +42,28 @@ export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: 
     await new Promise((r) => setTimeout(r, 1000));
   }
   clips.sort((a, b) => a.file_name.localeCompare(b.file_name));
+  // 分母固定为配置值（10 段 × 5 轮），不随实际找到的片数缩小；缺片在分析时判失败
+  const use = clips.slice(0, cfg.clips);
   const player = getPlayer()!;
   player.autoplay = false;
   const cv = document.createElement('canvas');
   const samples: any[] = [];
   // 热身一次
-  if (clips[0]) await openOnce(player, clips[0].id, cv);
+  if (use[0]) await openOnce(player, use[0].id, cv);
   for (let round = 0; round < cfg.rounds; round++) {
-    for (const c of clips) {
+    for (const c of use) {
       const expect = c.file_name.replace(/\.mp4$/i, '').slice(-1);
       const s = await openOnce(player, c.id, cv);
-      samples.push({ round, clip: c.file_name, expect, ...s, correct: s.code?.id === expect && s.code?.frame === 0 });
+      samples.push({ round, clip: c.file_name, clip_id: c.id, expect, ...s, correct: s.code?.id === expect && s.code?.frame === 0 });
     }
   }
   const ok = samples.filter((s) => s.correct && s.ms != null && s.ms < 5000).map((s) => s.ms as number);
   const report = {
     kind: 'PLAY-01 诊断（帧回调计时 + 画布读条码核对）',
     ua: navigator.userAgent,
-    planned: cfg.rounds * clips.length,
+    config: { rounds: cfg.rounds, clips: cfg.clips },
+    found_clips: clips.length,
+    planned: cfg.rounds * cfg.clips,
     measured: samples.length,
     correct: samples.filter((s) => s.correct).length,
     timeouts: samples.filter((s) => s.ms == null || s.ms >= 5000).length,
@@ -67,7 +71,7 @@ export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: 
     p95_ms: ok.length >= 20 ? pct(ok, 0.95) : null,
     samples,
   };
-  if (cfg.perf02) (report as any).perf02 = await perf02(player, clips, cv);
+  if (cfg.perf02 && use.length) (report as any).perf02 = await perf02(player, use, cv);
   await invoke('save_bench', { report });
   await invoke('exit_app');
 }
@@ -75,12 +79,15 @@ export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** PERF-02：基线（静置 60 秒后再 60 秒）→ 三轮（100 次同序切片 + 5 次编码开始后取消 → 静置 60 秒后再 60 秒）。
- *  进程组内存由外部采样器按时间戳采集，这里只记录各阶段时刻。 */
-async function perf02(player: Player, clips: { id: string }[], cv: HTMLCanvasElement) {
+ *  每次切片记录预期与实际片号；每次取消记录任务 ID、编码是否已开始、取消终态。
+ *  进程组内存与 CPU 由外部采样器按时间戳采集，这里只记录各阶段时刻。 */
+async function perf02(player: Player, clips: { id: string; file_name: string }[], cv: HTMLCanvasElement) {
   const marks: { name: string; t: number }[] = [];
   const mark = (name: string) => marks.push({ name, t: Date.now() });
   const errors: string[] = [];
-  player.clear();
+  const switches: any[] = [];
+  const cancels: any[] = [];
+  player.suspend();
   await sleep(60_000);
   mark('baseline_start');
   await sleep(60_000);
@@ -89,40 +96,46 @@ async function perf02(player: Player, clips: { id: string }[], cv: HTMLCanvasEle
     mark(`round${round}_start`);
     for (let i = 0; i < 100; i++) {
       const c = clips[i % clips.length];
+      const expect = c.file_name.replace(/\.mp4$/i, '').slice(-1);
       const r = await openOnce(player, c.id, cv);
-      if (!r.code) errors.push(`round${round}#${i}: 无正确画面`);
+      const got = r.code?.id ?? null;
+      switches.push({ round, i, clip_id: c.id, expect, got, opened: player.info?.clip_id ?? null, ms: r.ms, ok: got === expect && player.info?.clip_id === c.id });
     }
     for (let k = 0; k < 5; k++) {
+      const rec: any = { round, k, job_id: null, started: false, progress_at_cancel: null, terminal: null, error: null };
       try {
         const c = clips[k % clips.length];
-        const pv = await api.planExport({ clip_id: c.id, fit: 'stretch', width: 1280, height: 720, fps: 60 });
-        const id = await api.queueExport({ plan_id: pv.plan_id, request_id: crypto.randomUUID(), out_dir: pv.out_dir, name: `取消测试 ${round}-${k}` });
-        for (let w = 0; w < 200; w++) {
+        const pv = await api.planExport({ clip_id: c.id, fit: 'stretch', aspect: 'wide16x9', height: 720, fps: 60 });
+        const id = await api.queueExport({ plan_id: pv.plan_id, request_id: uid(), out_dir: pv.out_dir, name: `取消测试 ${round}-${k}` });
+        rec.job_id = id;
+        for (let w = 0; w < 400; w++) {
           const j = (await api.listJobs()).find((x) => x.id === id);
-          if (j && j.state === 'running' && j.progress > 0) break;
-          if (j && ['failed', 'succeeded'].includes(j.state)) { errors.push(`导出 ${round}-${k} 提前结束：${j.state}`); break; }
+          if (j && j.state === 'running' && j.progress > 0) { rec.started = true; rec.progress_at_cancel = j.progress; break; }
+          if (j && ['failed', 'succeeded', 'cancelled'].includes(j.state)) { rec.error = `编码开始前已结束：${j.state}`; break; }
           await sleep(50);
         }
-        await api.cancelJob(id).catch((e) => errors.push(String(e)));
-        for (let w = 0; w < 200; w++) {
+        await api.cancelJob(id).catch((e) => (rec.error = String(e)));
+        for (let w = 0; w < 400; w++) {
           const j = (await api.listJobs()).find((x) => x.id === id);
-          if (j && ['cancelled', 'failed', 'succeeded'].includes(j.state)) { if (j.state !== 'cancelled') errors.push(`导出 ${round}-${k} 未取消：${j.state}`); break; }
+          if (j && ['cancelled', 'failed', 'succeeded', 'interrupted'].includes(j.state)) { rec.terminal = j.state; break; }
           await sleep(50);
         }
+        if (!rec.terminal) rec.error ??= '20 秒内没有终态';
       } catch (e) {
-        errors.push(String(e));
+        rec.error = String(e);
       }
+      if (rec.error) errors.push(`取消 ${round}-${k}：${rec.error}`);
+      cancels.push(rec);
     }
-    player.clear();
+    player.suspend();
     mark(`round${round}_end`);
     await sleep(60_000);
     mark(`round${round}_recovery_start`);
     await sleep(60_000);
     mark(`round${round}_recovery_end`);
   }
-  return { marks, errors };
+  return { marks, errors, switches, cancels };
 }
-
 async function openOnce(player: Player, clipId: string, cv: HTMLCanvasElement) {
   const t0 = performance.now();
   const startLen = window.__vmPlayLog?.length ?? 0;

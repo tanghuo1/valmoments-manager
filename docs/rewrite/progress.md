@@ -20,3 +20,10 @@
 - acceptance.csv：PASS 40 / NOT_RUN 22 / BLOCKED 2 / DEFERRED 8 / FAIL 0；benchmarks.csv 17 项实测，其余 NOT_RUN。回填脚本 docs/rewrite/tools_fill.py。
 - 证据 docs/rewrite/evidence/ci-51926188360/；报告 docs/rewrite/REPORT.md。发布状态 HOLD。
 - 下一步：用户真机跑 manual-checks.md 与 verify.ps1 -Group bench；MATCH-02/03 新录制；GPU 编码器。
+
+## 2026-12-27 第二轮修复（审核基线 737cad62，审核包在 docs/rewrite/review-round1/）
+- 第一批（验收机制）：verify.ps1 重写（-Group 是 -Suite 别名；未知参数/前缀缩写/错误 Suite 在执行前拒绝；缺依赖生成完整 BLOCKED；必测清单缺项记 NOT_RUN；run-id 带随机串；Rust 测试逐条记录 TEST.*；失败注入 VM_VERIFY_INJECT）；工作流去掉 exit 0，每步真实退出码 + !cancelled() 保留证据；新增 gate-selftest 作业与 ledger 作业；台账由 docs/rewrite/ledger.py 按 ledger-map.json 从原始 summary.json 生成（删除了按编号回填的 tools_fill.py）。
+- 第二批（R1–R6）：播放器快照单订阅、页面隐藏停播、片段出点逐帧停、三选关闭与带修订号保存、选中即显示且 I/O/拆分带会话令牌；迁移按原行号配对、同修订补空字段、同事务；同路径换文件另起新 ID（内容签名区分续录）、文件操作快照重核（修改时间/内容签名/媒体版本/卷与文件号）、已保存工程引用保护。
+- 第三批（R7/R8）：自动保存失败可见、撤销重做也写草稿、打开时恢复三选、启动找回孤儿草稿、拒绝覆盖高版本工程；Rust 唯一画幅函数 canvas_for/aspect_label，原始比例按 DAR（含 SAR/旋转）；成片校验加 SAR 未知单列、音视频时长、首尾与每个接缝解码。
+- 第四批：bench.ts 逐次记录切片与取消终态，判定移到 vmtest analyze-bench（有单测与注入自检）；LiveMatch 新增 vmtest livematch-watch / livematch-recheck 取证工具。
+- 前端交互回归 desktop/ui/e2e（Playwright + 真实前端构建 + 真实解码 + 模拟后端）：基线 2/21 通过 → 修复后 24/24。Rust 复现测试 repro_round1：基线 0/4 → 修复后 4/4。

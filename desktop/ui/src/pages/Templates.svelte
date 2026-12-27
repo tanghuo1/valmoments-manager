@@ -1,7 +1,7 @@
 <script lang="ts">
   // 模板成片：左 38% 选模板（默认击杀速剪），右侧预览、候选理由、入选顺序与预计时长。缺素材留空提示；重新生成另建草稿。
   import { api, hint, thumbUrl } from '../lib/api';
-  import { app } from '../lib/state.svelte';
+  import { app, settleProject } from '../lib/state.svelte';
   import type { DraftView, Template } from '../lib/types';
   import { ratToNum, fmtTime } from '../lib/pts';
   import Icon from '../components/Icon.svelte';
@@ -15,6 +15,8 @@
 
   async function generate(base?: string) {
     if (!app.basket.length) return app.toast('先在素材库勾选候选片段', 'info');
+    // 生成的草稿会成为当前工程：当前工程有未保存修改时先让用户决定（锁定片段从 base 读取，不受影响）
+    if (!(await settleProject('生成新草稿', { keepOnDiscard: !!base }))) return;
     busy = true;
     try {
       draft = await api.draftTemplate(tid, [...app.basket], base);

@@ -1,0 +1,35 @@
+--- a/desktop/ui/src/pages/Library.svelte
++++ b/desktop/ui/src/pages/Library.svelte
+@@ -34,6 +34,7 @@
+   let viewH = $state(600);
+   let listW = $state(400);
+   let player = $state<Player>();
++  let info = $state.raw<Player["info"]>(null);
+   let pstate = $state<{ state: string; time: number; error: string | null }>({ state: 'idle', time: 0, error: null });
+   let autoplay = $state((app.boot?.prefs['ui.autoplay'] ?? app.boot?.prefs['legacy.autoplay'] ?? 'true') === 'true');
+   let savedScroll = 0;
+@@ -123,13 +124,13 @@
+       if (listEl) { viewH = listEl.clientHeight; listW = listEl.clientWidth; }
+     });
+     if (listEl) ro.observe(listEl);
+-    const off = player?.on((s) => (pstate = { state: s.state, time: s.time, error: s.error }));
++    const off = player?.on((s) => { info = s.info; pstate = { state: s.state, time: s.time, error: s.error }; });
+     return () => { un.then((f) => f()); ro.disconnect(); off?.(); };
+   });
+   $effect(() => {
+     if (!player) return;
+     player.autoplay = autoplay;
+-    const off = player.on((s) => (pstate = { state: s.state, time: s.time, error: s.error }));
++    const off = player.on((s) => { info = s.info; pstate = { state: s.state, time: s.time, error: s.error }; });
+     return () => off();
+   });
+ 
+@@ -175,7 +176,7 @@
+     await api.setAnnotation(c.id, { favorite: !c.favorite }).catch((er) => app.toast(hint(er), 'error'));
+   }
+ 
+-  const info = $derived(player?.info ?? null);
++  
+   const v = $derived(info?.probe.video);
+   const range = $derived(app.previewId ? app.ranges[app.previewId] : null);
+   const inSec = $derived(v && range ? ptsToSec(range.in, v.time_base, v.start_pts) : 0);

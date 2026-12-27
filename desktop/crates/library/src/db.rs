@@ -3,7 +3,7 @@
 use rusqlite::{params, Connection, OpenFlags};
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 const V1: &str = r#"
 CREATE TABLE sources (
@@ -180,6 +180,12 @@ CREATE TABLE events (
 CREATE TABLE prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 "#;
 
+/// v2：内容签名（区分同路径换文件与原地续录）、被替换记录指向新记录、导入行号。
+const V2: &str = r#"
+ALTER TABLE clips ADD COLUMN content_sig TEXT;
+ALTER TABLE clips ADD COLUMN superseded_by TEXT;
+"#;
+
 #[derive(Debug, thiserror::Error)]
 pub enum DbError {
     #[error("数据库错误：{0}")]
@@ -210,7 +216,7 @@ pub fn user_version(c: &Connection) -> rusqlite::Result<i64> {
 
 /// 迁移函数表：index i 把版本 i 升到 i+1。
 type Migration = fn(&Connection) -> rusqlite::Result<()>;
-const MIGRATIONS: &[Migration] = &[|c| c.execute_batch(V1)];
+const MIGRATIONS: &[Migration] = &[|c| c.execute_batch(V1), |c| c.execute_batch(V2)];
 
 /// 打开（必要时创建/迁移）数据库。`fail_at` 仅测试用，模拟迁移中断。
 pub fn open(path: &Path) -> Result<Connection, DbError> {

@@ -1,7 +1,14 @@
 //! vmtest：独立复测工具。
 //!   vmtest gen <目录>                      生成 a/b/c 校准片
 //!   vmtest media <工作目录> <结果目录>      Media 组（MED-01～06），退出码 0/1/2
+//!   vmtest analyze-bench <bench-play.json> <进程组样本.json> <结果目录> [残留进程数|-] [逻辑处理器数]
+//!                                          PLAY-01 诊断 / PERF-02 / PERF-03 判定，退出码 0/1
+//!   vmtest bench-fixture <目录> [注入类型]   生成判定自检用的合成输入（可注入单一缺陷）
+//!   vmtest livematch-watch <测试资料目录> <结果目录> [分钟]   MATCH-02 真机新录像取证
+//!   vmtest livematch-recheck <测试资料目录> <结果目录>        MATCH-03 重启/重复同步/断开恢复复核
+mod bench;
 mod calib;
+mod livematch;
 mod media;
 mod report;
 
@@ -119,6 +126,59 @@ fn main() {
             } else {
                 1
             }
+        }
+        "analyze-bench" => {
+            let read = |p: &str| -> Option<serde_json::Value> { serde_json::from_slice(&std::fs::read(p).ok()?).ok() };
+            let out = PathBuf::from(&args[4]);
+            let mut rep = report::Report::default();
+            match (read(&args[2]), read(&args[3])) {
+                (Some(play), Some(mem)) => {
+                    let residue = args.get(5).and_then(|x| x.parse::<i64>().ok());
+                    let lp = args.get(6).and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0);
+                    bench::analyze(&play, &bench::parse_samples(&mem), lp, residue, &mut rep);
+                }
+                (p, m) => {
+                    let why = format!("输入缺失：bench-play={} 样本={}", p.is_some(), m.is_some());
+                    for id in ["PLAY-01.diag", "PERF-02.ci", "PERF-03.ci"] {
+                        rep.check_kind(id, false, "有完整输入", why.clone(), "", "automated-ci");
+                    }
+                }
+            }
+            rep.write(&out, "bench", serde_json::json!({"tool": "vmtest analyze-bench"})).unwrap();
+            rep.exit_code()
+        }
+        "livematch-watch" | "livematch-recheck" => {
+            let prof = livematch::profile_arg(&args[2]);
+            let out = PathBuf::from(&args[3]);
+            let mut rep = report::Report::default();
+            if cmd == "livematch-watch" {
+                let mins = args.get(4).and_then(|x| x.parse().ok()).unwrap_or(30);
+                livematch::watch(&prof, &out, mins, &mut rep);
+            } else {
+                livematch::recheck(&prof, &out, &mut rep);
+            }
+            rep.write(&out, if cmd == "livematch-watch" { "livematch" } else { "livematch-recheck" }, serde_json::json!({})).unwrap();
+            if rep.failed() > 0 {
+                1
+            } else if rep.cases.iter().any(|c| c.status != "PASS") {
+                2
+            } else {
+                0
+            }
+        }
+        "bench-fixture" => {
+            let dir = PathBuf::from(&args[2]);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (mut play, mut mem) = bench::good_fixture();
+            if let Some(k) = args.get(3) {
+                if !bench::inject(k, &mut play, &mut mem) {
+                    eprintln!("未知注入类型：{k}");
+                    std::process::exit(2);
+                }
+            }
+            std::fs::write(dir.join("bench-play.json"), serde_json::to_string_pretty(&play).unwrap()).unwrap();
+            std::fs::write(dir.join("perf-samples.json"), serde_json::to_string(&mem).unwrap()).unwrap();
+            0
         }
         "media" => {
             let work = PathBuf::from(&args[2]);

@@ -43,6 +43,24 @@ pub struct ProjectSlot {
     pub path: Option<PathBuf>,
     pub dirty: bool,
     pub read_only: bool,
+    /// 最近一次自动保存失败的原因（界面必须可见）
+    pub autosave_error: Option<String>,
+    /// 打开时发现比工程文件新的自动保存草稿，等用户选择
+    pub recovery: Option<Recovery>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Recovery {
+    pub autosave_path: String,
+    pub autosave_ms: i64,
+    pub file_ms: Option<i64>,
+    pub segments: usize,
+}
+
+impl ProjectSlot {
+    pub fn new(session: EditSession, path: Option<PathBuf>, dirty: bool) -> Self {
+        ProjectSlot { session, path, dirty, read_only: false, autosave_error: None, recovery: None }
+    }
 }
 
 pub struct AppState {

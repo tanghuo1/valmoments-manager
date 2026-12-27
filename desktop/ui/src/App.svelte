@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { api, hint, onLibrary } from './lib/api';
-  import { app } from './lib/state.svelte';
+  import { app, settleProject } from './lib/state.svelte';
   import Icon from './components/Icon.svelte';
   import Confirm from './components/Confirm.svelte';
   import Jobs from './components/Jobs.svelte';
@@ -41,14 +41,32 @@
     }).catch((e) => (bootErr = hint(e)));
     const un = onLibrary((e) => (app.indexVersion = e.index_version));
     const w = getCurrentWindow();
+    // 关闭窗口：未保存的工程必须明确选择保存、放弃或取消。取消/Esc 留在原窗口；保存失败不退出。
+    let closing = false;
     const unClose = w.onCloseRequested(async (ev) => {
-      if (app.project?.dirty) {
-        ev.preventDefault();
-        const save = await app.confirm({ title: '工程还没保存', body: '要先保存工程吗？选择「取消」将不保存直接退出。', ok: '保存并退出' });
-        if (save) await api.saveProject(app.project.id).catch(() => {});
-        await w.destroy();
+      if (!app.project?.dirty) return;
+      ev.preventDefault();
+      if (closing) return;
+      closing = true;
+      try {
+        if (await settleProject('退出')) await w.destroy();
+      } finally {
+        closing = false;
       }
     });
+    // 崩溃找回：启动时列出比已保存工程新的自动保存草稿
+    api.listRecoverable().then((list) => {
+      for (const r of list.slice(0, 3)) {
+        app.toast(`发现未保存的工程草稿「${r.name ?? '集锦'}」（${r.segments} 段）`, 'info', {
+          label: '打开草稿',
+          run: async () => {
+            if (!(await settleProject('打开草稿'))) return;
+            app.project = await api.openAutosave(r.id).catch((e) => (app.toast(hint(e), 'error'), app.project));
+            app.page = 'workbench';
+          },
+        });
+      }
+    }).catch(() => {});
     return () => { removeEventListener('resize', measure); un.then((f) => f()); unClose.then((f) => f()); };
   });
 
@@ -59,9 +77,10 @@
   }
   async function makeProject() {
     if (!app.basket.length) return app.toast('先勾选片段', 'info');
+    if (!(await settleProject('新建工程'))) return;
     try {
-      const items = app.basket.map((id) => ({ clip_id: id, in_pts: app.ranges[id]?.in, out_pts: app.ranges[id]?.out, fit: 'stretch' as const }));
-      app.project = await api.newProject({ items, aspect: app.aspect === 'stretch' ? 'wide16x9' : 'classic4x3', fps: 60 });
+      const items = app.basket.map((id) => ({ clip_id: id, in_pts: app.ranges[id]?.in, out_pts: app.ranges[id]?.out, fit: (app.aspect === 'stretch' ? 'stretch' : 'contain') as 'stretch' | 'contain' }));
+      app.project = await api.newProject({ items, aspect: app.aspect === 'stretch' ? 'wide16x9' : 'original', fps: 60 });
       app.page = 'workbench';
     } catch (e) {
       app.toast(hint(e), 'error');

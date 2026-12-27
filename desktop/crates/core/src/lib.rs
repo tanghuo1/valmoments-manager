@@ -63,3 +63,13 @@ impl std::fmt::Display for AppError {
     }
 }
 impl std::error::Error for AppError {}
+
+#[cfg(test)]
+mod gate_selftest {
+    /// CI 失败注入：设置 VM_INJECT_FAIL=1 时这条断言必然失败，用来证明 verify.ps1 与工作流能识别失败并阻止放行。
+    /// 平时不设置，测试正常通过。
+    #[test]
+    fn injected_failure_is_detected() {
+        assert!(std::env::var_os("VM_INJECT_FAIL").is_none(), "注入的失败断言（VM_INJECT_FAIL）");
+    }
+}

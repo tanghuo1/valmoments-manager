@@ -104,6 +104,20 @@ fn resolve(tx: &Connection, rec: &SourceRecord) -> rusqlite::Result<(&'static st
     let Some(clip) = tx.query_row("SELECT id FROM clips WHERE path_key=?1", params![key], |r| r.get::<_, String>(0)).optional()? else {
         return Ok(("pending", Some("视频文件尚未出现".into()), None));
     };
+    // 该记录原先关联的素材已被同路径的新文件取代 → 不把旧对局信息继承给新文件
+    let prev: Option<String> = tx
+        .query_row("SELECT clip_id FROM records WHERE source=?1 AND record_id=?2", params![rec.source, rec.record_id], |r| r.get(0))
+        .optional()?
+        .flatten();
+    if let Some(prev) = prev.filter(|p| p != &clip) {
+        let superseded: bool = tx
+            .query_row("SELECT superseded_by IS NOT NULL FROM clips WHERE id=?1", params![prev], |r| r.get(0))
+            .optional()?
+            .unwrap_or(false);
+        if superseded {
+            return Ok(("pending", Some("原视频已被同路径的另一个文件替换，待确认".into()), None));
+        }
+    }
     // 冲突：同一文件已被另一条记录以不同归属关联
     let other: Option<(String, String, String)> = tx
         .query_row(
@@ -153,7 +167,7 @@ pub fn reconcile(tx: &Connection) -> rusqlite::Result<usize> {
             n += 1;
         }
         tx.execute(
-            "UPDATE records SET status=?3, pending_reason=?4, clip_id=?5, updated_ms=?6 WHERE source=?1 AND record_id=?2",
+            "UPDATE records SET status=?3, pending_reason=?4, clip_id=COALESCE(?5, clip_id), updated_ms=?6 WHERE source=?1 AND record_id=?2",
             params![rec.source, rec.record_id, status, reason, clip, now_ms()],
         )?;
     }
@@ -170,6 +184,23 @@ fn cursor_newer(new: &str, old: Option<&str>) -> bool {
     }
 }
 
+/// 同一修订（或旧数据没有修订号）再次到达时：只把原来为空的字段补上，已有字段不覆盖。
+/// 返回 Some(合并结果) 表示有可补充的字段。
+fn supplement(old: &SourceRecord, new: &SourceRecord) -> Option<SourceRecord> {
+    let mut m = old.clone();
+    let mut changed = false;
+    macro_rules! fill {
+        ($($f:ident),*) => {$(
+            if m.$f.is_none() && new.$f.is_some() {
+                m.$f = new.$f.clone();
+                changed = true;
+            }
+        )*};
+    }
+    fill!(account_id, match_id, video_path, time_ms, agent, map, mode, score, kda, won, kills, type_name, is_upload);
+    changed.then_some(m)
+}
+
 /// 一次事务合并一批记录并推进游标。`before_commit` 返回 Err 时整批回滚（测试中断用）。
 pub fn ingest(
     c: &Connection,
@@ -179,26 +210,54 @@ pub fn ingest(
     before_commit: Option<&dyn Fn() -> Result<(), String>>,
 ) -> Result<IngestStats, String> {
     let tx = c.unchecked_transaction().map_err(|e| e.to_string())?;
+    let stats = ingest_tx(&tx, source, cursor, records)?;
+    if let Some(h) = before_commit {
+        h()?; // Err → tx 丢弃即回滚
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(stats)
+}
+
+/// 在调用方已开启的事务里合并（迁移时与清单写入同一事务提交）。
+pub fn ingest_tx(tx: &Connection, source: &str, cursor: &str, records: &[SourceRecord]) -> Result<IngestStats, String> {
     let mut stats = IngestStats { received: records.len(), ..Default::default() };
     for rec in records {
-        let old: Option<i64> = tx
-            .query_row("SELECT revision FROM records WHERE source=?1 AND record_id=?2", params![source, rec.record_id], |r| r.get(0))
+        let old: Option<(i64, String)> = tx
+            .query_row("SELECT revision, data_json FROM records WHERE source=?1 AND record_id=?2", params![source, rec.record_id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .optional()
             .map_err(|e| e.to_string())?;
-        if old.map_or(false, |o| o >= rec.revision) {
-            stats.skipped_old += 1;
-            continue;
-        }
         let mut rec = rec.clone();
         rec.source = source.to_string();
-        let (status, reason, clip) = resolve(&tx, &rec).map_err(|e| e.to_string())?;
+        if let Some((orev, ojson)) = &old {
+            if *orev > rec.revision {
+                stats.skipped_old += 1;
+                continue;
+            }
+            if *orev == rec.revision {
+                // 同修订：只补空字段（例如旧清单缺账号，补齐后重导）
+                let Ok(o) = serde_json::from_str::<SourceRecord>(ojson) else {
+                    stats.skipped_old += 1;
+                    continue;
+                };
+                match supplement(&o, &rec) {
+                    Some(m) => rec = m,
+                    None => {
+                        stats.skipped_old += 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        let (status, reason, clip) = resolve(tx, &rec).map_err(|e| e.to_string())?;
         let json = serde_json::to_string(&rec).unwrap();
         tx.execute(
             "INSERT INTO records(source, record_id, revision, account_id, raw_match_id, video_key, data_json, status, pending_reason, clip_id, updated_ms)
              VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
              ON CONFLICT(source, record_id) DO UPDATE SET revision=excluded.revision, account_id=excluded.account_id, raw_match_id=excluded.raw_match_id,
                video_key=excluded.video_key, data_json=excluded.data_json, status=excluded.status, pending_reason=excluded.pending_reason,
-               clip_id=excluded.clip_id, updated_ms=excluded.updated_ms",
+               clip_id=COALESCE(excluded.clip_id, clip_id), updated_ms=excluded.updated_ms",
             params![source, rec.record_id, rec.revision, rec.account_id, rec.match_id, rec.video_path.as_deref().map(path_key), json, status, reason, clip, now_ms()],
         )
         .map_err(|e| e.to_string())?;
@@ -223,10 +282,6 @@ pub fn ingest(
         tx.execute("UPDATE source_cursors SET last_ok_ms=?2, last_error=NULL WHERE source=?1", params![source, now_ms()])
             .map_err(|e| e.to_string())?;
     }
-    if let Some(h) = before_commit {
-        h()?; // Err → tx 丢弃即回滚
-    }
-    tx.commit().map_err(|e| e.to_string())?;
     Ok(stats)
 }
 

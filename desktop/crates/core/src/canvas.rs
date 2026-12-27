@@ -81,6 +81,8 @@ pub enum AspectPreset {
     Wide16x9,
     Classic4x3,
     Vertical9x16,
+    /// 原始比例：按源的显示宽高比（已计入 SAR 与旋转）。
+    Original,
 }
 
 pub const HEIGHT_TIERS: [u32; 4] = [720, 1080, 1440, 2160];
@@ -101,6 +103,10 @@ pub fn default_canvas(first: &SourceGeometry, preset: AspectPreset) -> (Canvas, 
         AspectPreset::Wide16x9 => (16, 9),
         AspectPreset::Classic4x3 => (4, 3),
         AspectPreset::Vertical9x16 => (9, 16),
+        AspectPreset::Original => {
+            let c = original_canvas(first, h);
+            return (c, c.height > h);
+        }
     };
     let canvas = if preset == AspectPreset::Vertical9x16 {
         // 竖屏：以档位作为宽
@@ -116,6 +122,56 @@ pub fn default_canvas(first: &SourceGeometry, preset: AspectPreset) -> (Canvas, 
 
 fn even_floor(v: u32) -> u32 {
     v & !1
+}
+
+/// 四舍五入到偶数（4:2:0 要求），至少 2。
+fn even_round(num: i128, den: i128) -> u32 {
+    let v = ((2 * num + den) / (2 * den)) as u32; // 四舍五入
+    let e = if v % 2 == 1 { v + 1 } else { v };
+    e.max(2)
+}
+
+/// 原始比例画布：高度取给定值（偶数），宽度 = 高 × 源 DAR，四舍五入到偶数。
+pub fn original_canvas(src: &SourceGeometry, height: u32) -> Canvas {
+    let h = (height & !1).max(2);
+    let dar = src.dar();
+    Canvas { width: even_round(h as i128 * dar.num as i128, dar.den as i128), height: h }
+}
+
+/// 给定画幅选择与输出高度，得到唯一的画布。快剪、导出页与工程都走这里，避免各处自行拼尺寸。
+pub fn canvas_for(src: &SourceGeometry, preset: AspectPreset, height: Option<u32>) -> Canvas {
+    let Some(h) = height.filter(|h| *h >= 2) else {
+        return default_canvas(src, preset).0;
+    };
+    let h = h & !1;
+    match preset {
+        AspectPreset::Original => original_canvas(src, h),
+        AspectPreset::Wide16x9 => Canvas { width: even_round(h as i128 * 16, 9), height: h },
+        AspectPreset::Classic4x3 => Canvas { width: even_round(h as i128 * 4, 3), height: h },
+        AspectPreset::Vertical9x16 => Canvas { width: h, height: even_round(h as i128 * 16, 9) },
+    }
+}
+
+/// 显示用比例标签：约分后的 DAR；与常见比例相差 <0.5% 时给常见名（如 1366×768 → 「16:9」，并标约）。
+pub fn aspect_label(dar: Rational) -> String {
+    const COMMON: &[(i64, i64)] =
+        &[(16, 9), (4, 3), (16, 10), (21, 9), (64, 27), (43, 18), (3, 2), (5, 4), (1, 1), (9, 16), (3, 4), (32, 9)];
+    let r = Rational::new(dar.num, dar.den).unwrap_or(Rational::ONE);
+    if let Some((a, b)) = COMMON.iter().find(|(a, b)| r.num as i128 * *b as i128 == r.den as i128 * *a as i128) {
+        return format!("{a}:{b}");
+    }
+    let v = r.to_f64();
+    for (a, b) in COMMON {
+        let c = *a as f64 / *b as f64;
+        if (v - c).abs() / c < 0.005 {
+            return format!("≈{a}:{b}");
+        }
+    }
+    if r.num <= 99 && r.den <= 99 {
+        format!("{}:{}", r.num, r.den)
+    } else {
+        format!("{:.2}:1", v)
+    }
 }
 
 /// 源画面在画布上的摆放（输出像素坐标）。导出滤镜：scale=scale_w:scale_h,setsar=1,
@@ -183,6 +239,34 @@ pub fn layout(src: &SourceGeometry, canvas: Canvas, fit: Fit) -> Result<Layout, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn r8_original_canvas_and_labels() {
+        let sq = |w, h| SourceGeometry::new(w, h);
+        // 原生 16:9 不得标成 5:3
+        assert_eq!(aspect_label(sq(1920, 1080).dar()), "16:9");
+        assert_eq!(aspect_label(sq(1280, 720).dar()), "16:9");
+        assert_eq!(aspect_label(sq(960, 720).dar()), "4:3");
+        assert_eq!(aspect_label(sq(1440, 1080).dar()), "4:3");
+        assert_eq!(aspect_label(sq(1680, 1050).dar()), "16:10");
+        assert_eq!(aspect_label(sq(2560, 1080).dar()), "64:27");
+        assert_eq!(aspect_label(sq(3440, 1440).dar()), "43:18");
+        assert_eq!(aspect_label(sq(1366, 768).dar()), "≈16:9");
+        // 非方形像素：720×576 SAR 16:15 → DAR 4:3
+        let pal = SourceGeometry { width: 720, height: 576, sar: Rational::new(16, 15).unwrap(), rotation: 0 };
+        assert_eq!(aspect_label(pal.dar()), "4:3");
+        assert_eq!(original_canvas(&pal, 576), Canvas { width: 768, height: 576 });
+        // 旋转：1920×1080 旋转 90 → 9:16
+        let rot = SourceGeometry { width: 1920, height: 1080, sar: Rational::ONE, rotation: 90 };
+        assert_eq!(aspect_label(rot.dar()), "9:16");
+        assert_eq!(canvas_for(&rot, AspectPreset::Original, Some(1920)), Canvas { width: 1080, height: 1920 });
+        // 原比例改高度不能被 16:9 重算
+        assert_eq!(canvas_for(&sq(960, 720), AspectPreset::Original, Some(1080)), Canvas { width: 1440, height: 1080 });
+        assert_eq!(canvas_for(&sq(960, 720), AspectPreset::Wide16x9, Some(1080)), Canvas { width: 1920, height: 1080 });
+        assert_eq!(canvas_for(&sq(1680, 1050), AspectPreset::Original, Some(720)), Canvas { width: 1152, height: 720 });
+        assert_eq!(canvas_for(&sq(1920, 1080), AspectPreset::Original, None), Canvas { width: 1920, height: 1080 });
+        assert_eq!(default_canvas(&sq(960, 720), AspectPreset::Original).0, Canvas { width: 960, height: 720 });
+    }
 
     #[test]
     fn stretch_960x720_to_1280x720() {

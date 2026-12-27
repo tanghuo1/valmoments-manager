@@ -1,0 +1,895 @@
+{
+ "VM-01": {
+  "required": [],
+  "manual": null,
+  "blocked": "需要用户 185 条冻结库快照、四种画幅真实样本与隔离同机旧版基线；CI compare 作业只有空库对比",
+  "deferred": false,
+  "scenario": "冻结资料与同机测量",
+  "device": "隔离真机/虚拟机",
+  "evidence": "compare/"
+ },
+ "VM-02": {
+  "required": [
+   "UI.build",
+   "E2E.R1.narrow_right_click",
+   "E2E.R1.wide_duration_and_controls"
+  ],
+  "manual": "三名玩家无说明挑片与窄窗状态矩阵走查",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "首页/时间线/模板/窄窗状态",
+  "device": "真机",
+  "evidence": "e2e-results.json + 人工走查记录"
+ },
+ "VM-03": {
+  "required": [
+   "PKG.build",
+   "PKG.install_dir",
+   "PKG.uninstall",
+   "PKG.old_version_untouched"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "干净环境安装运行卸载",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "*-package/summary.json"
+ },
+ "VM-04": {
+  "required": [
+   "PRE.ffmpeg",
+   "VM-22.encoder_probe_ran",
+   "MED-03.output_stream",
+   "MED-05.av_sync_manual"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "随包 ffmpeg 能力与一次声画拼接",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "*-media/media-cases.json（环境段列出版本与编码器）"
+ },
+ "VM-05": {
+  "required": [
+   "TEST.match01.match01_sequential_events",
+   "TEST.vm-library.aclos::tests::decrypt_and_parse_synthetic"
+  ],
+  "manual": "MATCH-02 真机无旧版、无清单的新录像（LiveMatch 套件）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "合成来源 + 真实增量来源",
+  "device": "合成：CI；真实：真机",
+  "evidence": "cargo 逐条测试 + livematch.json"
+ },
+ "VM-06": {
+  "required": [
+   "PLAY-01.diag",
+   "E2E.R1.stale_response_ABA",
+   "E2E.R1.load_failure_then_recover"
+  ],
+  "manual": "用户点击计时、拖动、代理与 HEVC 降级矩阵（PLAY-01～04 真机）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "分段读取、首帧、快速切换",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码） + 真机",
+  "evidence": "play01-diag.json + e2e"
+ },
+ "VM-07": {
+  "required": [
+   "MED-01.stretch_circle_ratio",
+   "MED-01.native169_not_restretched",
+   "VM-07.quick_sar",
+   "MED-03.cut_indices",
+   "R8.verify_sar_and_seams"
+  ],
+  "manual": "两种外部播放器回看对照",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "真实拉伸、快速改比例、三段拼接",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "VM-08": {
+  "required": [
+   "MED-03.output_stream",
+   "PLAY-01.diag"
+  ],
+  "manual": "原型评审：新录像、可见计时与原生回退判据需人工评审",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "可安装原型评审",
+  "device": "真机",
+  "evidence": ""
+ },
+ "VM-09": {
+  "required": [
+   "TEST.vm-library.db::tests::create_reopen_and_interrupted_migration",
+   "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "模式迁移中断与恢复、导入事务中断",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-10": {
+  "required": [
+   "TEST.repro-round1.r5_missing_path_row_shifts_fields",
+   "TEST.repro-round1.r5_account_backfill_ignored",
+   "TEST.vm-library.legacy::tests::data01_manifest_twice_and_config",
+   "TEST.vm-library.legacy::tests::r5_missing_path_rows_do_not_shift_fields",
+   "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority",
+   "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "重复导入、缺路径行、补账号、中断",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-11": {
+  "required": [
+   "TEST.repro-round1.r6_replaced_file_inherits_favorite",
+   "TEST.vm-library.scan::tests::diff_scan_offline_rename_replace",
+   "TEST.vm-library.scan::tests::r6_overwrite_in_place_vs_continued_recording"
+  ],
+  "manual": "真机移盘、录制完成与外接盘重连",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "差异扫描、改名、换文件、续录、离线",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-12": {
+  "required": [
+   "TEST.match01.match01_sequential_events"
+  ],
+  "manual": "MATCH-02/03 真机新录像、重启、断连恢复（LiveMatch 套件）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "账号隔离、对局关联、回放",
+  "device": "真机",
+  "evidence": "livematch.json"
+ },
+ "VM-13": {
+  "required": [
+   "TEST.vm-library.search::tests::data04_terms",
+   "TEST.vm-library.search::tests::paging_stable_and_relocate",
+   "TEST.vm-library.scan::tests::name_kills_boundaries"
+  ],
+  "manual": null,
+  "blocked": "「三杀 芮娜」45 条复现需要 185 条冻结库",
+  "deferred": false,
+  "scenario": "组合词、分页、误判",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-14": {
+  "required": [
+   "BENCH.query_10k"
+  ],
+  "manual": "失效封面重新生成与虚拟列表实片录屏",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "虚拟列表、封面失败重试",
+  "device": "真机",
+  "evidence": "search10k.json"
+ },
+ "VM-15": {
+  "required": [
+   "E2E.UI-02.delete_targets_highlight_only",
+   "E2E.UI-02.search_delete_edits_text",
+   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "A→B 后 Delete 只针对 B、搜索框 Delete、确认后重核",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e + core.test.log"
+ },
+ "VM-16": {
+  "required": [
+   "TEST.vm-library.fileops::tests::data05_fileops",
+   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply"
+  ],
+  "manual": "真机回收站与部分失败重试",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "复制重名、部分失败、回收站不可用、引用保护",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-17": {
+  "required": [
+   "E2E.R1.wide_duration_and_controls",
+   "E2E.R1.stale_response_ABA",
+   "E2E.R1.narrow_right_click",
+   "E2E.R4.hidden_library_paused",
+   "E2E.R4.no_playback_on_templates",
+   "PLAY-01.diag"
+  ],
+  "manual": "PLAY-02 真机快速实点与可见首帧",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "打开动作与播放状态机",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e + play01-diag.json"
+ },
+ "VM-18": {
+  "required": [
+   "E2E.R1.autoplay_off",
+   "E2E.R1.wide_duration_and_controls",
+   "E2E.R4.hidden_library_paused"
+  ],
+  "manual": "全屏、截图同秒不覆盖、连播在真实窗口复核",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "全屏/截图/音量/倍速/循环/连播",
+  "device": "真机",
+  "evidence": "e2e"
+ },
+ "VM-19": {
+  "required": [
+   "E2E.R1.export_range_8_to_18",
+   "E2E.R3.select_B_marks_B",
+   "E2E.R3.slow_resolve_discarded",
+   "E2E.R3.split_uses_selected_media",
+   "MED-02.g",
+   "MED-02.h",
+   "TEST.vm-core.frame::tests::cfr_and_vfr"
+  ],
+  "manual": "PLAY-03 真机跨 GOP 逐帧与代理回切",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "源帧 PTS 定位与 I/O",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e + media-cases.json"
+ },
+ "VM-20": {
+  "required": [],
+  "manual": "代理切换与缓存上限实测（未实现自动化）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "代理、缓存配额",
+  "device": "真机",
+  "evidence": ""
+ },
+ "VM-21": {
+  "required": [
+   "TEST.vm-core.canvas::tests::r8_original_canvas_and_labels",
+   "TEST.vm-core.canvas::tests::native_16x9_not_restretched",
+   "R8.original_nonsquare",
+   "R8.original_16x10_resized",
+   "E2E.R8.native_16x9_label"
+  ],
+  "manual": "21:9 屏预览与成片构图对照",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "统一画幅对象",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log + media-cases.json + e2e"
+ },
+ "VM-22": {
+  "required": [
+   "VM-22.encoder_probe_ran",
+   "MED-06.encoder_failure"
+  ],
+  "manual": "NVENC/AMF/QSV/MF 真机实测",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "编码器试跑与回退",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）（只有 libx264）",
+  "evidence": "media-cases.json"
+ },
+ "VM-23": {
+  "required": [
+   "MED-06.cancel",
+   "MED-06.disk_full",
+   "MED-06.name_conflict",
+   "MED-06.missing_source",
+   "MED-06.sources_untouched",
+   "TEST.vm-media.export::tests::commit_never_overwrites",
+   "TEST.vm-jobs.tests::lifecycle"
+  ],
+  "manual": "强制关闭后识别未完成任务（真机）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "取消、盘满、重名、临时文件",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "VM-24": {
+  "required": [
+   "E2E.R1.wide_duration_and_controls",
+   "E2E.R1.export_range_8_to_18",
+   "MED-01.single_stretch_a",
+   "MED-01.single_stretch_b"
+  ],
+  "manual": "安装版从首页真实导出 10 秒成片回放",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "单片快剪",
+  "device": "真机",
+  "evidence": "e2e + media-cases.json"
+ },
+ "VM-25": {
+  "required": [
+   "E2E.R2.cancel_keeps_window",
+   "E2E.R2.esc_keeps_window",
+   "E2E.R2.disk_full_keeps_window",
+   "E2E.R2.unwritable_keeps_window",
+   "E2E.R2.stale_save_keeps_window",
+   "E2E.R2.save_then_destroy",
+   "E2E.R2.discard_needs_confirm",
+   "TEST.vm-core.project::tests::parse_sample_and_roundtrip",
+   "TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved"
+  ],
+  "manual": "重启恢复草稿、另存、单素材重连（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "工程格式、关闭保护、自动保存",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e + core.test.log"
+ },
+ "VM-26": {
+  "required": [
+   "TEST.vm-core.edit::tests::edits_undo_back_to_original",
+   "TEST.vm-core.edit::tests::locked_segments_protected",
+   "TEST.vm-core.edit::tests::invalid_edit_keeps_project",
+   "E2E.R3.select_B_marks_B",
+   "E2E.R3.split_uses_selected_media",
+   "E2E.R4.timeline_stops_at_out"
+  ],
+  "manual": "真实窗口拖排与波形",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "单轨编辑与撤销",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log + e2e"
+ },
+ "VM-27": {
+  "required": [
+   "MED-03.cut_indices",
+   "MED-03.silence_frames",
+   "MED-03.audio_frames_pre_encode",
+   "MED-05.av_sync_manual",
+   "TEST.vm-core.plan::tests::cumulative_rounding_not_per_segment"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "时间基映射、静音补齐、拼接",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "VM-28": {
+  "required": [
+   "E2E.R4.seam_preview_stops",
+   "MED-05.no_residual_in_silence"
+  ],
+  "manual": "接缝短预览缓存失效与无残音（真实窗口试听）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "接缝预览",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e"
+ },
+ "VM-29": {
+  "required": [
+   "TEST.vm-core.template::tests::kills18_matches_expected",
+   "TEST.vm-core.template::tests::locked_kept_and_missing_reported",
+   "TEST.vm-core.template::tests::no_anchor_is_pending_not_invented",
+   "MED-04.template_18s"
+  ],
+  "manual": "UI-05 模板页锁定、候选不足与补选（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "三种模板",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log + media-cases.json"
+ },
+ "VM-30": {
+  "required": [
+   "B6.variant_29s",
+   "B6.original_unchanged",
+   "MED-04.template_18s"
+  ],
+  "manual": "模板重跑另存不覆盖与预览一致（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "手动与模板共用工程",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "VM-31": {
+  "required": [
+   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply"
+  ],
+  "manual": "重复文件界面与五杀/收藏默认保护真机复核",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "重复对照与清理建议",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "VM-32": {
+  "required": [
+   "BENCH.query_10k"
+  ],
+  "manual": null,
+  "blocked": "185、1000、10000 三种规模全套数据需要冻结库与真机",
+  "deferred": false,
+  "scenario": "三种规模对照",
+  "device": "真机",
+  "evidence": ""
+ },
+ "VM-33": {
+  "required": [
+   "PKG.install_dir",
+   "PERF-01.idle_ci",
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "manual": "优化前后体积拆分与真机三轮负载",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "依赖精简与并发调优",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "perf01-idle.json + perf02-memory.json"
+ },
+ "VM-34": {
+  "required": [
+   "PKG.old_version_untouched",
+   "PKG.uninstall"
+  ],
+  "manual": null,
+  "blocked": "升级/降级/断电回退演练需要真机或隔离虚拟机手动执行",
+  "deferred": false,
+  "scenario": "安装升级降级卸载",
+  "device": "真机",
+  "evidence": ""
+ },
+ "VM-35": {
+  "required": [],
+  "manual": "设备矩阵与两轮真实试用",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Beta 试用",
+  "device": "真机",
+  "evidence": ""
+ },
+ "VM-36": {
+  "required": [],
+  "manual": "默认版本切换评审（需全部关键项与两轮试用）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "切换评审",
+  "device": "人工",
+  "evidence": ""
+ },
+ "VM-37": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-38": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-39": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-40": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-41": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-42": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-43": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "VM-44": {
+  "required": [],
+  "manual": null,
+  "blocked": null,
+  "deferred": true,
+  "scenario": "",
+  "device": "",
+  "evidence": "docs/rewrite/EXTENSIONS.md"
+ },
+ "UI-01": {
+  "required": [
+   "E2E.R1.narrow_right_click",
+   "E2E.R1.wide_duration_and_controls"
+  ],
+  "manual": "4 种尺寸 × 3 种缩放真机截图",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "尺寸与缩放",
+  "device": "真机",
+  "evidence": ""
+ },
+ "UI-02": {
+  "required": [
+   "E2E.UI-02.delete_targets_highlight_only",
+   "E2E.UI-02.search_delete_edits_text",
+   "E2E.R1.stale_response_ABA"
+  ],
+  "manual": "真实窗口延迟首帧与 Enter",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "播 A 选 B、Delete 冻结对象",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e"
+ },
+ "UI-03": {
+  "required": [
+   "E2E.R1.narrow_right_click"
+  ],
+  "manual": "Esc 回原列表位置、隐藏选择批量确认（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "窄窗右键播放",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e"
+ },
+ "UI-04": {
+  "required": [
+   "E2E.R3.select_B_marks_B",
+   "E2E.R3.split_uses_selected_media",
+   "E2E.R1.export_range_8_to_18"
+  ],
+  "manual": "4:3/16:9 对照、撤销重排、保存重开（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "逐帧定界转工作台",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e"
+ },
+ "UI-05": {
+  "required": [
+   "TEST.vm-core.template::tests::locked_kept_and_missing_reported"
+  ],
+  "manual": "模板页锁定第二段、移除候选、补选（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "模板锁定与补选",
+  "device": "真机",
+  "evidence": ""
+ },
+ "UI-06": {
+  "required": [
+   "MED-06.cancel",
+   "MED-06.disk_full"
+  ],
+  "manual": "真实窗口双击提交、取消、盘满、重试",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "导出提交与失败",
+  "device": "真机",
+  "evidence": ""
+ },
+ "DATA-01": {
+  "required": [
+   "TEST.vm-library.legacy::tests::data01_manifest_twice_and_config",
+   "TEST.vm-library.legacy::tests::r5_missing_path_rows_do_not_shift_fields",
+   "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "清单重复导入、坏行、账号补全、手工 0",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "DATA-02": {
+  "required": [
+   "TEST.match01.match01_sequential_events",
+   "TEST.vm-library.aclos::tests::decrypt_and_parse_synthetic"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "同场两账号三片（合成）",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "DATA-03": {
+  "required": [
+   "TEST.repro-round1.r6_replaced_file_inherits_favorite",
+   "TEST.vm-library.scan::tests::diff_scan_offline_rename_replace",
+   "TEST.vm-library.scan::tests::r6_overwrite_in_place_vs_continued_recording"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "改名、同路径替换、续录、断开重连、取消",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "DATA-04": {
+  "required": [
+   "TEST.vm-library.search::tests::data04_terms",
+   "TEST.vm-library.search::tests::paging_stable_and_relocate"
+  ],
+  "manual": null,
+  "blocked": "185 条冻结快照 45 条复现需要用户库",
+  "deferred": false,
+  "scenario": "组合词、分页、乱序回包",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "DATA-05": {
+  "required": [
+   "TEST.repro-round1.r6_plan_executes_on_swapped_file",
+   "TEST.vm-library.fileops::tests::data05_fileops",
+   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply"
+  ],
+  "manual": "真机回收站",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "同名复制、确认后换文件、引用保护",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "DATA-06": {
+  "required": [
+   "TEST.vm-library.db::tests::create_reopen_and_interrupted_migration",
+   "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything",
+   "TEST.vm-core.edit::tests::invalid_edit_keeps_project",
+   "TEST.vm-jobs.tests::lifecycle"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "迁移中断、旧修订、取消终态",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "MED-01": {
+  "required": [
+   "MED-01.stretch_circle_ratio",
+   "MED-01.native169_not_restretched",
+   "MED-01.four_corners",
+   "MED-01.contain_bars",
+   "MED-01.rotation",
+   "MED-01.nonsquare_once",
+   "R8.original_nonsquare",
+   "R8.original_16x10_resized"
+  ],
+  "manual": "双外部播放器核对与 16:10/超宽屏实机",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "MED-02": {
+  "required": [
+   "MED-02.g",
+   "MED-02.h"
+  ],
+  "manual": "UI 实际选点（PLAY-03 真机）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "MED-03": {
+  "required": [
+   "MED-03.audio_frames_pre_encode",
+   "MED-03.silence_frames",
+   "MED-03.output_stream",
+   "MED-03.every_frame_source",
+   "MED-03.cut_indices"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "MED-04": {
+  "required": [
+   "MED-04.template_18s"
+  ],
+  "manual": "模板重开、锁定、另存不覆盖（真实窗口）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "MED-05": {
+  "required": [
+   "MED-05.av_sync_manual",
+   "MED-05.no_residual_in_silence",
+   "MED-05.encoded_audio_length",
+   "MED-05.late_and_short_audio"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "MED-06": {
+  "required": [
+   "MED-06.cancel",
+   "MED-06.disk_full",
+   "MED-06.missing_source",
+   "MED-06.encoder_failure",
+   "MED-06.name_conflict",
+   "MED-06.sources_untouched"
+  ],
+  "manual": "进程中断后恢复草稿重试（真机）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "Media 专项",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "media-cases.json"
+ },
+ "PLAY-01": {
+  "required": [
+   "PLAY-01.diag"
+  ],
+  "manual": "可见正确画面计时（录屏/外部采样），真实 SSD 原片",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "10 段 × 5 轮",
+  "device": "真机",
+  "evidence": "play01-diag.json（诊断）"
+ },
+ "PLAY-02": {
+  "required": [
+   "E2E.R1.stale_response_ABA"
+  ],
+  "manual": "发布版快速实点 10 轮",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "A→B→A 延迟注入",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "e2e"
+ },
+ "PLAY-03": {
+  "required": [
+   "MED-02.g",
+   "MED-02.h",
+   "E2E.R3.select_B_marks_B"
+  ],
+  "manual": "真机跨关键帧逐帧与代理回切",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "VFR/非零起点/120fps",
+  "device": "真机",
+  "evidence": ""
+ },
+ "PLAY-04": {
+  "required": [],
+  "manual": "2 分钟录像在扫描与导出并发下的稳态播放（未自动化）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "稳态播放",
+  "device": "真机",
+  "evidence": ""
+ },
+ "MATCH-01": {
+  "required": [
+   "TEST.match01.match01_sequential_events"
+  ],
+  "manual": null,
+  "blocked": null,
+  "deferred": false,
+  "scenario": "顺序事件投递（合成，不代表真实来源）",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "core.test.log"
+ },
+ "MATCH-02": {
+  "required": [
+   "MATCH-02.fields",
+   "MATCH-02.latency",
+   "MATCH-02.same_match"
+  ],
+  "manual": "真机新录一局（verify.ps1 -Suite LiveMatch）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "真实新录像自动关联",
+  "device": "真机",
+  "evidence": "livematch.json"
+ },
+ "MATCH-03": {
+  "required": [
+   "MATCH-03"
+  ],
+  "manual": "接续 MATCH-02（-Suite LiveMatchRecheck）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "重启、重复同步、断开恢复",
+  "device": "真机",
+  "evidence": "livematch.json"
+ },
+ "PERF-01": {
+  "required": [
+   "PKG.install_dir",
+   "PERF-01.idle_ci"
+  ],
+  "manual": "已建库首屏与 185 条冻结库口径（真机）",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "安装占用与静置",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "perf01-idle.json"
+ },
+ "PERF-02": {
+  "required": [
+   "PERF-02.ci"
+  ],
+  "manual": "真机复测",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "三轮压力",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "perf02-memory.json + play01-diag.json"
+ },
+ "PERF-03": {
+  "required": [
+   "PERF-03.ci",
+   "PERF-03.exit_residue_ci",
+   "UI.exit_no_residue"
+  ],
+  "manual": "真机复测与文件占用检查",
+  "blocked": null,
+  "deferred": false,
+  "scenario": "恢复与退出残留",
+  "device": "GitHub windows-latest（无 GPU，WebView2，软件解码）",
+  "evidence": "perf02-memory.json"
+ }
+}

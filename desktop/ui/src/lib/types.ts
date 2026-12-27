@@ -4,7 +4,7 @@
 export type Rational = [number, number];
 export type Pts = number | string | bigint;
 export type Fit = 'stretch' | 'contain' | 'cover';
-export type AspectPreset = 'wide16x9' | 'classic4x3' | 'vertical9x16';
+export type AspectPreset = 'wide16x9' | 'classic4x3' | 'vertical9x16' | 'original';
 
 export interface AppError {
   code: string;
@@ -100,6 +100,10 @@ export interface OpenClip {
   media_version: number;
   probe: Probe;
   dar: Rational;
+  /** 原始比例标签（Rust 按约分后的 DAR 计算，计入 SAR 与旋转） */
+  aspect_label: string;
+  display_w: number;
+  display_h: number;
   direct_play: boolean;
   has_proxy: boolean;
   note: string | null;
@@ -217,6 +221,10 @@ export interface ProjectView {
   plan_error: string | null;
   upscaled: boolean;
   offline: string[];
+  /** 素材库里已被替换或内容已更新的素材 */
+  changed: string[];
+  autosave_error: string | null;
+  recovery: { autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number } | null;
 }
 
 export interface SlotResult {

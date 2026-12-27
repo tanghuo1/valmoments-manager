@@ -96,6 +96,9 @@ pub fn read_config(path: &Path) -> Option<LegacyConfig> {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PreviewItem {
+    /// 清单中的原始行号（从 1 起）；旧配置项为 None。预检与提交共用，禁止按位置重新配对。
+    #[serde(default)]
+    pub row: Option<usize>,
     pub old_key: String,
     pub path: String,
     pub action: String, // new / reuse / conflict / missing
@@ -114,6 +117,9 @@ pub struct ImportPreview {
     pub reuse: usize,
     pub conflict: usize,
     pub missing: usize,
+    /// 缺字段或清单内重复，不会写入
+    #[serde(default)]
+    pub invalid: usize,
     pub problems: Vec<String>,
     pub dirs: Vec<String>,
     pub prefs: BTreeMap<String, String>,
@@ -160,7 +166,7 @@ pub fn preview_config(c: &Connection, cfg: &LegacyConfig) -> rusqlite::Result<Im
     }
     for (key, (path, fav, ov)) in keys {
         let (action, clip, reason) = locate(c, &path)?;
-        p.items.push(PreviewItem { old_key: key, path, action, clip_id: clip, favorite: fav, kills_override: ov, reason });
+        p.items.push(PreviewItem { row: None, old_key: key, path, action, clip_id: clip, favorite: fav, kills_override: ov, reason });
     }
     let mut dirs: Vec<String> = cfg.clip_dirs.clone();
     for d in crate::aclos::default_clip_dirs() {
@@ -192,6 +198,7 @@ fn count(p: &mut ImportPreview) {
     p.reuse = p.items.iter().filter(|i| i.action == "reuse").count();
     p.conflict = p.items.iter().filter(|i| i.action == "conflict").count();
     p.missing = p.items.iter().filter(|i| i.action == "missing").count();
+    p.invalid = p.items.iter().filter(|i| i.action == "invalid" || i.action == "duplicate").count();
 }
 
 /// 执行配置导入（一次事务）。确认时重新预检，若与预检结果不同返回 Err("STALE")。
@@ -249,19 +256,14 @@ pub fn commit_config(c: &Connection, cfg: &LegacyConfig, expected: &ImportPrevie
     Ok(fresh)
 }
 
-/// 写入人工值；若该素材在上次导入之后已被手工修改（updated_ms > 上次导入开始），不覆盖。
-fn apply_manual(c: &Connection, clip: &str, fav: Option<bool>, ov: Option<i64>, last_import: Option<i64>) -> Result<(), String> {
-    let updated: Option<i64> = c
-        .query_row("SELECT updated_ms FROM annotations WHERE clip_id=?1", params![clip], |r| r.get(0))
-        .optional()
-        .map_err(|e| e.to_string())?;
-    if let (Some(u), Some(li)) = (updated, last_import) {
-        if u > li {
-            return Ok(());
-        }
-    }
+/// 写入人工值：只补空，不覆盖。新库里已有的手工几杀（含 0）和收藏永远优先；收藏只会被加上、不会被取消。
+fn apply_manual(c: &Connection, clip: &str, fav: Option<bool>, ov: Option<i64>, _last_import: Option<i64>) -> Result<(), String> {
     let cur = annotate::get(c, clip).map_err(|e| e.to_string())?;
-    let ch = annotate::AnnotationChange { favorite: fav.map(|f| f || cur.favorite), kills_override: ov.map(Some), ..Default::default() };
+    let ch = annotate::AnnotationChange {
+        favorite: fav.filter(|f| *f && !cur.favorite),
+        kills_override: ov.filter(|_| cur.kills_override.is_none()).map(Some),
+        ..Default::default()
+    };
     if ch.favorite.is_some() || ch.kills_override.is_some() {
         annotate::set(c, clip, &ch).map_err(|e| e.to_string())?;
         // 导入写入的时间记为导入时刻，之后的手工修改才算新修正
@@ -290,20 +292,54 @@ pub fn preview_manifest(c: &Connection, manifest_path: &Path) -> Result<(Manifes
     if m.account_id.is_none() {
         p.problems.push("清单没有 account_id：对局归属保持未知，不会合并".into());
     }
+    let mut seen_paths: BTreeMap<String, usize> = BTreeMap::new();
+    let mut seen_keys: BTreeMap<String, usize> = BTreeMap::new();
     for (i, cl) in m.clips.iter().enumerate() {
-        let Some(rel) = cl["path"].as_str() else {
-            p.problems.push(format!("第 {} 条缺少 path", i + 1));
+        let row = i + 1;
+        let fav = cl["is_favorite"].as_bool().unwrap_or(false);
+        let ov = cl["kills_override"].as_i64().filter(|k| (0..=5).contains(k));
+        // 每条都留在预检名单里（带原行号），无效行也显示原因，绝不静默跳过后再按位置配对
+        let Some(rel) = cl["path"].as_str().filter(|s| !s.trim().is_empty()) else {
+            p.problems.push(format!("第 {row} 条缺少 path，已跳过"));
+            p.items.push(PreviewItem {
+                row: Some(row),
+                old_key: format!("row:{row}"),
+                path: String::new(),
+                action: "invalid".into(),
+                clip_id: None,
+                favorite: fav,
+                kills_override: ov,
+                reason: Some("缺少 path".into()),
+            });
             continue;
         };
         let abs = resolve_rel(base, rel);
+        let key = cl["record_id"].as_str().filter(|s| !s.trim().is_empty()).map(String::from).unwrap_or_else(|| path_key(&abs));
+        let dup = seen_paths.get(&path_key(&abs)).or_else(|| seen_keys.get(&key)).copied();
+        if let Some(first) = dup {
+            p.items.push(PreviewItem {
+                row: Some(row),
+                old_key: format!("row:{row}"),
+                path: abs,
+                action: "duplicate".into(),
+                clip_id: None,
+                favorite: fav,
+                kills_override: ov,
+                reason: Some(format!("与第 {first} 条重复，已跳过")),
+            });
+            continue;
+        }
+        seen_paths.insert(path_key(&abs), row);
+        seen_keys.insert(key.clone(), row);
         let (action, clip, reason) = locate(c, &abs).map_err(|e| e.to_string())?;
         p.items.push(PreviewItem {
-            old_key: cl["record_id"].as_str().map(String::from).unwrap_or_else(|| path_key(&abs)),
+            row: Some(row),
+            old_key: key,
             path: abs,
             action,
             clip_id: clip,
-            favorite: cl["is_favorite"].as_bool().unwrap_or(false),
-            kills_override: cl["kills_override"].as_i64(),
+            favorite: fav,
+            kills_override: ov,
             reason,
         });
     }
@@ -322,6 +358,16 @@ fn resolve_rel(base: &Path, rel: &str) -> String {
 }
 
 pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPreview) -> Result<ImportPreview, String> {
+    commit_manifest_with(c, manifest_path, expected, None)
+}
+
+/// 清单写入（素材、人工值、标签、锚点）与对局关联在同一事务里提交；`before_commit` 返回 Err 时整体回滚（测试中断用）。
+pub fn commit_manifest_with(
+    c: &Connection,
+    manifest_path: &Path,
+    expected: &ImportPreview,
+    before_commit: Option<&dyn Fn() -> Result<(), String>>,
+) -> Result<ImportPreview, String> {
     let (m, fresh) = preview_manifest(c, manifest_path)?;
     if fresh.manifest_hash != expected.manifest_hash || fresh.items != expected.items {
         return Err("STALE：清单或素材在预检后发生变化，请重新预检".into());
@@ -333,7 +379,14 @@ pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPr
     let tx = c.unchecked_transaction().map_err(|e| e.to_string())?;
     let source = if m.synthetic { "legacy-manifest-synthetic" } else { "legacy-manifest" };
     let mut records = Vec::new();
-    for (it, cl) in fresh.items.iter().zip(m.clips.iter()) {
+    for it in &fresh.items {
+        // 按预检时记录的原行号取原始数据
+        let Some(cl) = it.row.and_then(|r| m.clips.get(r - 1)) else {
+            return Err(format!("预检行号无效：{:?}", it.row));
+        };
+        if it.action == "invalid" || it.action == "duplicate" {
+            continue;
+        }
         let clip = match (&it.action[..], &it.clip_id) {
             ("reuse", Some(id)) => Some(id.clone()),
             ("new", _) => {
@@ -368,24 +421,26 @@ pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPr
                 }
             }
         }
-        records.push(SourceRecord {
-            record_id: it.old_key.clone(),
-            revision: 1,
-            account_id: m.account_id.clone(),
-            match_id: cl["match_id"].as_str().map(String::from),
-            video_path: Some(it.path.clone()),
-            time_ms: cl["time_ms"].as_i64().filter(|t| *t > 0),
-            source: source.into(),
-            agent: cl["agent"].as_str().map(String::from),
-            map: cl["map"].as_str().map(String::from),
-            mode: cl["mode"].as_str().map(String::from),
-            score: cl["score"].as_str().map(String::from),
-            kda: cl["kda"].as_str().map(String::from),
-            won: cl["won"].as_bool(),
-            kills: cl["kills"].as_u64().map(|k| k as u8),
-            type_name: cl["type_name"].as_str().map(String::from),
-            is_upload: None,
-        });
+        if it.action != "missing" && it.action != "conflict" {
+            records.push(SourceRecord {
+                record_id: it.old_key.clone(),
+                revision: cl["revision"].as_i64().unwrap_or(1),
+                account_id: cl["account_id"].as_str().map(String::from).or_else(|| m.account_id.clone()),
+                match_id: cl["match_id"].as_str().map(String::from),
+                video_path: Some(it.path.clone()),
+                time_ms: cl["time_ms"].as_i64().filter(|t| *t > 0),
+                source: source.into(),
+                agent: cl["agent"].as_str().map(String::from),
+                map: cl["map"].as_str().map(String::from),
+                mode: cl["mode"].as_str().map(String::from),
+                score: cl["score"].as_str().map(String::from),
+                kda: cl["kda"].as_str().map(String::from),
+                won: cl["won"].as_bool(),
+                kills: cl["kills"].as_u64().filter(|k| *k <= 5).map(|k| k as u8),
+                type_name: cl["type_name"].as_str().map(String::from),
+                is_upload: None,
+            });
+        }
         tx.execute(
             "INSERT OR REPLACE INTO legacy_map(run_id, old_key, clip_id, status) VALUES(?1,?2,?3,?4)",
             params![fresh.id, it.old_key, clip, it.action],
@@ -403,12 +458,16 @@ pub fn commit_manifest(c: &Connection, manifest_path: &Path, expected: &ImportPr
             fresh.id,
             now_ms(),
             fresh.manifest_hash,
-            serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "missing": fresh.missing}).to_string()
+            serde_json::json!({"new": fresh.new, "reuse": fresh.reuse, "missing": fresh.missing, "invalid": fresh.invalid}).to_string()
         ],
     )
     .map_err(|e| e.to_string())?;
+    // 对局关联与清单写入同一事务：任一步失败整体回滚，不会留下半导入
+    matchsync::ingest_tx(&tx, source, &fresh.manifest_hash, &records)?;
+    if let Some(h) = before_commit {
+        h()?;
+    }
     tx.commit().map_err(|e| e.to_string())?;
-    matchsync::ingest(c, source, &fresh.manifest_hash, &records, None)?;
     Ok(fresh)
 }
 
@@ -481,6 +540,114 @@ mod tests {
         // 损坏配置
         std::fs::write(&cfgp, "{bad").unwrap();
         assert!(!read_config(&cfgp).unwrap().problems.is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn setup(tag: &str, names: &[&str]) -> (PathBuf, PathBuf, Connection) {
+        let d = std::env::temp_dir().join(format!("vmlegacy-r5-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let man_dir = d.join("清单");
+        std::fs::create_dir_all(man_dir.join("media")).unwrap();
+        for n in names {
+            std::fs::write(man_dir.join(format!("media/{n}.mp4")), n).unwrap();
+        }
+        let c = crate::db::open(&d.join("db.sqlite")).unwrap();
+        (d, man_dir, c)
+    }
+
+    fn info(c: &Connection, file: &str) -> (Option<String>, Option<String>, bool, Option<i64>, Vec<String>) {
+        let id: String = c.query_row("SELECT id FROM clips WHERE file_name=?1", params![file], |r| r.get(0)).unwrap();
+        let (agent, map): (Option<String>, Option<String>) = c
+            .query_row(
+                "SELECT m.agent, m.map FROM clip_matches cm JOIN matches m ON m.id=cm.match_id WHERE cm.clip_id=?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .unwrap()
+            .unwrap_or((None, None));
+        let a = annotate::get(c, &id).unwrap();
+        let mut st =
+            c.prepare("SELECT t.name FROM clip_tags ct JOIN tags t ON t.id=ct.tag_id WHERE ct.clip_id=?1 ORDER BY t.name").unwrap();
+        let tags: Vec<String> = st.query_map(params![id], |r| r.get(0)).unwrap().filter_map(|x| x.ok()).collect();
+        (agent, map, a.favorite, a.kills_override, tags)
+    }
+
+    /// R5：第一行缺路径、第二行有效 → 第二行的标签/对局字段只能来自第二行；中间坏行同理。
+    #[test]
+    fn r5_missing_path_rows_do_not_shift_fields() {
+        let (d, man_dir, c) = setup("shift", &["b", "d"]);
+        let mp = man_dir.join("m.json");
+        let man = serde_json::json!({"version": 1, "account_id": "acc-1", "clips": [
+            {"record_id": "r-a", "agent": "错位芮娜", "map": "错位地图", "tags": ["错位标签"], "is_favorite": true, "kills_override": 5, "match_id": "m-a"},
+            {"record_id": "r-b", "path": "media/b.mp4", "agent": "捷风", "map": "森寒冬港", "tags": ["正确B"], "match_id": "m-b"},
+            {"record_id": "r-c", "path": "", "agent": "错位2", "match_id": "m-c"},
+            {"record_id": "r-d", "path": "media/d.mp4", "agent": "霓虹", "map": "日落之城", "tags": ["正确D"], "match_id": "m-d", "kills_override": 0}
+        ]});
+        std::fs::write(&mp, man.to_string()).unwrap();
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        assert_eq!((pv.new, pv.invalid), (2, 2));
+        assert_eq!(pv.items.iter().map(|i| i.row.unwrap()).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+        commit_manifest(&c, &mp, &pv).unwrap();
+        assert_eq!(info(&c, "b.mp4"), (Some("捷风".into()), Some("森寒冬港".into()), false, None, vec!["正确B".into()]));
+        assert_eq!(info(&c, "d.mp4"), (Some("霓虹".into()), Some("日落之城".into()), false, Some(0), vec!["正确D".into()]));
+        let n: i64 = c.query_row("SELECT count(*) FROM clips", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// R5：缺账号导入 → 补齐账号后重导能关联；重复导入不增行；手工 0 与收藏不被清单覆盖；清单内重复行跳过。
+    #[test]
+    fn r5_account_backfill_reimport_and_manual_priority() {
+        let (d, man_dir, c) = setup("acct", &["a", "b"]);
+        let mp = man_dir.join("m.json");
+        let clips = serde_json::json!([
+            {"record_id": "r-a", "path": "media/a.mp4", "agent": "芮娜", "match_id": "M-1", "kills_override": 4, "is_favorite": false},
+            {"record_id": "r-b", "path": "media/b.mp4", "agent": "芮娜", "match_id": "M-1"},
+            {"record_id": "r-b2", "path": "media/b.mp4", "agent": "重复行", "match_id": "M-9"}
+        ]);
+        std::fs::write(&mp, serde_json::json!({"version": 1, "clips": clips}).to_string()).unwrap();
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        assert_eq!(pv.invalid, 1, "清单内重复行");
+        commit_manifest(&c, &mp, &pv).unwrap();
+        let q = |s: &str| -> i64 { c.query_row(s, [], |r| r.get(0)).unwrap() };
+        assert_eq!(q("SELECT count(*) FROM clip_matches"), 0, "缺账号不合并");
+        assert_eq!(q("SELECT count(*) FROM records WHERE status='pending'"), 2);
+        // 导入后用户手工把 a 改成 0 并收藏
+        let a: String = c.query_row("SELECT id FROM clips WHERE file_name='a.mp4'", [], |r| r.get(0)).unwrap();
+        annotate::set(&c, &a, &annotate::AnnotationChange { kills_override: Some(Some(0)), favorite: Some(true), ..Default::default() })
+            .unwrap();
+        // 补齐账号后重导（同修订号）
+        std::fs::write(&mp, serde_json::json!({"version": 1, "account_id": "acc-9", "clips": clips}).to_string()).unwrap();
+        for _ in 0..2 {
+            let (_, pv) = preview_manifest(&c, &mp).unwrap();
+            commit_manifest(&c, &mp, &pv).unwrap();
+        }
+        assert_eq!(q("SELECT count(*) FROM clips"), 2);
+        assert_eq!(q("SELECT count(*) FROM clip_matches"), 2, "补账号后两段都关联");
+        assert_eq!(q("SELECT count(*) FROM matches"), 1, "同场两段归同一对局");
+        assert_eq!(q("SELECT count(*) FROM records WHERE status='pending'"), 0);
+        let ann = annotate::get(&c, &a).unwrap();
+        assert_eq!((ann.kills_override, ann.favorite), (Some(0), true), "手工 0 与收藏优先");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// R5：事务中断（对局关联之后、提交之前失败）→ 素材、标签、关联全部回滚，可重试成功。
+    #[test]
+    fn r5_interrupted_commit_rolls_back_everything() {
+        let (d, man_dir, c) = setup("tx", &["a", "b", "c"]);
+        let mp = man_dir.join("legacy-manifest.json");
+        std::fs::write(&mp, MAN).unwrap();
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        let fail = || -> Result<(), String> { Err("模拟断电".into()) };
+        assert!(commit_manifest_with(&c, &mp, &pv, Some(&fail)).is_err());
+        let q = |s: &str| -> i64 { c.query_row(s, [], |r| r.get(0)).unwrap() };
+        for t in ["clips", "annotations", "clip_tags", "clip_matches", "records", "import_runs", "legacy_map", "source_cursors"] {
+            assert_eq!(q(&format!("SELECT count(*) FROM {t}")), 0, "{t} 应为空（无半导入）");
+        }
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        commit_manifest(&c, &mp, &pv).unwrap();
+        assert_eq!((q("SELECT count(*) FROM clips"), q("SELECT count(*) FROM clip_matches")), (3, 3));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

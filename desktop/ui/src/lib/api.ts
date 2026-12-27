@@ -77,11 +77,14 @@ export const api = {
     call<T.ProjectView>('add_to_project', { id, expectedRevision, items, index }),
   undo: (id: string, expectedRevision: number) => call<T.ProjectView>('undo_project', { id, expectedRevision }),
   redo: (id: string, expectedRevision: number) => call<T.ProjectView>('redo_project', { id, expectedRevision }),
-  saveProject: (id: string, path?: string) => call<T.ProjectView>('save_project', { id, path }),
+  saveProject: (id: string, path?: string, expectedRevision?: number) => call<T.ProjectView>('save_project', { id, path, expectedRevision }),
   saveProjectAs: (id: string, name: string) => call<T.ProjectView>('save_project_as', { id, name }),
   openProject: (path: string) => call<T.ProjectView>('open_project', { path }),
   listProjects: () => call<{ id: string; path: string; name: string | null; updated_ms: number }[]>('list_projects'),
   closeProject: (id: string, discard: boolean) => call<void>('close_project', { id, discard }),
+  resolveRecovery: (id: string, action: 'restore' | 'discard' | 'later') => call<T.ProjectView>('resolve_recovery', { id, action }),
+  listRecoverable: () => call<{ id: string; name: string | null; autosave_ms: number; saved_path: string | null; segments: number }[]>('list_recoverable'),
+  openAutosave: (id: string) => call<T.ProjectView>('open_autosave', { id }),
   reconnectMedia: (id: string, expectedRevision: number, mediaId: string, newPath: string, force: boolean) =>
     call<T.ProjectView>('reconnect_media', { id, expectedRevision, mediaId, newPath, force }),
   draftTemplate: (templateId: string, clipIds: string[], baseProject?: string) =>
@@ -105,4 +108,11 @@ export function onLibrary(cb: (e: { index_version: number; count: number }) => v
 export function thumbUrl(c: { id: string; media_version: number }, w = 320, tMs = -1): string {
   const base = navigator.userAgent.includes('Windows') ? 'http://vmthumb.localhost' : 'vmthumb://localhost';
   return `${base}/${c.id}?v=${c.media_version}&w=${w}&t=${tMs}`;
+}
+
+/** 请求 ID（防重复提交）。非安全上下文没有 crypto.randomUUID 时用 getRandomValues。 */
+export function uid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }

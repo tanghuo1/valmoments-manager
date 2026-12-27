@@ -1,0 +1,152 @@
+{
+  "results": [
+    {
+      "t": 0.309416,
+      "length": 33,
+      "playing": true,
+      "width": 960,
+      "controls": [
+        [
+          "暂停",
+          false
+        ],
+        [
+          "下一帧（→）",
+          false
+        ],
+        [
+          "I 首帧",
+          false
+        ],
+        [
+          "O 末帧",
+          false
+        ],
+        [
+          "导出这段",
+          false
+        ]
+      ],
+      "calls": [
+        "list_jobs",
+        "plugin:event|listen",
+        "bootstrap",
+        "plugin:event|listen",
+        "plugin:event|listen",
+        "bench_config",
+        "set_pref",
+        "set_pref",
+        "search_clips",
+        "plugin:event|listen",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_playing",
+        "open_clip",
+        "set_playing"
+      ],
+      "displayed": "00:00.12 / 00:33"
+    },
+    {
+      "t": 1.38619,
+      "length": 33,
+      "playing": true,
+      "width": 960,
+      "controls": [
+        [
+          "暂停",
+          false
+        ],
+        [
+          "下一帧（→）",
+          false
+        ],
+        [
+          "I 首帧",
+          false
+        ],
+        [
+          "O 末帧",
+          false
+        ],
+        [
+          "导出这段",
+          false
+        ]
+      ],
+      "calls": [
+        "list_jobs",
+        "plugin:event|listen",
+        "bootstrap",
+        "plugin:event|listen",
+        "plugin:event|listen",
+        "bench_config",
+        "set_pref",
+        "set_pref",
+        "search_clips",
+        "plugin:event|listen",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_playing",
+        "open_clip",
+        "set_playing"
+      ],
+      "displayed": "00:01.20 / 00:33"
+    },
+    {
+      "t": 0.496855,
+      "length": 33,
+      "playing": true,
+      "width": 960,
+      "controls": [
+        [
+          "暂停",
+          false
+        ],
+        [
+          "下一帧（→）",
+          false
+        ],
+        [
+          "I 首帧",
+          false
+        ],
+        [
+          "O 末帧",
+          false
+        ],
+        [
+          "导出这段",
+          false
+        ]
+      ],
+      "calls": [
+        "list_jobs",
+        "plugin:event|listen",
+        "bootstrap",
+        "plugin:event|listen",
+        "plugin:event|listen",
+        "bench_config",
+        "set_pref",
+        "set_pref",
+        "search_clips",
+        "plugin:event|listen",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_pref",
+        "set_playing",
+        "open_clip",
+        "set_playing",
+        "set_playing",
+        "open_clip",
+        "set_playing"
+      ],
+      "displayed": "00:00.29 / 00:33"
+    }
+  ],
+  "errors": []
+}

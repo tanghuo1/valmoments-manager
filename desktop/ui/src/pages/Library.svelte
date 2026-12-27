@@ -9,7 +9,7 @@
   import Icon from '../components/Icon.svelte';
   import Preview from '../components/Preview.svelte';
   import RangeBar from '../components/RangeBar.svelte';
-  import type { Player } from '../lib/player';
+  import { IDLE, type Player, type PlayerSnapshot } from '../lib/player';
 
   let { onexport, onworkbench, ontemplates }: { onexport: (req: Record<string, unknown>) => void; onworkbench: () => void; ontemplates: () => void } = $props();
 
@@ -34,7 +34,8 @@
   let viewH = $state(600);
   let listW = $state(400);
   let player = $state<Player>();
-  let pstate = $state<{ state: string; time: number; error: string | null }>({ state: 'idle', time: 0, error: null });
+  // 播放器快照：唯一的界面状态来源（单一订阅），含会话序号与媒体版本；切片时立即变成新会话的空状态
+  let snap = $state.raw<PlayerSnapshot>(IDLE);
   let autoplay = $state((app.boot?.prefs['ui.autoplay'] ?? app.boot?.prefs['legacy.autoplay'] ?? 'true') === 'true');
   let savedScroll = 0;
   let volume = $state(Number(app.boot?.prefs['ui.volume'] ?? app.boot?.prefs['legacy.volume'] ?? 80));
@@ -123,14 +124,30 @@
       if (listEl) { viewH = listEl.clientHeight; listW = listEl.clientWidth; }
     });
     if (listEl) ro.observe(listEl);
-    const off = player?.on((s) => (pstate = { state: s.state, time: s.time, error: s.error }));
-    return () => { un.then((f) => f()); ro.disconnect(); off?.(); };
+    return () => { un.then((f) => f()); ro.disconnect(); };
   });
   $effect(() => {
     if (!player) return;
-    player.autoplay = autoplay;
-    const off = player.on((s) => (pstate = { state: s.state, time: s.time, error: s.error }));
+    const off = player.on((s) => (snap = s));
     return () => off();
+  });
+  $effect(() => { if (player) player.autoplay = autoplay; });
+
+  // 页面隐藏（进入工程、模板、设置、导出）：停播并释放解码会话；回来时在原位置暂停恢复
+  let parked: { id: string; t: number } | null = null;
+  $effect(() => {
+    const visible = app.page === 'library';
+    untrack(() => {
+      if (!player) return;
+      if (!visible) {
+        if (snap.info) parked = { id: snap.info.clip_id, t: player.time };
+        player.suspend();
+      } else if (parked) {
+        const p = parked;
+        parked = null;
+        if (app.previewId === p.id) void player.open(p.id, { play: false, at: p.t });
+      }
+    });
   });
 
   // 虚拟列表
@@ -155,7 +172,7 @@
       // 区间在打开后按探测结果补齐
     }
     const ok = await player?.open(c.id, { play: play ?? autoplay, clickMs: click });
-    if (ok && player?.info && !app.ranges[c.id]) {
+    if (ok && player?.info && player.info.clip_id === c.id && !app.ranges[c.id]) {
       const v = player.info.probe.video;
       app.ranges = { ...app.ranges, [c.id]: { in: String(v.start_pts), out: String(BigInt(v.start_pts) + BigInt(v.duration_pts)) } };
     }
@@ -175,17 +192,16 @@
     await api.setAnnotation(c.id, { favorite: !c.favorite }).catch((er) => app.toast(hint(er), 'error'));
   }
 
-  const info = $derived(player?.info ?? null);
+  const info = $derived(snap.info);
   const v = $derived(info?.probe.video);
   const range = $derived(app.previewId ? app.ranges[app.previewId] : null);
   const inSec = $derived(v && range ? ptsToSec(range.in, v.time_base, v.start_pts) : 0);
   const outSec = $derived(v && range ? ptsToSec(range.out, v.time_base, v.start_pts) : 0);
   const dur = $derived(v ? ptsToSec(v.duration_pts, v.time_base, 0) : 0);
-  const dar = $derived(info ? info.dar[0] / info.dar[1] : 4 / 3);
   const outSize = $derived.by(() => {
-    if (!v) return '';
+    if (!info) return '';
     if (app.aspect === 'stretch') return `${Math.round(app.outHeight * 16 / 9) & ~1} × ${app.outHeight}`;
-    return `${v.width} × ${v.height}`;
+    return `${info.display_w} × ${info.display_h}`;
   });
 
   function setRange(a: number, b: number) {
@@ -194,38 +210,48 @@
     if (op <= ip) return;
     app.ranges = { ...app.ranges, [app.previewId]: { in: ptsStr(ip), out: ptsStr(op) } };
   }
-  async function markIn() {
+  // I/O 只写入「当前显示的那段素材」：帧定位结果必须属于发起时的会话与当前预览素材
+  async function mark(which: 'in' | 'out') {
+    const id = app.previewId;
     const fr = await player?.markAt();
-    if (!fr || !app.previewId || !range) return;
-    if (BigInt(fr.start_pts) >= BigInt(range.out)) return app.toast('入点必须早于出点', 'error');
-    app.ranges = { ...app.ranges, [app.previewId]: { in: fr.start_pts, out: range.out } };
+    if (!fr || !id || app.previewId !== id || fr.clip_id !== id) return;
+    const r = app.ranges[id];
+    if (!r) return;
+    if (which === 'in') {
+      if (BigInt(fr.start_pts) >= BigInt(r.out)) return app.toast('入点必须早于出点', 'error');
+      app.ranges = { ...app.ranges, [id]: { in: fr.start_pts, out: r.out } };
+    } else {
+      if (BigInt(fr.end_pts) <= BigInt(r.in)) return app.toast('出点必须晚于入点（至少一帧）', 'error');
+      app.ranges = { ...app.ranges, [id]: { in: r.in, out: fr.end_pts } };
+    }
   }
-  async function markOut() {
-    const fr = await player?.markAt();
-    if (!fr || !app.previewId || !range) return;
-    if (BigInt(fr.end_pts) <= BigInt(range.in)) return app.toast('出点必须晚于入点（至少一帧）', 'error');
-    app.ranges = { ...app.ranges, [app.previewId]: { in: range.in, out: fr.end_pts } };
-  }
+  const markIn = () => mark('in');
+  const markOut = () => mark('out');
   async function capture() {
     if (!info) return;
     const sw = app.aspect === 'stretch' ? Math.round(app.outHeight * 16 / 9) & ~1 : undefined;
-    const p = await api.captureFrame(info.clip_id, pstate.time, sw, sw ? app.outHeight : undefined).catch((e) => (app.toast(hint(e), 'error'), null));
+    const p = await api.captureFrame(info.clip_id, snap.time, sw, sw ? app.outHeight : undefined).catch((e) => (app.toast(hint(e), 'error'), null));
     if (p) app.toast('截图已保存', 'ok', { label: '打开位置', run: () => api.revealPath(p) });
   }
   function exportSingle() {
-    if (!app.previewId || !range) return;
-    const w = app.aspect === 'stretch' ? Math.round(app.outHeight * 16 / 9) & ~1 : v!.width;
-    const h = app.aspect === 'stretch' ? app.outHeight : v!.height;
-    onexport({ clip_id: app.previewId, in_pts: range.in, out_pts: range.out, fit: 'stretch', width: w, height: h, fps: 60 });
+    if (!app.previewId || !range || !info || info.clip_id !== app.previewId) return;
+    // 画布由 Rust 按源几何统一计算（原始比例计入 SAR 与旋转；拉伸为 16:9）
+    const aspect = app.aspect === 'stretch' ? 'wide16x9' : 'original';
+    const height = app.aspect === 'stretch' ? app.outHeight : info.display_h;
+    onexport({ clip_id: app.previewId, in_pts: range.in, out_pts: range.out, fit: 'stretch', aspect, height, fps: 60 });
   }
 
   async function recycleHighlight() {
     const id = app.highlight;
     const c = items.find((x) => x.id === id);
     if (!id || !c) return;
-    const ok = await app.confirm({ title: '移到回收站', body: '只移动这一个文件，可在回收站还原。', items: [c.path], ok: '移到回收站', danger: true });
+    // 先冻结操作快照（文件身份、大小、修改时间、内容签名、工程引用），确认的就是这份快照；执行前后端逐项重核
+    const plan = await api.planFiles([id], 'recycle').catch((e) => (app.toast(hint(e), 'error'), null));
+    if (!plan || !plan.items.length) return;
+    const it = plan.items[0];
+    if (it.blocked) return app.toast(it.blocked, 'error');
+    const ok = await app.confirm({ title: '移到回收站', body: '只移动这一个文件，可在回收站还原。', items: [it.path], ok: '移到回收站', danger: true });
     if (!ok) return;
-    const plan = await api.planFiles([id], 'recycle');
     const res = await api.applyFiles(plan);
     app.toast(res[0]?.ok ? '已移到回收站' : res[0]?.message ?? '失败', res[0]?.ok ? 'ok' : 'error');
   }
@@ -332,7 +358,7 @@
   }
   export function escape(): boolean {
     if (matchKey) { void leaveMatch(); return true; }
-    if (app.narrow === 'narrow' && app.narrowShowPreview) { app.narrowShowPreview = false; player?.clear(); return true; }
+    if (app.narrow === 'narrow' && app.narrowShowPreview) { app.narrowShowPreview = false; player?.suspend(); return true; }
     return false;
   }
   $effect(() => { void api.setPref('ui.category', category); });
@@ -422,7 +448,7 @@
 
   <section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
     {#if app.narrow === 'narrow'}
-      <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.clear(); }}><Icon name="back" />返回素材</button>
+      <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.suspend(); }}><Icon name="back" />返回素材</button>
     {/if}
     <div class="head row spread wrap">
       <div class="grow">
@@ -440,16 +466,16 @@
       </div>
       {#if app.previewClip?.match_key}<button class="quiet" onclick={() => app.previewClip && enterMatch(app.previewClip)}>同场素材</button>{/if}
     </div>
-    <Preview bind:player aspect={app.aspect === 'stretch' ? [16, 9] : [dar * 1000, 1000]} fit="stretch"
-      overlay={pstate.state === 'loading' ? '加载中…' : pstate.state === 'error' ? (pstate.error ?? '播放失败') : !app.previewId ? '选择一段素材开始' : ''} />
+    <Preview bind:player aspect={app.aspect === 'stretch' ? [16, 9] : info ? [info.display_w, info.display_h] : [4, 3]} fit="stretch"
+      overlay={snap.state === 'loading' ? '加载中…' : snap.state === 'error' ? (snap.error ?? '播放失败') : !app.previewId ? '选择一段素材开始' : ''} />
     {#if info?.note}<div class="warn small">{info.note}</div>{/if}
     <div class="ctrl row wrap">
-      <button class="primary" aria-label={pstate.state === 'playing' ? '暂停（空格）' : '播放（空格）'} disabled={!info} onclick={() => player?.togglePlay()}>
-        <Icon name={pstate.state === 'playing' ? 'pause' : 'play'} />{pstate.state === 'playing' ? '暂停' : '播放'}
+      <button class="primary" aria-label={snap.state === 'playing' ? '暂停（空格）' : '播放（空格）'} disabled={!info} onclick={() => player?.togglePlay()}>
+        <Icon name={snap.state === 'playing' ? 'pause' : 'play'} />{snap.state === 'playing' ? '暂停' : '播放'}
       </button>
       <button aria-label="上一帧（←）" title="上一帧（←）" disabled={!info} onclick={() => player?.step('prev')}><Icon name="left" /></button>
       <button aria-label="下一帧（→）" title="下一帧（→）" disabled={!info} onclick={() => player?.step('next')}><Icon name="next" /></button>
-      <span class="mono dim">{fmtTime(pstate.time, true)} / {fmtTime(dur)}</span>
+      <span class="mono dim">{fmtTime(snap.time, true)} / {fmtTime(dur)}</span>
       <span class="grow"></span>
       <button title="当前帧设为首帧（I）" disabled={!info} onclick={markIn}>I 首帧</button>
       <button title="当前帧设为末帧（O）" disabled={!info} onclick={markOut}>O 末帧</button>
@@ -462,18 +488,18 @@
       <label class="row dim"><input type="checkbox" bind:checked={loop} />循环区间</label>
       <label class="row dim"><input type="checkbox" bind:checked={autoNext} />连播</label>
       <label class="row dim"><input type="checkbox" bind:checked={autoplay} />选中即播放</label>
-      {#if info && (!info.direct_play || pstate.state === 'error')}<button class="quiet" onclick={proxy}>生成预览代理</button>{/if}
+      {#if info && (!info.direct_play || snap.state === 'error')}<button class="quiet" onclick={proxy}>生成预览代理</button>{/if}
     </div>
     <div class="trim col">
       <div class="row spread">
         <span class="row"><Icon name="cut" size={14} />保留区间</span>
         <span class="mono">{fmtTime(inSec, true)} – {fmtTime(outSec, true)} · {(outSec - inSec).toFixed(2)} 秒</span>
       </div>
-      <RangeBar duration={dur} {inSec} {outSec} time={pstate.time} onseek={(s) => player?.seek(s)} onrange={setRange} />
+      <RangeBar duration={dur} {inSec} {outSec} time={snap.time} onseek={(s) => player?.seek(s)} onrange={setRange} />
     </div>
     <div class="row wrap aspect">
       <div class="switch row" role="group" aria-label="画面比例">
-        <button aria-pressed={app.aspect === 'original'} onclick={() => (app.aspect = 'original')}>原始 {v ? `${Math.round(dar * 3)}:3`.replace('4:3', '4:3') : '4:3'}</button>
+        <button aria-pressed={app.aspect === 'original'} onclick={() => (app.aspect = 'original')}>原始 {info?.aspect_label ?? ''}</button>
         <button aria-pressed={app.aspect === 'stretch'} onclick={() => (app.aspect = 'stretch')}>拉伸 16:9</button>
       </div>
       {#if app.aspect === 'stretch'}

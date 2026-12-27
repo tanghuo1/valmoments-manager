@@ -40,14 +40,21 @@ jobs:
         with:
           workspaces: desktop
       - run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: cargo test（core/library/media/jobs）
+      # 失败即失败：set -o pipefail 让 tee 不吞掉 cargo 的退出码
+      - name: cargo test（core/library/media/jobs/vmtest）
         working-directory: desktop
-        run: cargo test -p vm-core -p vm-library -p vm-media -p vm-jobs 2>&1 | tee cargo-test.log
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test -p vm-core -p vm-library -p vm-media -p vm-jobs -p vmtest 2>&1 | tee cargo-test.log
       - name: Media 组（系统 ffmpeg，仅作交叉参考）
+        if: ${{ !cancelled() }}
         working-directory: desktop
+        shell: bash
         env:
           VM_ALLOW_PATH_FFMPEG: '1'
         run: |
+          set -o pipefail
           cargo build --release -p vmtest
           mkdir -p artifacts/linux
           ./target/release/vmtest media "$RUNNER_TEMP/media work 测试" artifacts/linux | tee artifacts/linux/media.log
@@ -58,6 +65,32 @@ jobs:
           path: |
             desktop/cargo-test.log
             desktop/artifacts/linux/
+
+  # 放行门自检：故意制造失败断言、缺依赖、零条视频、缺样本、缺取消终态、缺采样窗口、拼错参数，
+  # 每一种都必须被 verify.ps1 识别并返回非零；自检本身返回 0 才说明放行门有效。
+  gate-selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.101.0'
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - name: 构建 vmtest
+        working-directory: desktop
+        run: cargo build --release -p vmtest
+      - name: verify.ps1 -Suite GateSelfTest
+        working-directory: desktop
+        shell: pwsh
+        run: ./scripts/verify.ps1 -Suite GateSelfTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-selftest
+          path: desktop/artifacts/verify/
 
   windows:
     needs: ffmpeg
@@ -89,31 +122,29 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run build
-      - name: Preflight + Core + Media（随包 ffmpeg）
+      # 每个套件用真实退出码结束步骤（0 通过 / 1 失败 / 2 环境或必测缺失）。后续步骤在前一步失败后仍会执行（!cancelled()），
+      # 保证日志和证据完整；但只要任何一步非 0，整个作业就是失败，不会被当成通过。
+      - name: Core（fmt / clippy / Rust 逐条测试 / 前端检查）
         working-directory: desktop
-        run: |
-          ./scripts/verify.ps1 -Suite Core; $c1 = $LASTEXITCODE
-          ./scripts/verify.ps1 -Suite Media; $c2 = $LASTEXITCODE
-          "core=$c1 media=$c2" | Out-File -Encoding utf8 artifacts/verify/exit-codes.txt
-          if ($c1 -eq 1 -or $c2 -eq 1) { Write-Host "::warning::Core/Media 有失败项，见 artifacts" }
-          exit 0
-      - name: 打包 + 安装/启动/空闲资源/卸载（Package）
+        run: ./scripts/verify.ps1 -Suite Core
+      - name: Media（随包 ffmpeg）
+        if: ${{ !cancelled() }}
         working-directory: desktop
-        run: |
-          ./scripts/verify.ps1 -Suite Package -IdleSeconds 60; $c3 = $LASTEXITCODE
-          Add-Content artifacts/verify/exit-codes.txt "package=$c3"
-          exit 0
-      - name: UI 冒烟（真实 Tauri 窗口）
+        run: ./scripts/verify.ps1 -Suite Media
+      - name: Package（打包 + 隔离安装/启动/空闲资源/卸载/旧版不受影响）
+        if: ${{ !cancelled() }}
         working-directory: desktop
-        run: |
-          ./scripts/verify.ps1 -Suite UI; Add-Content artifacts/verify/exit-codes.txt "ui=$LASTEXITCODE"
-          exit 0
-      - name: 播放诊断基准（Bench，CI 虚拟机无独显，仅作诊断）
+        run: ./scripts/verify.ps1 -Suite Package -IdleSeconds 60
+      - name: UI（前端交互回归 R1–R4 + 真实窗口冒烟）
+        if: ${{ !cancelled() }}
         working-directory: desktop
-        run: |
-          ./scripts/verify.ps1 -Suite Bench; Add-Content artifacts/verify/exit-codes.txt "bench=$LASTEXITCODE"
-          exit 0
+        run: ./scripts/verify.ps1 -Suite UI
+      - name: Bench（PLAY-01 诊断 + PERF-02/03 三轮压力，CI 虚拟机无独显）
+        if: ${{ !cancelled() }}
+        working-directory: desktop
+        run: ./scripts/verify.ps1 -Suite Bench
       - name: 收集安装包
+        if: ${{ !cancelled() }}
         working-directory: desktop
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
@@ -133,6 +164,7 @@ jobs:
   # 新旧版同机对照：CI 一次性 Windows 虚拟机即隔离环境（旧版无法隔离 AppData，不能在日常机器上跑）
   compare:
     needs: windows
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     defaults:
       run:
@@ -172,3 +204,21 @@ jobs:
         with:
           name: compare
           path: cmp/
+
+  # 台账：从本次运行的原始 summary.json 按 case_id 生成 72 项验收与 50 条性能记录（不手填 PASS）
+  ledger:
+    needs: [windows, linux-tests, gate-selftest, compare]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+      - name: 生成台账
+        run: python3 docs/rewrite/ledger.py runs ledger-out "${{ github.sha }}" "${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ledger
+          path: ledger-out/

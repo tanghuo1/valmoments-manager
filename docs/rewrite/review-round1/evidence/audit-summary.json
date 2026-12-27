@@ -1,0 +1,124 @@
+{
+  "ci": [
+    {
+      "suite": "Core",
+      "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+      "dirty": false,
+      "automated_status": "PASS",
+      "release_status": "HOLD",
+      "counts": {
+        "pass": 16,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      }
+    },
+    {
+      "suite": "Media",
+      "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+      "dirty": false,
+      "automated_status": "PASS",
+      "release_status": "HOLD",
+      "counts": {
+        "pass": 46,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      }
+    },
+    {
+      "suite": "Package",
+      "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+      "dirty": false,
+      "automated_status": "PASS",
+      "release_status": "HOLD",
+      "counts": {
+        "pass": 19,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 0
+      }
+    },
+    {
+      "suite": "UI",
+      "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+      "dirty": false,
+      "automated_status": "PASS",
+      "release_status": "HOLD",
+      "counts": {
+        "pass": 14,
+        "fail": 0,
+        "blocked": 0,
+        "not_run": 8
+      }
+    },
+    {
+      "suite": "Bench",
+      "commit": "caec287fef84d18b1e859d0bb3842f5d1cc04bfa",
+      "dirty": false,
+      "automated_status": "BLOCKED",
+      "release_status": "HOLD",
+      "counts": {
+        "pass": 14,
+        "fail": 0,
+        "blocked": 1,
+        "not_run": 2
+      }
+    }
+  ],
+  "exit_codes": [
+    "core=0 media=0",
+    "package=0",
+    "ui=0",
+    "bench=2"
+  ],
+  "ci_recovery": {
+    "baseline": {
+      "samples": 45,
+      "mean_mib": 78.48
+    },
+    "round1_recovery": {
+      "samples": 45,
+      "mean_mib": 66.33
+    },
+    "round2_recovery": {
+      "samples": 45,
+      "mean_mib": 61.63
+    },
+    "round3_recovery": {
+      "samples": 45,
+      "mean_mib": 61.39
+    }
+  },
+  "reported_PASS_review": {
+    "支持": 5,
+    "部分": 19,
+    "风险": 8,
+    "复现": 7,
+    "受阻": 1
+  },
+  "all_review": {
+    "受阻": 8,
+    "未测": 8,
+    "支持": 5,
+    "部分": 23,
+    "风险": 9,
+    "复现": 11,
+    "后置": 8
+  },
+  "native_p50_median": 51.2,
+  "native_p50_builtin": 51.1,
+  "native_p95": 91.4,
+  "preflight": {
+    "rustc": "BLOCKED",
+    "cargo": "BLOCKED",
+    "pass": 9,
+    "exit": 2
+  },
+  "ui": {
+    "test": 2,
+    "errors": 0,
+    "warnings": 30,
+    "build": "success"
+  }
+}

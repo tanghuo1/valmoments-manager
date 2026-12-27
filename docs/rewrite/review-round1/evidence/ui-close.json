@@ -1,0 +1,33 @@
+{
+  "timeline": [
+    {
+      "src": "",
+      "time": 0,
+      "duration": null,
+      "paused": true
+    },
+    {
+      "src": "http://vm.test/video.mp4",
+      "time": 1.456257,
+      "duration": 33,
+      "paused": false
+    }
+  ],
+  "probes": [
+    {
+      "act": "取消",
+      "calls": [
+        "plugin:window|destroy",
+        "list_jobs"
+      ]
+    },
+    {
+      "act": "保存并退出",
+      "calls": [
+        "save_project",
+        "plugin:window|destroy"
+      ]
+    }
+  ],
+  "errors": []
+}

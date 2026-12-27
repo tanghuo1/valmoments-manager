@@ -34,6 +34,19 @@ impl Report {
         });
         ok
     }
+    pub fn check_kind(
+        &mut self,
+        id: &str,
+        ok: bool,
+        expected: impl Into<String>,
+        actual: impl Into<String>,
+        evidence: &str,
+        kind: &str,
+    ) -> bool {
+        let r = self.check(id, ok, expected, actual, evidence);
+        self.cases.last_mut().unwrap().kind = kind.into();
+        r
+    }
     pub fn blocked(&mut self, id: &str, reason: &str) {
         println!("[BLOCKED] {id}: {reason}");
         self.cases.push(Case {

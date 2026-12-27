@@ -2,7 +2,7 @@
   // 导出：左 60% 最终画面（按渲染计划的画幅摆放），右侧配置。提交后冻结参数，防重复点击。
   import { untrack } from 'svelte';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
-  import { api, hint, thumbUrl } from '../lib/api';
+  import { api, hint, thumbUrl, uid } from '../lib/api';
   import { app } from '../lib/state.svelte';
   import type { PlanView, EncoderReport } from '../lib/types';
   import { fmtBytes, fmtTime, ratToNum } from '../lib/pts';
@@ -17,7 +17,7 @@
   let report = $state<EncoderReport | null>(null);
   let submitted = $state<string | null>(null);
   let submitting = $state(false);
-  let requestId = crypto.randomUUID();
+  let requestId = uid();
   let height = $state<number>(0);
   let fps = $state(60);
 
@@ -26,14 +26,15 @@
     err = null;
     try {
       const r: Record<string, unknown> = { ...req };
-      if (height && !r.project_id) { r.height = height; r.width = Math.round((height * 16) / 9) & ~1; }
+      // 单片：只改高度；宽度由 Rust 按画幅（原始比例计 SAR/旋转，或 16:9 拉伸）统一计算，不在前端按 16:9 重算
+      if (height && !r.project_id) { r.height = height; delete r.width; }
       if (!r.project_id) r.fps = fps;
       plan = await api.planExport(r);
       outDir ||= plan.out_dir;
       name ||= plan.default_name;
       encoder ??= plan.encoder;
       height ||= plan.plan.height;
-      requestId = crypto.randomUUID(); // 计划变化 → 新请求
+      requestId = uid(); // 计划变化 → 新请求
     } catch (e) {
       err = hint(e);
     }
@@ -97,8 +98,10 @@
       </dl>
       {#each p.warnings as w}<div class="warn small">{w}</div>{/each}
       {#if !req?.project_id}
-        <label class="col small">输出高度（16:9）
-          <select bind:value={height} onchange={load} disabled={!!submitted}><option value={720}>720p（1280×720）</option><option value={1080}>1080p（1920×1080）</option><option value={1440}>1440p（2560×1440）</option></select>
+        <label class="col small">输出高度（{req?.aspect === 'original' ? '原始比例' : '16:9 拉伸'}，宽度随画幅自动计算）
+          <select bind:value={height} onchange={load} disabled={!!submitted}>
+            {#each [...new Set([480, 720, 1080, 1440, p.height])].sort((x, y) => x - y) as h}<option value={h}>{h}p</option>{/each}
+          </select>
         </label>
         <label class="col small">帧率
           <select bind:value={fps} onchange={load} disabled={!!submitted}><option value={60}>60 fps</option><option value={30}>30 fps</option></select>

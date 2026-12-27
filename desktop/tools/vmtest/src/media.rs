@@ -235,6 +235,36 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         ),
         ev,
     );
+    // R8：成片校验必须实测到方形像素（未知 SAR 不按 1:1 放行），并解码首尾与每个接缝前后
+    rep.check(
+        "R8.verify_sar_and_seams",
+        rpt.sar == "1:1" && !rpt.sar_unknown && rpt.decoded_at.len() == plan.segments.len() + 1 && rpt.ok,
+        "SAR 实测 1:1（非默认值）；解码检查点 = 首 + 尾 + 每个接缝（3 段 → 4 处）；音视频时长 = 30 秒",
+        format!(
+            "SAR {} 未知={} 检查点 {:?} 视频 {:.3}s 音频 {:.3}s",
+            rpt.sar, rpt.sar_unknown, rpt.decoded_at, rpt.video_duration_sec, rpt.audio_duration_sec
+        ),
+        ev,
+    );
+    // R8：中段损坏必须被校验发现（复制一份成片，把中间三分之一的数据清零）
+    {
+        let bad_path = ctx.out.join("中段损坏副本.mp4");
+        let mut data = std::fs::read(&out).map_err(|e| e.to_string())?;
+        let (a, b) = (data.len() / 3, data.len() * 2 / 3);
+        for x in &mut data[a..b] {
+            *x = 0;
+        }
+        std::fs::write(&bad_path, &data).map_err(|e| e.to_string())?;
+        let r2 = vm_media::verify::verify_output(&ctx.tools, &bad_path, &plan)?;
+        let _ = std::fs::remove_file(&bad_path);
+        rep.check(
+            "R8.verify_detects_mid_corruption",
+            !r2.ok,
+            "中段数据损坏的成片不能通过校验",
+            format!("通过={} 问题={:?}", r2.ok, r2.problems.iter().take(2).collect::<Vec<_>>()),
+            ev,
+        );
+    }
     let (bad, first, total) = check_frames(ctx, &plan, &out, &fps)?;
     rep.check(
         "MED-03.every_frame_source",
@@ -410,6 +440,12 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
             format!("{}×{} {} 帧 SAR {} 问题 {:?}", v.width, v.height, v.frames, v.sar, v.problems),
             ev,
         );
+        let _ = std::fs::remove_file(&out);
+        // 基准表要求同质量 5 次：再导出 4 次只计时（含成片校验），结果进 export_timings
+        for k in 2..=5 {
+            let (_, o) = export(ctx, &one, &format!("单片拉伸 {id} {w}x{h} #{k}"))?;
+            let _ = std::fs::remove_file(&o);
+        }
     }
 
     // ---------- 快速改比例（只改码流 SAR，不重编码；只作为显式选项，不替代真实拉伸）
@@ -506,6 +542,64 @@ fn variants(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         format!("SAR {} 比 {:.3}", pr.video.sar, dx / dy),
         ev,
     );
+
+    // R8：原始比例走 Rust 唯一画幅函数（canvas_for）——非方形像素按显示比例放入，不被当成 4:3/16:9 重算
+    {
+        let geo =
+            vm_core::SourceGeometry { width: pr.video.width, height: pr.video.height, sar: pr.video.sar, rotation: pr.video.rotation };
+        let cv = vm_core::canvas::canvas_for(&geo, vm_core::canvas::AspectPreset::Original, Some(1080));
+        let mut p = single_project(ctx, &nsq, "e", Rational::ZERO, Rational::int(2), Fit::Contain, 60)?;
+        p.output.width = cv.width;
+        p.output.height = cv.height;
+        let (plan, out) = export(ctx, &p, "非方形原始比例")?;
+        let v = vm_media::verify::verify_output(&ctx.tools, &out, &plan)?;
+        let (w, h, frames) = decode_gray(&ctx.tools, &out)?;
+        let (dx, dy) = calib::ring_diameters(&frames[20], w, h, (0, 0, w, h));
+        rep.check(
+            "R8.original_nonsquare",
+            cv.width == 1920 && cv.height == 1080 && v.ok && v.sar == "1:1" && ((dx / dy) - 4.0 / 3.0).abs() / (4.0 / 3.0) < 0.02,
+            "1440×1080 SAR 4:3 原始比例 → 1920×1080 方形像素，圆横纵比 1.333",
+            format!("画布 {}×{} SAR {} 比 {:.3} 问题 {:?}", cv.width, cv.height, v.sar, dx / dy, v.problems),
+            ev,
+        );
+    }
+    // R8：16:10 原始比例改高度（720）→ 1152×720；16:9 拉伸同高度 → 1280×720（不互相串）
+    {
+        let s10 = Spec { id: 'k', width: 1680, height: 1050, fps: 60, seconds: 3, bg: (30, 70, 40), audio: true, gop: 60 };
+        let f10 = gen_variant(ctx, &s10, &["-c", "copy"], "w1610", &[])?;
+        let pr10 = probe(&ctx.tools, &f10).map_err(|e| e.to_string())?;
+        let geo = vm_core::SourceGeometry {
+            width: pr10.video.width,
+            height: pr10.video.height,
+            sar: pr10.video.sar,
+            rotation: pr10.video.rotation,
+        };
+        let co = vm_core::canvas::canvas_for(&geo, vm_core::canvas::AspectPreset::Original, Some(720));
+        let cs = vm_core::canvas::canvas_for(&geo, vm_core::canvas::AspectPreset::Wide16x9, Some(720));
+        let mut p = single_project(ctx, &f10, "k", Rational::ZERO, Rational::int(2), Fit::Contain, 30)?;
+        p.output.width = co.width;
+        p.output.height = co.height;
+        let (plan, out) = export(ctx, &p, "16比10原始")?;
+        let v = vm_media::verify::verify_output(&ctx.tools, &out, &plan)?;
+        rep.check(
+            "R8.original_16x10_resized",
+            (co.width, co.height) == (1152, 720) && (cs.width, cs.height) == (1280, 720) && v.ok && v.width == 1152 && v.frames == 60,
+            "16:10 原始比例 720p → 1152×720（30 fps 2 秒 60 帧）；16:9 拉伸 720p → 1280×720",
+            format!(
+                "原始 {}×{} 拉伸 {}×{} 成片 {}×{} {} 帧 标签 {} 问题 {:?}",
+                co.width,
+                co.height,
+                cs.width,
+                cs.height,
+                v.width,
+                v.height,
+                v.frames,
+                vm_core::canvas::aspect_label(geo.dar()),
+                v.problems
+            ),
+            ev,
+        );
+    }
 
     // 晚起声 0.5 秒 + 早结束（音频比视频短 1 秒）
     let late = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (20, 60, 100), audio: true, gop: 60 };

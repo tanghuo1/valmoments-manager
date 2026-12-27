@@ -2,7 +2,7 @@
 //! 修订号 revision 单调递增；调用方带预期修订号，过期返回 StaleRevision，禁止覆盖。
 
 use crate::canvas::Fit;
-use crate::project::{MediaRef, OutputSpec, ProjectError, ProjectV1, Segment};
+use crate::project::{pts_serde, MediaRef, OutputSpec, ProjectError, ProjectV1, Segment};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,12 +31,15 @@ pub enum Edit {
     },
     Split {
         segment_id: String,
+        #[serde(with = "pts_serde")]
         at_pts: i64,
         new_id: String,
     },
     SetRange {
         segment_id: String,
+        #[serde(with = "pts_serde")]
         in_pts: i64,
+        #[serde(with = "pts_serde")]
         out_pts: i64,
     },
     SetFit {
@@ -50,7 +53,9 @@ pub enum Edit {
     Replace {
         segment_id: String,
         media_id: String,
+        #[serde(with = "pts_serde")]
         in_pts: i64,
+        #[serde(with = "pts_serde")]
         out_pts: i64,
     },
     SetOutput {

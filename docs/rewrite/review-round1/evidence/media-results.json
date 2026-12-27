@@ -1,0 +1,39 @@
+{
+  "solo": {
+    "decoded_frames": 600,
+    "cuts": [],
+    "ratio": 1.332,
+    "sar": "1:1",
+    "four_corners": true
+  },
+  "manual": {
+    "decoded_frames": 1800,
+    "cuts": [
+      600,
+      1140
+    ],
+    "ratio": 1.332,
+    "sar": "1:1",
+    "four_corners": true
+  },
+  "template": {
+    "decoded_frames": 1080,
+    "cuts": [
+      360,
+      660
+    ],
+    "ratio": 1.332,
+    "sar": "1:1",
+    "four_corners": true
+  },
+  "modified": {
+    "decoded_frames": 1740,
+    "cuts": [
+      600,
+      1080
+    ],
+    "ratio": 1.332,
+    "sar": "1:1",
+    "four_corners": true
+  }
+}
