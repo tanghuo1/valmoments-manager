@@ -56,7 +56,7 @@ $Expected = New-Object System.Collections.ArrayList   # 本次必须出现的自
 $Started = Get-Date
 $Inject = "$env:VM_VERIFY_INJECT"
 $OnWindows = $IsWindows -or ($PSVersionTable.PSEdition -eq 'Desktop')
-$Exe = if ($OnWindows) { '.exe' } else { '' }
+$ExeSuffix = if ($OnWindows) { '.exe' } else { '' }
 $FfDir = Join-Path $Desktop 'ffmpeg-bin'
 $Target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Desktop 'target' }
 
@@ -126,7 +126,7 @@ function Suite-Preflight {
   foreach ($f in @('Cargo.lock', 'ui/pnpm-lock.yaml')) {
     Add-Case "PRE.lock.$f" ($(if (Test-Path (Join-Path $Desktop $f)) { 'PASS' } else { 'FAIL' })) '锁文件存在' $f '' '' 'environment'
   }
-  $ff = Join-Path $FfDir "ffmpeg$Exe"; $fp = Join-Path $FfDir "ffprobe$Exe"
+  $ff = Join-Path $FfDir "ffmpeg$ExeSuffix"; $fp = Join-Path $FfDir "ffprobe$ExeSuffix"
   if ((Test-Path $ff) -and (Test-Path $fp)) {
     Add-Case 'PRE.ffmpeg' 'PASS' 'desktop/ffmpeg-bin 下有 ffmpeg/ffprobe' (Tool-Version $ff '-version') '' '' 'environment'
   } else {
@@ -195,7 +195,7 @@ $MediaRequired = @('SRC-a', 'SRC-b', 'SRC-c', 'MED-03.audio_frames_pre_encode', 
   'BENCH.query_10k')
 
 function Build-Vmtest {
-  $exe = Join-Path $Target "release/vmtest$Exe"
+  $exe = Join-Path $Target "release/vmtest$ExeSuffix"
   if (-not (Has-Tool 'cargo')) { return $(if (Test-Path $exe) { $exe } else { $null }) }
   $r = Run-Step 'vmtest.build' 'cargo' @('build', '--release', '-p', 'vmtest')
   if ($r.code -ne 0) { Add-Case 'VMTEST.build' 'FAIL' '构建 vmtest' "exit=$($r.code)" (Split-Path $r.log -Leaf); return $null }
@@ -204,7 +204,7 @@ function Build-Vmtest {
 
 function Suite-Media {
   Expect $MediaRequired
-  if (-not (Test-Path (Join-Path $FfDir "ffmpeg$Exe"))) { Block-All $MediaRequired '缺 desktop/ffmpeg-bin（随包媒体工具）'; return }
+  if (-not (Test-Path (Join-Path $FfDir "ffmpeg$ExeSuffix"))) { Block-All $MediaRequired '缺 desktop/ffmpeg-bin（随包媒体工具）'; return }
   $vt = Build-Vmtest
   if (-not $vt) { Block-All $MediaRequired '缺少 vmtest（需要 cargo 构建）'; return }
   $work = Join-Path $Out 'media work 测试'
@@ -259,7 +259,7 @@ function Residue([string]$profileDir) {
   return @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileDir) }).Count
 }
 function Find-AppExe {
-  foreach ($p in @((Join-Path $Target "release/valmoments-studio$Exe"), (Join-Path $Desktop "target/release/valmoments-studio$Exe"))) { if (Test-Path $p) { return $p } }
+  foreach ($p in @((Join-Path $Target "release/valmoments-studio$ExeSuffix"), (Join-Path $Desktop "target/release/valmoments-studio$ExeSuffix"))) { if (Test-Path $p) { return $p } }
   return $null
 }
 
@@ -368,7 +368,7 @@ function Suite-Package {
 
 # ---------------------------------------------------------------- Bench：真实程序 + 校准片，判定交给 vmtest analyze-bench
 function Analyze-Bench([string]$play, [string]$mem, [string]$residue) {
-  $vt = Join-Path $Target "release/vmtest$Exe"
+  $vt = Join-Path $Target "release/vmtest$ExeSuffix"
   if (-not (Test-Path $vt)) { $vt = Build-Vmtest }
   if (-not $vt) { Block-All @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci') '缺少 vmtest'; return }
   $r = Run-Step 'bench.analyze' $vt @('analyze-bench', $play, $mem, $Out, $residue, [string][Environment]::ProcessorCount)
@@ -378,12 +378,12 @@ function Analyze-Bench([string]$play, [string]$mem, [string]$residue) {
 function Suite-Bench {
   Expect @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci')
   $exe = Find-AppExe
-  $vt = Join-Path $Target "release/vmtest$Exe"
+  $vt = Join-Path $Target "release/vmtest$ExeSuffix"
   $miss = @()
   if (-not $OnWindows) { $miss += '非 Windows' }
   if (-not $exe) { $miss += "发布版可执行文件（$Target/release）" }
   if (-not (Test-Path $vt)) { $miss += "vmtest（$vt）" }
-  if (-not (Test-Path (Join-Path $FfDir "ffmpeg$Exe"))) { $miss += '随包 ffmpeg' }
+  if (-not (Test-Path (Join-Path $FfDir "ffmpeg$ExeSuffix"))) { $miss += '随包 ffmpeg' }
   if ($miss.Count) {
     Block-All @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci') ('缺少：' + ($miss -join '、') + '（先运行 -Suite Package 与 -Suite Media）')
   } else {
@@ -419,7 +419,7 @@ function Suite-Bench {
 # 判定自检：对已有输入（或合成的合格输入）运行判定；可注入单一缺陷
 function Suite-BenchAnalyze {
   Expect @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci')
-  $vt = Join-Path $Target "release/vmtest$Exe"
+  $vt = Join-Path $Target "release/vmtest$ExeSuffix"
   if (-not (Test-Path $vt)) { $vt = Build-Vmtest }
   if (-not $vt) { Block-All @('PLAY-01.diag', 'PERF-02.ci', 'PERF-03.ci') '缺少 vmtest'; return }
   $in = $BenchInput
@@ -436,7 +436,7 @@ function Suite-LiveMatch([bool]$recheck) {
   $ids = if ($recheck) { @('MATCH-03') } else { @('MATCH-02.fields', 'MATCH-02.latency', 'MATCH-02.same_match') }
   if (-not $TestProfile) { foreach ($i in $ids) { Add-Case $i 'BLOCKED' '真机新录像自动关联' '未提供 -TestProfile' '' '需要获准的独立测试资料目录与真实录制' 'live' }; return }
   if ($OnWindows -and (Get-Process -Name 'ValMoments' -ErrorAction SilentlyContinue)) { foreach ($i in $ids) { Add-Case $i 'BLOCKED' '旧版已退出' '旧版仍在运行（不会结束它）' '' '请先手动退出旧版' 'live' }; return }
-  $vt = Join-Path $Target "release/vmtest$Exe"
+  $vt = Join-Path $Target "release/vmtest$ExeSuffix"
   if (-not (Test-Path $vt)) { $vt = Build-Vmtest }
   if (-not $vt) { foreach ($i in $ids) { Add-Case $i 'BLOCKED' '取证工具' '缺少 vmtest' '' '' 'live' }; return }
   if ($recheck) {
@@ -517,7 +517,7 @@ $buildCases = @($Cases | Where-Object { $_.id -in @('PKG.build', 'UI.build', 'VM
 $commit = $null; $dirty = $null
 try { $commit = (git -C $Repo rev-parse HEAD 2>$null); $dirty = [bool](git -C $Repo status --porcelain 2>$null) } catch {}
 if (-not $commit -and $env:GITHUB_SHA) { $commit = $env:GITHUB_SHA }
-$envInfo = [ordered]@{ os = [Environment]::OSVersion.VersionString; logical_processors = [Environment]::ProcessorCount; rustc = (Tool-Version 'rustc'); node = (Tool-Version 'node'); ffmpeg = (Tool-Version (Join-Path $FfDir "ffmpeg$Exe") '-version') }
+$envInfo = [ordered]@{ os = [Environment]::OSVersion.VersionString; logical_processors = [Environment]::ProcessorCount; rustc = (Tool-Version 'rustc'); node = (Tool-Version 'node'); ffmpeg = (Tool-Version (Join-Path $FfDir "ffmpeg$ExeSuffix") '-version') }
 if ($OnWindows) {
   try { $envInfo.cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name; $envInfo.gpu = ((Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join '; ') } catch {}
 }
