@@ -10,7 +10,7 @@
 | 本轮受测提交 | `fb021a0db1fb58686d11c7f49e18049ac97e4b7a` |
 | 本轮 CI | [Actions 52522159292](https://github.com/tanghuo1/valmoments-manager/actions/runs/52522159292)，6 个作业（ffmpeg、linux-tests、gate-selftest、windows、compare、ledger）全部成功，重试次数 1 |
 | 中间运行（保留，未作验收） | 52511679435（提交 b1d51ee1：测试全过，证据清单脚本在 Windows 控制台输出中文时报编码错，作业判失败）；52516466823（提交 2c882476：内存回收实验，`cargo fmt` 未通过判失败，实测数据用于第 7 节的撤回决定） |
-| 最终提交 | 见第 12 节（只改 docs：本报告与证据副本，不改代码） |
+| 最终提交 | 本报告所在的 rust-rewrite 最新提交（只改 docs：本报告与证据副本，不改代码；代码与受测提交 fb021a0d 相同） |
 | 安装包 | CI 产物 `studio-windows` → `dist/ValMoments_Studio_0.1.0_x64-setup.exe`，8,034,198 字节（7.66 MiB），SHA-256 `5f641a34e5f9ca5eb36ace1d324cafce55d44225744ea0f97f4d9a2fdb92899a` |
 | `main` | 仍是 v0.26（`ee1f634`），未改动 |
 
