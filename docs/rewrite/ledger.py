@@ -280,11 +280,13 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
         elif scen == '三段手动集锦' and new:
             v = tm('手动 30 秒')
             if v:
-                val, n, src, verdict = f'{v[0]} ms', len(v), 'media-cases.json', f'样本不足（{len(v)}/{want}）' if len(v) < int(want or 1) else '已记录'
+                val, n, src = f'中位数 {statistics.median(v):.0f} ms（{len(v)} 次：{"/".join(str(x) for x in v)}）', len(v), 'media-cases.json'
+                verdict = f'样本不足（{len(v)}/{want}）' if len(v) < int(want or 1) else '样本足够（无旧版同机对照，不能判 105%）'
         elif scen == '模板集锦' and new:
             v = tm('击杀速剪 18 秒')
             if v:
-                val, n, src, verdict = f'{v[0]} ms', len(v), 'media-cases.json', f'样本不足（{len(v)}/{want}）' if len(v) < int(want or 1) else '已记录'
+                val, n, src = f'中位数 {statistics.median(v):.0f} ms（{len(v)} 次：{"/".join(str(x) for x in v)}）', len(v), 'media-cases.json'
+                verdict = f'样本不足（{len(v)}/{want}）' if len(v) < int(want or 1) else '样本足够（无旧版同机对照，不能判 105%）'
         elif scen == '进程退出' and new:
             a, s, src = case_val('PERF-03.exit_residue_ci')
             if a:

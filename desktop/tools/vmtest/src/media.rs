@@ -227,6 +227,11 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     );
     let _ = std::fs::remove_file(ctx.out.join("manual-pre.wav"));
     let (plan, out) = export(ctx, &p, "手动 30 秒")?;
+    // 性能表建议同质量 5 次：再导出 4 次只计时（含成片校验），结果进 export_timings
+    for _k in 2..=5 {
+        let (_, o) = export(ctx, &p, "手动 30 秒")?;
+        let _ = std::fs::remove_file(&o);
+    }
     let rpt = vm_media::verify::verify_output(&ctx.tools, &out, &plan)?;
     rep.check(
         "MED-03.output_stream",
@@ -403,6 +408,10 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         .collect();
     let d = vm_core::template::draft(t, &cands, None, "tpl", p.output.clone());
     let (plan18, out18) = export(ctx, &d.project, "击杀速剪 18 秒")?;
+    for _k in 2..=5 {
+        let (_, o) = export(ctx, &d.project, "击杀速剪 18 秒")?;
+        let _ = std::fs::remove_file(&o);
+    }
     let (bad, first, total) = check_frames(ctx, &plan18, &out18, &fps)?;
     rep.check(
         "MED-04.template_18s",

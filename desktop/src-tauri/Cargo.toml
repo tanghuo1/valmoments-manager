@@ -21,6 +21,11 @@ tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 notify = { version = "7", default-features = false }
 
+[target.'cfg(windows)'.dependencies]
+# 与 wry 使用的版本一致（不新增依赖，只是直接引用），用于后台时降低 WebView2 内存目标
+webview2-com = "0.39"
+windows = "0.62"
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

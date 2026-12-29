@@ -19,6 +19,10 @@ def sha256(p):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:  # noqa: BLE001
+        pass
     root, commit, run_id, attempt, platform, job = sys.argv[1:7]
     if len(commit) != 40:
         sys.exit('提交号必须是完整的 40 位')

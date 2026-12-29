@@ -44,19 +44,34 @@ for ($i = 0; $i -lt $Runs; $i++) {
   $starts += $ms
   if ($i -lt $Runs - 1) { $null = $p.CloseMainWindow(); Start-Sleep 4; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }; Get-Process -Name $exeName -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 }
-Start-Sleep -Seconds 15
-$samples = @()
-for ($t = 0; $t -le $IdleSeconds; $t++) {
-  $ids = Group-Ids $p.Id
-  $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess }
-  $cpu = 0.0
-  foreach ($id in $ids) { $q = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($q) { $cpu += $q.TotalProcessorTime.TotalSeconds } }
-  $samples += [pscustomobject]@{ t = $t; procs = $ids.Count; ws_private = ($perf | Measure-Object WorkingSetPrivate -Sum).Sum; cpu_s = $cpu }
-  Start-Sleep -Seconds 1
+function Sample-Window([int]$secs) {
+  $out = @()
+  for ($t = 0; $t -le $secs; $t++) {
+    $ids = Group-Ids $p.Id
+    $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess }
+    $cpu = 0.0
+    foreach ($id in $ids) { $q = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($q) { $cpu += $q.TotalProcessorTime.TotalSeconds } }
+    $out += [pscustomobject]@{ t = $t; procs = $ids.Count; ws_private = ($perf | Measure-Object WorkingSetPrivate -Sum).Sum; cpu_s = $cpu }
+    Start-Sleep -Seconds 1
+  }
+  return $out
 }
+Start-Sleep -Seconds 15
+# 前台空闲：窗口可见
+$samples = Sample-Window $IdleSeconds
 $cpuPct = 100.0 * ($samples[-1].cpu_s - $samples[0].cpu_s) / [math]::Max(1, $IdleSeconds) / $lp
 $avg = ($samples | Measure-Object ws_private -Average).Average / 1MB
 $peak = ($samples | Measure-Object ws_private -Maximum).Maximum / 1MB
+# 后台空闲：最小化主窗口（模拟玩家切回游戏），10 秒后再采样同样时长
+Add-Type -Namespace VmPerf -Name U32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);' -ErrorAction SilentlyContinue
+$p.Refresh()
+$null = [VmPerf.U32]::ShowWindow($p.MainWindowHandle, 6)
+Start-Sleep -Seconds 10
+$bg = Sample-Window $IdleSeconds
+$bgCpu = 100.0 * ($bg[-1].cpu_s - $bg[0].cpu_s) / [math]::Max(1, $IdleSeconds) / $lp
+$bgAvg = ($bg | Measure-Object ws_private -Average).Average / 1MB
+$null = [VmPerf.U32]::ShowWindow($p.MainWindowHandle, 9)
+Start-Sleep -Seconds 2
 $null = $p.CloseMainWindow(); Start-Sleep 6; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 Start-Sleep 10
 $left = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue).Count
@@ -65,9 +80,10 @@ $res = [ordered]@{
   label = $Label; exe = $Exe; runs = $Runs; window_ms = $starts; idle_seconds = $IdleSeconds
   idle_cpu_pct = [math]::Round($cpuPct, 3); idle_ws_private_avg_mib = [math]::Round($avg, 1); idle_ws_private_peak_mib = [math]::Round($peak, 1)
   max_procs = ($samples | Measure-Object procs -Maximum).Maximum; residue_after_10s = $left
+  bg_cpu_pct = [math]::Round($bgCpu, 3); bg_ws_private_avg_mib = [math]::Round($bgAvg, 1); trim_disabled = [bool]$env:VM_NO_MEM_TRIM
   logical_processors = $lp; os = [Environment]::OSVersion.VersionString; cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
-  note = '窗口出现时间 = 进程启动到主窗口句柄出现（不等于首屏可交互）；空闲 = 启动后 15 秒再采样'
-  samples = $samples
+  note = '窗口出现时间 = 进程启动到主窗口句柄出现（不等于首屏可交互）；空闲 = 启动后 15 秒再采样；后台 = 最小化 10 秒后再采样'
+  samples = $samples; bg_samples = $bg
 }
 $res | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 (Join-Path $Out "perf-$Label.json")
-Write-Host ("{0}: 窗口 {1} ms | CPU {2}% | 私有工作集 平均 {3} MiB 峰值 {4} MiB | 进程 {5} | 退出残留 {6}" -f $Label, ($starts -join '/'), $res.idle_cpu_pct, $res.idle_ws_private_avg_mib, $res.idle_ws_private_peak_mib, $res.max_procs, $left)
+Write-Host ("{0}: 窗口 {1} ms | CPU {2}% | 私有工作集 平均 {3} MiB 峰值 {4} MiB | 后台 {7} MiB / CPU {8}% | 进程 {5} | 退出残留 {6}" -f $Label, ($starts -join '/'), $res.idle_cpu_pct, $res.idle_ws_private_avg_mib, $res.idle_ws_private_peak_mib, $res.max_procs, $left, $res.bg_ws_private_avg_mib, $res.bg_cpu_pct)
