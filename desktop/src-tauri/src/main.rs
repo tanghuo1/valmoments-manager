@@ -1,7 +1,6 @@
 // 发布版不弹控制台窗口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod memtrim;
 mod background;
 mod commands;
 mod media_proto;
@@ -63,7 +62,6 @@ fn main() {
         })
         .setup(move |app| {
             let t0 = std::time::Instant::now();
-            memtrim::install(app);
             let paths = resolve_paths(app);
             for d in [&paths.data, &paths.cache, &paths.logs] {
                 let _ = std::fs::create_dir_all(d);

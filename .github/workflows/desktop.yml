@@ -217,12 +217,6 @@ jobs:
           $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
           New-Item -ItemType Directory -Force C:\vmprofile | Out-Null
           ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label new -Out cmp -Runs 3 -IdleSeconds 60 -ProfileDir C:\vmprofile
-      - name: 新版采样（关闭后台内存回收，同条件对照）
-        env:
-          VM_NO_MEM_TRIM: '1'
-        run: |
-          $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
-          ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label new-notrim -Out cmp -Runs 3 -IdleSeconds 60 -ProfileDir C:\vmprofile
       - name: 证据清单
         if: always()
         run: python docs/rewrite/tools/evidence_manifest.py cmp "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" windows compare
