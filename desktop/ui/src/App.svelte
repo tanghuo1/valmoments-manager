@@ -61,7 +61,7 @@
           label: '打开草稿',
           run: async () => {
             if (!(await settleProject('打开草稿'))) return;
-            app.project = await api.openAutosave(r.id).catch((e) => (app.toast(hint(e), 'error'), app.project));
+            app.project = await (r.pending && r.key ? api.reopenPending(r.key) : api.openAutosave(r.id)).catch((e) => (app.toast(hint(e), 'error'), app.project));
             app.page = 'workbench';
           },
         });

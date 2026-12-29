@@ -15,7 +15,9 @@
 
   let player = $state<Player>();
   let snap = $state.raw<PlayerSnapshot>(IDLE);
-  /** 当前显示（也是当前选中）的片段 ID：选中段与画面始终是同一段，I/O 与拆分只作用于它 */
+  /** 选中的片段（属性、Delete、I/O 的对象）。与正在显示的片段分开：离线段可以被选中但不能播放 */
+  let selectedId = $state<string | null>(null);
+  /** 画面正在显示的片段；只有可播放的选中段才会显示，I/O 与拆分要求两者一致 */
   let shownId = $state<string | null>(null);
   /** 选择代数：任何选中变化都 +1，等待中的帧定位结果据此丢弃 */
   let selGen = 0;
@@ -39,11 +41,20 @@
   });
   const total = $derived(pv?.total_sec ?? 0);
   const playIdx = $derived(proj && shownId ? proj.timeline.findIndex((s) => s.id === shownId) : -1);
-  const sel = $derived(playIdx >= 0 ? shownId : null);
-  const selSeg = $derived(proj?.timeline.find((s) => s.id === sel) ?? null);
-  /** 画面确实是选中段的素材（同一素材 ID、同一媒体版本、会话已就绪） */
+  const selSeg = $derived(proj && selectedId ? (proj.timeline.find((s) => s.id === selectedId) ?? null) : null);
+  const sel = $derived(selSeg?.id ?? null);
+  function unplayable(s: Segment): string | null {
+    const m = media(s);
+    if (!m) return '素材缺失';
+    if (pv?.offline.includes(m.id)) return '素材离线';
+    if (pv?.changed.includes(m.id)) return '素材已被替换或内容已更新';
+    if (!m.clip_id) return '素材不在素材库里';
+    return null;
+  }
+  const selBlocked = $derived(selSeg ? unplayable(selSeg) : null);
+  /** 画面确实是选中段的素材（同一片段、同一素材 ID、同一媒体版本、会话已就绪） */
   const inSync = $derived.by(() => {
-    if (!selSeg || !snap.info) return false;
+    if (!selSeg || selBlocked || shownId !== selSeg.id || !snap.info) return false;
     const m = media(selSeg);
     return !!m && m.clip_id === snap.info.clip_id && (m.media_version == null || m.media_version === snap.info.media_version);
   });
@@ -53,11 +64,32 @@
     const off = player.on((st) => (snap = st));
     return () => off();
   });
-  // 片段被移除（撤销、删除、替换后 ID 变化）→ 停播，避免画面停在已不存在的片段上
+  // 片段被移除（撤销、删除、替换后 ID 变化）→ 停播并清除选择，避免对已不存在的片段操作
   $effect(() => {
     if (shownId && proj && !proj.timeline.some((s) => s.id === shownId)) {
       untrack(() => { shownId = null; selGen++; player?.suspend(); });
     }
+    if (selectedId && proj && !proj.timeline.some((s) => s.id === selectedId)) {
+      untrack(() => { selectedId = null; selGen++; });
+    }
+  });
+  // 换了工程：选择与画面都清空
+  let lastPid: string | undefined;
+  $effect(() => {
+    const id = pv?.id;
+    if (id !== lastPid) {
+      lastPid = id;
+      untrack(() => { selectedId = null; shownId = null; selGen++; player?.suspend(); });
+    }
+  });
+  // 选中段变得可播放（重新连接成功）→ 立即显示它；变得不可播放 → 停播
+  $effect(() => {
+    const s = selSeg, b = selBlocked;
+    untrack(() => {
+      if (!s) return;
+      if (b && shownId === s.id) { shownId = null; selGen++; player?.suspend(); }
+      else if (!b && shownId !== s.id && proj) { const i = proj.timeline.findIndex((x) => x.id === s.id); if (i >= 0) void show(i, 0, false); }
+    });
   });
 
   async function edit(e: Record<string, unknown>) {
@@ -97,11 +129,24 @@
     if (typeof f !== 'string') return;
     if (!(await settleProject('打开其他工程'))) return;
     const v = await api.openProject(f).catch((e) => (app.toast(hint(e), 'error'), null));
-    if (v) { app.project = v; shownId = null; selGen++; player?.suspend(); }
+    if (v) { app.project = v; selectedId = null; shownId = null; selGen++; player?.suspend(); }
   }
   async function recovery(action: 'restore' | 'discard' | 'later') {
     if (!pv) return;
+    if (action === 'discard' && !(await app.confirm({ title: '保留原版', body: '将删除这份较新的草稿，工程文件保持不变。此操作不能撤销。', ok: '删除草稿' }))) return;
     app.project = await api.resolveRecovery(pv.id, action).catch((e) => (app.toast(hint(e), 'error'), pv));
+    void loadPending();
+  }
+  /** 待恢复的草稿（「稍后处理」后仍可在这里再次进入） */
+  let pending = $state<import('../lib/types').Recoverable[]>([]);
+  async function loadPending() {
+    pending = await api.listRecoverable().catch(() => []);
+  }
+  $effect(() => { void pv?.id; untrack(() => void loadPending()); });
+  async function enterPending(r: import('../lib/types').Recoverable) {
+    if (pv && r.id !== pv.id && !(await settleProject('打开草稿'))) return;
+    const v = await (r.pending && r.key ? api.reopenPending(r.key) : api.openAutosave(r.id)).catch((e) => (app.toast(hint(e), 'error'), null));
+    if (v) app.project = v;
   }
 
   // ---------------- 预览：按片段顺序连续播放；每段到排他出点即停或接下一段
@@ -112,18 +157,38 @@
     if (stopTimeline != null && starts[i] + segSec(s) > stopTimeline) end = ptsToSec(s.in_pts, m.time_base, m.start_pts) + (stopTimeline - starts[i]);
     return end;
   }
-  /** 显示第 i 段（选中即显示）：play=false 时停在 offset 处 */
+  /** 选择第 i 段：先更新选择、作废等待中的帧定位、停掉旧画面，再看能不能播放 */
+  function select(i: number) {
+    const s = proj?.timeline[i];
+    if (!s) return;
+    if (selectedId === s.id && (shownId === s.id || unplayable(s))) return;
+    selectedId = s.id;
+    selGen++;
+    stopTimeline = null;
+    if (unplayable(s)) {
+      if (shownId) { shownId = null; player?.suspend(); }
+      return;
+    }
+    void show(i, 0, false);
+  }
+  /** 显示第 i 段（同时选中它）：play=false 时停在 offset 处。不可播放的段只选中、不显示 */
   async function show(i: number, offset = 0, play = false) {
     const s = proj?.timeline[i];
     if (!s) return;
     const m = media(s)!;
-    if (!m.clip_id) return app.toast('素材缺少库内 ID，无法预览', 'error');
-    if (pv?.offline.includes(m.id) || pv?.changed.includes(m.id)) return app.toast('这段素材离线或已被替换，先重新连接', 'error');
+    selectedId = s.id;
+    const why = unplayable(s);
+    if (why) {
+      selGen++;
+      if (shownId) { shownId = null; player?.suspend(); }
+      if (play) app.toast(`${why}，先重新连接`, 'error');
+      return;
+    }
     shownId = s.id;
     selGen++;
     const at = ptsToSec(s.in_pts, m.time_base, m.start_pts) + offset;
-    const ok = await player?.open(m.clip_id, { play, at });
-    if (!ok || shownId !== s.id) return;
+    const ok = await player?.open(m.clip_id!, { play, at });
+    if (!ok || shownId !== s.id || selectedId !== s.id) return;
     player!.setEnd(segEnd(i), () => onSegEnd(s.id));
   }
   function onSegEnd(id: string) {
@@ -141,7 +206,10 @@
     void show(i, offset, true);
   }
   function togglePlay() {
-    if (playIdx < 0) return playFrom(0);
+    if (playIdx < 0) {
+      const i = selSeg ? proj!.timeline.indexOf(selSeg) : 0;
+      return playFrom(Math.max(0, i));
+    }
     if (snap.state === 'ended') return playFrom(playIdx); // 播完再按播放：从该段开头重播
     if (!snap.info) return;
     if (snap.state === 'playing') player?.pause();
@@ -193,7 +261,7 @@
     const token = { gen: selGen, seg: s.id, rev: pv.revision, clip: m.clip_id };
     const fr = await player?.markAt();
     // 等待期间选中段、工程修订或会话变化 → 丢弃；结果必须来自该段的素材
-    if (!fr || token.gen !== selGen || shownId !== token.seg || app.project?.revision !== token.rev || fr.clip_id !== token.clip) return;
+    if (!fr || token.gen !== selGen || shownId !== token.seg || selectedId !== token.seg || app.project?.revision !== token.rev || fr.clip_id !== token.clip) return;
     const cur = app.project.project.timeline.find((x) => x.id === token.seg);
     if (!cur) return;
     const ip = which === 'in' ? fr.start_pts : String(cur.in_pts);
@@ -218,18 +286,18 @@
     const s = selSeg;
     const c = app.previewClip;
     if (!s || !c || !pv) return app.toast('先在素材库预览要替换成的片段', 'info');
-    // 先把素材加进工程，再替换（两步合成一次撤销由后端 Batch 完成）
+    if (busy) return;
+    // 一次后端编辑：校验一次修订号、原子替换、一条撤销记录；失败时工程保持原样
     const r = app.ranges[c.id];
-    const tmp = await api.addToProject(pv.id, pv.revision, [{ clip_id: c.id, in_pts: r?.in, out_pts: r?.out }]).catch((e) => (app.toast(hint(e), 'error'), null));
-    if (!tmp) return;
-    const added = tmp.project.timeline[tmp.project.timeline.length - 1];
-    app.project = await api.applyEdit(tmp.id, tmp.revision, {
-      op: 'batch',
-      edits: [
-        { op: 'replace', segment_id: s.id, media_id: added.media_id, in_pts: String(added.in_pts), out_pts: String(added.out_pts) },
-        { op: 'remove', segment_id: added.id },
-      ],
-    }).catch((e) => (app.toast(hint(e), 'error'), tmp));
+    busy = true;
+    try {
+      app.project = await api.replaceSegment(pv.id, pv.revision, s.id, { clip_id: c.id, in_pts: r?.in, out_pts: r?.out });
+    } catch (e: any) {
+      if (e?.code === 'STALE_REVISION') app.project = await api.getProject(pv.id).catch(() => pv);
+      app.toast(hint(e), 'error');
+    } finally {
+      busy = false;
+    }
     if (shownId === s.id) { selGen++; player?.suspend(); shownId = null; }
   }
   async function reconnect(mediaId: string) {
@@ -244,17 +312,36 @@
       } else app.toast(hint(e), 'error');
     }
   }
+  /** 从时间线移除当前选中的片段（只影响这份工程，不删本地文件）。没有合法对象就不发命令 */
+  function removeSelected() {
+    const s = selSeg;
+    if (!s || !pv || s.locked) return;
+    if (!pv.project.timeline.some((x) => x.id === s.id)) return;
+    void edit({ op: 'remove', segment_id: s.id });
+  }
+  function moveSel(d: number) {
+    if (!proj?.timeline.length) return;
+    const cur = selSeg ? proj.timeline.indexOf(selSeg) : -1;
+    const i = Math.min(proj.timeline.length - 1, Math.max(0, cur < 0 ? 0 : cur + d));
+    select(i);
+    (document.querySelectorAll('.segs .seg')[i] as HTMLElement | undefined)?.focus();
+  }
   export function key(e: KeyboardEvent): boolean {
-    if ((e.target as HTMLElement).closest('input,select,textarea')) return false;
+    const t = e.target as HTMLElement;
+    // 文本框、下拉框、弹窗里的按键交给控件
+    if (t.closest('input,select,textarea,[contenteditable],[role=dialog],[role=alertdialog],dialog')) return false;
+    if (document.querySelector('[role=dialog],[role=alertdialog],dialog[open]')) return false;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); void (e.shiftKey ? redo() : undo()); return true; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); void redo(); return true; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save(); return true; }
-    if (e.key === 'Delete' && sel && !selSeg?.locked) { e.preventDefault(); void edit({ op: 'remove', segment_id: sel }); return true; } // 只移除工程片段
+    if (e.key === 'Delete') { e.preventDefault(); removeSelected(); return true; } // 只从时间线移除，原片不变
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(1); return true; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(-1); return true; }
     if (e.key === ' ') { e.preventDefault(); togglePlay(); return true; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); void player?.step('next'); return true; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); void player?.step('prev'); return true; }
-    if (e.key.toLowerCase() === 'i' && !selSeg?.locked) { void markIO('in'); return true; }
-    if (e.key.toLowerCase() === 'o' && !selSeg?.locked) { void markIO('out'); return true; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); if (inSync) void player?.step('next'); return true; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); if (inSync) void player?.step('prev'); return true; }
+    if (e.key.toLowerCase() === 'i' && !selSeg?.locked && inSync) { void markIO('in'); return true; }
+    if (e.key.toLowerCase() === 'o' && !selSeg?.locked && inSync) { void markIO('out'); return true; }
     return false;
   }
   const canvasAspect = $derived<[number, number]>(proj ? [proj.output.width, proj.output.height] : [16, 9]);
@@ -265,6 +352,12 @@
     <h2>还没有打开的工程</h2>
     <p class="dim">在素材库勾选几段片段后点「制作集锦」，或打开已保存的工程。</p>
     <div class="row"><button class="primary" onclick={() => (app.page = 'library')}>去素材库</button><button onclick={openFile}>打开工程…</button></div>
+    {#if pending.length}
+      <h3>待恢复的草稿</h3>
+      {#each pending as r (r.key ?? r.id)}
+        <div class="row pend"><span class="grow ellipsis">{r.name ?? '集锦'}（{r.segments} 段）{r.readable === false ? ' · 无法读取' : ''}</span><button disabled={r.readable === false} onclick={() => enterPending(r)}>打开</button></div>
+      {/each}
+    {/if}
   </div>
 {:else}
   <div class="wb" class:narrow={app.narrow === 'narrow'}>
@@ -278,6 +371,12 @@
       </div>
       <button disabled={!app.basket.length || pv.read_only} onclick={addBasket}><Icon name="plus" />加到时间线末尾</button>
       <button class="quiet" onclick={openFile}>打开工程…</button>
+      {#if pending.length}
+        <h3>待恢复的草稿</h3>
+        {#each pending as r (r.key ?? r.id)}
+          <button class="quiet pend" disabled={r.readable === false} onclick={() => enterPending(r)}>{r.name ?? '集锦'}（{r.segments} 段）{r.readable === false ? ' · 无法读取' : ''}</button>
+        {/each}
+      {/if}
     </section>
     <section class="center panel col" aria-label="成片预览" tabindex="-1">
       <div class="row spread">
@@ -291,8 +390,12 @@
         </div>
       </div>
       {#if pv.recovery}
-        <div class="warn small row wrap">发现比工程文件更新的自动保存草稿（{pv.recovery.segments} 段）。
-          <button onclick={() => recovery('restore')}>恢复草稿</button><button onclick={() => recovery('discard')}>保留原版</button><button class="quiet" onclick={() => recovery('later')}>稍后处理</button></div>
+        {#if pv.recovery.error}
+          <div class="err small row wrap">{pv.recovery.error}<button class="quiet" onclick={() => recovery('later')}>知道了</button></div>
+        {:else}
+          <div class="warn small row wrap">发现比工程文件更新的自动保存草稿（{pv.recovery.segments} 段），已另存在安全位置。
+            <button onclick={() => recovery('restore')}>恢复草稿</button><button onclick={() => recovery('discard')}>保留原版</button><button class="quiet" onclick={() => recovery('later')}>稍后处理</button></div>
+        {/if}
       {/if}
       {#if pv.autosave_error}<div class="err small">{pv.autosave_error}。请尽快手动保存。</div>{/if}
       <Preview bind:player aspect={canvasAspect} fit={proj.timeline[playIdx]?.fit ?? 'stretch'} overlay={playIdx < 0 ? '点时间线或「播放」预览成片' : snap.state === 'error' ? (snap.error ?? '播放失败') : ''} />
@@ -316,7 +419,8 @@
           <button disabled={selSeg.locked || !inSync} onclick={() => markIO('in')}>I 设首帧</button>
           <button disabled={selSeg.locked || !inSync} onclick={() => markIO('out')}>O 设末帧</button>
         </div>
-        {#if !inSync}<p class="dim small">正在把画面切到这一段…</p>{/if}
+        {#if selBlocked}<p class="warn small">{selBlocked}：位置和时长已保留，重新连接后才能预览、调整和导出。</p>
+        {:else if !inSync}<p class="dim small">正在把画面切到这一段…</p>{/if}
         <label class="col">画幅
           <select disabled={selSeg.locked} value={selSeg.fit} onchange={(e) => edit({ op: 'set_fit', segment_id: selSeg!.id, fit: (e.target as HTMLSelectElement).value })}>
             <option value="stretch">游戏拉伸（填满）</option><option value="contain">等比（补黑边）</option><option value="cover">等比裁切</option>
@@ -325,11 +429,11 @@
         <div class="row wrap">
           <button onclick={() => edit({ op: 'set_locked', segment_id: selSeg!.id, locked: !selSeg!.locked })}><Icon name={selSeg.locked ? 'unlock' : 'lock'} />{selSeg.locked ? '解锁' : '锁定'}</button>
           <button disabled={selSeg.locked || !inSync} onclick={split}><Icon name="split" />在播放头拆分</button>
-          <button disabled={selSeg.locked} onclick={replaceWithPreview}>替换为预览片段</button>
-          <button disabled={selSeg.locked} onclick={() => edit({ op: 'remove', segment_id: selSeg!.id })}><Icon name="trash" />移出工程</button>
+          <button disabled={selSeg.locked || busy} onclick={replaceWithPreview}>替换为预览片段</button>
+          <button disabled={selSeg.locked} onclick={removeSelected}><Icon name="trash" />从时间线移除</button>
           {#if pv.offline.includes(m.id) || pv.changed.includes(m.id)}<button class="primary" onclick={() => reconnect(m.id)}>重新连接…</button>{/if}
         </div>
-        <p class="dim small">移出工程只影响这份工程，原片不变。</p>
+        <p class="dim small">从时间线移除只影响这份工程，不删除本地文件。</p>
       {:else}
         <p class="dim">在时间线上选择一个片段。</p>
       {/if}
@@ -339,14 +443,14 @@
     <div class="ruler" role="presentation" onclick={(e) => seekTimeline(e, e.currentTarget as HTMLElement)}>
       <div class="playhead" style="left:{total ? (head / total) * 100 : 0}%"></div>
     </div>
-    <div class="segs row" role="list">
+    <div class="segs row" role="listbox" aria-label="时间线片段">
       {#each proj.timeline as s, i (s.id)}
         {@const m = media(s)}
-        <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="listitem" tabindex="0"
+        <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="option" aria-selected={sel === s.id} tabindex="0"
           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
           ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
-          onclick={() => { if (shownId !== s.id) void show(i, 0, false); }} ondblclick={() => playFrom(i)} onkeydown={(e) => e.key === 'Enter' && playFrom(i)}
-          aria-label="第 {i + 1} 段，{segSec(s).toFixed(1)} 秒{s.locked ? '，已锁定' : ''}">
+          onclick={() => select(i)} ondblclick={() => playFrom(i)} onkeydown={(e) => e.key === 'Enter' && playFrom(i)}
+          aria-label="第 {i + 1} 段，{segSec(s).toFixed(1)} 秒{s.locked ? '，已锁定' : ''}{unplayable(s) ? '，' + unplayable(s) : ''}">
           <div class="segtop row"><b>{i + 1}</b><span class="ellipsis">{m?.path.split(/[\\/]/).pop()}</span>{#if s.locked}<Icon name="lock" size={12} />{/if}<span class="grow"></span><span class="mono">{segSec(s).toFixed(1)}s</span></div>
           {#if m?.clip_id}<Waveform clipId={m.clip_id} inPts={String(s.in_pts)} outPts={String(s.out_pts)} />{/if}
           {#if i > 0}<button class="seam quiet" title="接缝预览（前后各 1 秒）" aria-label="接缝预览" onclick={(e) => { e.stopPropagation(); seam(i); }}>⇆</button>{/if}
@@ -364,6 +468,7 @@
   .mat img { width: 64px; height: 36px; object-fit: cover; border-radius: 4px; background: #000; }
   .small { font-size: 12px; }
   .props p { margin: 0; }
+  .pend { justify-content: flex-start; text-align: left; }
   .track { margin: 10px; padding: 8px; flex: none; }
   .ruler { position: relative; height: 14px; background: var(--hover); border-radius: 4px; cursor: pointer; margin-bottom: 6px; }
   .playhead { position: absolute; top: -2px; bottom: -88px; width: 2px; background: var(--accent); z-index: 2; pointer-events: none; }

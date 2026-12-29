@@ -170,6 +170,7 @@ pub fn watch(profile: &Path, out: &Path, timeout_min: u64, rep: &mut Report) -> 
                 evidence: "livematch.json".into(),
                 reason: "需要真实游戏录制；不使用预置清单代替".into(),
                 kind: "live".into(),
+                metrics: None,
             });
         }
         return res;
@@ -218,6 +219,7 @@ pub fn recheck(profile: &Path, out: &Path, rep: &mut Report) {
             evidence: String::new(),
             reason: "先完成 MATCH-02".into(),
             kind: "live".into(),
+            metrics: None,
         });
         return;
     }

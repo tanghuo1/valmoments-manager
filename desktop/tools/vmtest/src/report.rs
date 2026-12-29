@@ -12,6 +12,9 @@ pub struct Case {
     pub evidence: String,
     pub reason: String,
     pub kind: String,
+    /// 结构化次数（计划、收到、成功、失败、缺失），台账据此填次数，不从文字里猜
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metrics: Option<serde_json::Value>,
 }
 
 #[derive(Default)]
@@ -31,6 +34,7 @@ impl Report {
             evidence: evidence.into(),
             reason: String::new(),
             kind: "automated".into(),
+            metrics: None,
         });
         ok
     }
@@ -47,6 +51,11 @@ impl Report {
         self.cases.last_mut().unwrap().kind = kind.into();
         r
     }
+    pub fn set_metrics(&mut self, m: serde_json::Value) {
+        if let Some(c) = self.cases.last_mut() {
+            c.metrics = Some(m);
+        }
+    }
     pub fn blocked(&mut self, id: &str, reason: &str) {
         println!("[BLOCKED] {id}: {reason}");
         self.cases.push(Case {
@@ -57,6 +66,7 @@ impl Report {
             evidence: String::new(),
             reason: reason.into(),
             kind: "environment".into(),
+            metrics: None,
         });
     }
     pub fn failed(&self) -> usize {

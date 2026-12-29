@@ -49,7 +49,12 @@ function mockInit(fmt) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
-    offline: [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, can_undo: p.revision > 1, can_redo: false, read_only: false });
+    offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null,
+    can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: false });
+  // 模拟后端的撤销栈：每次成功编辑记录一份快照（与 Rust EditSession 一致：一次编辑 = 一条记录）
+  const snap = (p) => JSON.parse(JSON.stringify(p.project));
+  const commit = (p) => { p.hist = p.hist ?? []; p.fut = []; p.hist.push(snap(p)); };
+  let pcount = 0;
   function mediaOf(cid, mid) { const c = CLIPS[cid]; return { id: mid, clip_id: cid, path: 'D:/测试/' + c.file_name, time_base: c.tb, fps: [60, 1], duration_pts: c.dur, start_pts: 0, width: c.w, height: c.h, sar: [1, 1], rotation: 0, media_version: 1 }; }
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
@@ -63,7 +68,9 @@ function mockInit(fmt) {
       if (cmd === 'plugin:event|listen') { window.__handlers[args.event] = cbs[args.handler]; return ++cbid; }
       if (cmd === 'bootstrap') return { prefs: M.prefs ?? {}, version: '0.2', sources: [{ id: 's', kind: 'clip_dir' }], index_version: 1, clip_count: 3, unfinished_jobs: [], templates: [], suggested_dirs: [], tools_ok: true };
       if (cmd === 'search_clips') { const items = M.order.map((k, i) => summary(CLIPS[k], i)); return { items, total: items.length, counts: { all: items.length }, hidden_selected: 0, next_offset: null, index_version: 1, seq: args.query.seq }; }
-      if (cmd === 'list_jobs' || cmd === 'list_projects' || cmd === 'list_recoverable') return [];
+      if (cmd === 'list_recoverable') return M.pendingList ?? [];
+      if (cmd === 'reopen_pending') { const p = Object.values(projects)[0]; p.recovery = { key: args.key, error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3 }; return view(p); }
+      if (cmd === 'list_jobs' || cmd === 'list_projects') return [];
       if (cmd === 'open_clip') {
         const c = CLIPS[args.clipId];
         const d = M.delay[args.clipId]; if (d) { M.delay[args.clipId] = d.slice(1); if (d[0]) await sleep(d[0]); }
@@ -83,20 +90,62 @@ function mockInit(fmt) {
         args.req.items.forEach((it, i) => { const m = mediaOf(it.clip_id, 'm' + (i + 1)); media.push(m);
           timeline.push({ id: 's' + (i + 1), media_id: m.id, in_pts: it.in_pts ?? 0, out_pts: it.out_pts ?? m.duration_pts, fit: 'stretch', speed: [1, 1], locked: false, transition: 'cut' }); });
         if (M.projectOverride) { const o = M.projectOverride(media, timeline); media.splice(0, media.length, ...o.media); timeline.splice(0, timeline.length, ...o.timeline); }
-        const p = { id: 'p1', revision: 1, dirty: true, path: null, project: { version: 1, id: 'p1', name: '测试工程', media, timeline, output: { width: 1280, height: 720, fps: [60, 1] } } };
+        const pid = 'p' + (++pcount);
+        const p = { id: pid, revision: 1, dirty: !M.cleanProjects, path: null, hist: [], fut: [], project: { version: 1, id: pid, name: '测试工程 ' + pcount, media, timeline, output: { width: 1280, height: 720, fps: [60, 1] } } };
         if (M.recovery) p.recovery = M.recovery;
-        projects.p1 = p; return view(p);
+        if (M.offlineIdx) p.offline = M.offlineIdx.map((i) => media[i].id);
+        if (M.changedIdx) p.changed = M.changedIdx.map((i) => media[i].id);
+        projects[pid] = p; return view(p);
       }
       if (cmd === 'resolve_recovery') { const p = projects[args.id]; p.recovery = null; if (args.action === 'restore') { p.dirty = true; p.revision++; } return view(p); }
       if (cmd === 'apply_edit') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         const e = args.edit; const s = p.project.timeline.find((x) => x.id === e.segment_id);
+        if (['remove', 'replace', 'set_range', 'split'].includes(e.op) && !s) throw { code: 'NOT_FOUND', message: '片段不存在' };
+        commit(p);
+        if (e.op === 'remove') p.project.timeline = p.project.timeline.filter((x) => x.id !== e.segment_id);
+        if (e.op === 'set_locked' && s) s.locked = e.locked;
+        if (e.op === 'batch') for (const x of e.edits) {
+          const t = p.project.timeline.find((y) => y.id === x.segment_id);
+          if (x.op === 'replace' && t) { t.media_id = x.media_id; t.in_pts = x.in_pts; t.out_pts = x.out_pts; }
+          if (x.op === 'remove') p.project.timeline = p.project.timeline.filter((y) => y.id !== x.segment_id);
+          if (x.op === 'add_media') p.project.media.push(x.media);
+        }
         if (e.op === 'set_range' && s) { s.in_pts = e.in_pts; s.out_pts = e.out_pts; }
         if (e.op === 'split' && s) { const b = { ...s, id: e.new_id, in_pts: e.at_pts }; s.out_pts = e.at_pts; p.project.timeline.splice(p.project.timeline.indexOf(s) + 1, 0, b); }
         if (e.op === 'reorder') { p.project.timeline = e.order.map((id) => p.project.timeline.find((x) => x.id === id)); }
         p.revision++; p.dirty = true; if (M.autosaveFail) p.autosave_error = '自动保存失败：磁盘已满（测试注入）'; return view(p);
       }
-      if (cmd === 'undo_project' || cmd === 'redo_project') { const p = projects[args.id]; p.revision++; return view(p); }
+      if (cmd === 'undo_project' || cmd === 'redo_project') {
+        const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        const [from, to] = cmd === 'undo_project' ? [p.hist, p.fut] : [p.fut, p.hist];
+        if (from?.length) { to.push(snap(p)); p.project = from.pop(); }
+        p.revision++; return view(p);
+      }
+      if (cmd === 'add_to_project') {
+        const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        commit(p);
+        for (const it of args.items) { const m = mediaOf(it.clip_id, 'm' + (p.project.media.length + 1)); p.project.media.push(m);
+          p.project.timeline.push({ id: 's' + (p.project.timeline.length + 1) + 'x', media_id: m.id, in_pts: it.in_pts ?? 0, out_pts: it.out_pts ?? m.duration_pts, fit: 'stretch', speed: [1, 1], locked: false, transition: 'cut' }); }
+        p.revision++; p.dirty = true; return view(p);
+      }
+      if (cmd === 'replace_segment') {
+        const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        const s = p.project.timeline.find((x) => x.id === args.segmentId); if (!s) throw { code: 'NOT_FOUND', message: '片段不存在' };
+        if (s.locked) throw { code: 'LOCKED', message: '片段已锁定' };
+        commit(p);
+        const m = mediaOf(args.item.clip_id, 'm' + (p.project.media.length + 1)); p.project.media.push(m);
+        s.media_id = m.id; s.in_pts = args.item.in_pts ?? 0; s.out_pts = args.item.out_pts ?? m.duration_pts;
+        p.revision++; p.dirty = true; return view(p);
+      }
+      if (cmd === 'reconnect_media') {
+        const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        commit(p);
+        p.offline = (p.offline ?? []).filter((x) => x !== args.mediaId); p.changed = (p.changed ?? []).filter((x) => x !== args.mediaId);
+        const m = p.project.media.find((x) => x.id === args.mediaId); m.path = args.newPath;
+        p.revision++; p.dirty = true; return view(p);
+      }
+      if (cmd === 'plugin:dialog|open') return M.dialogPath ?? null;
       if (cmd === 'get_project') return view(projects[args.id]);
       if (cmd === 'save_project') {
         const p = projects[args.id];

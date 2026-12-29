@@ -129,8 +129,15 @@ pub static TIMINGS: std::sync::Mutex<Vec<(String, u64, f64)>> = std::sync::Mutex
 
 fn export(ctx: &Ctx, p: &ProjectV1, name: &str) -> Result<(RenderPlan, PathBuf), String> {
     let plan = RenderPlan::compile(p).map_err(|e| e.to_string())?;
-    let req =
-        ExportRequest { plan: &plan, encoder: ctx.encoder, out_dir: &ctx.out, base_name: name, job_id: name, free_space_override: None };
+    let req = ExportRequest {
+        plan: &plan,
+        encoder: ctx.encoder,
+        out_dir: &ctx.out,
+        base_name: name,
+        job_id: name,
+        free_space_override: None,
+        guard: None,
+    };
     let o = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {}).map_err(|e| e.to_string())?;
     TIMINGS.lock().unwrap().push((name.to_string(), o.millis, plan.total_duration.to_f64()));
     Ok((plan, o.output))
@@ -161,6 +168,12 @@ fn check_frames(ctx: &Ctx, plan: &RenderPlan, out: &Path, src_fps: &[(char, i64)
 }
 
 pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
+    // 只跑 S3（复现修复前/后对照用）：VM_MEDIA_ONLY=s3；VM_S3_BASELINE=1 时按修复前的行为（只查文件存在、不固定不核对）
+    if std::env::var("VM_MEDIA_ONLY").as_deref() == Ok("s3") {
+        std::fs::create_dir_all(&ctx.dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&ctx.out).map_err(|e| e.to_string())?;
+        return s3_source_swap(ctx, rep);
+    }
     let exp: serde_json::Value = serde_json::from_str(EXPECTED).unwrap();
     let ev = "media-cases.json";
     let fps = [('a', 60i64), ('b', 60), ('c', 60)];
@@ -476,6 +489,181 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
 
     // ---------- MED-06 异常
     failures(ctx, rep, &p)?;
+    s3_source_swap(ctx, rep)?;
+    Ok(())
+}
+
+/// 成片首帧缩成 32×18 灰度后的平均亮度（区分 A/B 两种画面）。
+fn first_luma(ctx: &Ctx, p: &Path) -> Result<f64, String> {
+    luma_at(ctx, p, None)
+}
+
+/// 指定位置（距片尾秒数；None=首帧）一帧的平均亮度。
+fn luma_at(ctx: &Ctx, p: &Path, from_end: Option<f64>) -> Result<f64, String> {
+    let mut c = Command::new(&ctx.tools.ffmpeg);
+    c.args(["-hide_banner", "-loglevel", "error"]);
+    if let Some(s) = from_end {
+        c.arg("-sseof").arg(format!("-{s}"));
+    }
+    let o = c
+        .arg("-i")
+        .arg(p)
+        .args(["-frames:v", "1", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "-"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if o.stdout.len() != 32 * 18 {
+        return Err(format!("解码首帧失败：{}", String::from_utf8_lossy(&o.stderr)));
+    }
+    Ok(o.stdout.iter().map(|&b| b as f64).sum::<f64>() / o.stdout.len() as f64)
+}
+
+/// S3：同路径换片。A、B 参数相同、画面不同；在 4 个时点替换（计划后入队前、入队后开始读之前、编码中原子替换、编码中同文件号改写），
+/// 结果只能是「导出 A」或「明确拒绝并清理本次临时文件」；稳定源对照组必须正常导出。
+fn s3_source_swap(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
+    use vm_library::identity::{capture, check_all, pin, Guard};
+    use vm_media::export::GuardPoint;
+    let ev = "media-cases.json";
+    let sa = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (200, 200, 200), audio: true, gop: 60 };
+    let sb = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (20, 20, 20), audio: true, gop: 60 };
+    let a = gen_variant(ctx, &sa, &["-c", "copy"], "s3-A", &[])?;
+    let b = gen_variant(ctx, &sb, &["-c", "copy"], "s3-B", &[])?;
+    let src = ctx.dir.join("s3-src.mp4");
+    let put = |from: &Path| -> Result<(), String> {
+        // 原子替换：先写同目录临时文件再改名（新文件号）
+        let tmp = ctx.dir.join("s3-src.tmp");
+        std::fs::copy(from, &tmp).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &src).map_err(|e| e.to_string())
+    };
+    let snapshot = |d: &Path| -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        v
+    };
+    let baseline = std::env::var_os("VM_S3_BASELINE").is_some();
+    let run = |job: &str, guards: &[Guard], mid: Option<&dyn Fn()>| -> Result<PathBuf, vm_core::AppError> {
+        let guards: &[Guard] = if baseline { &[] } else { guards };
+        let p = single_project(ctx, &src, "f", Rational::ZERO, Rational::int(2), Fit::Stretch, 60)
+            .map_err(|e| vm_core::AppError::new("TEST", e))?;
+        let plan = RenderPlan::compile(&p).unwrap();
+        let _pin = pin(guards).map_err(|(m, e)| vm_core::AppError::new(codes::OUTPUT_CHANGED, format!("{m}: {e}")))?;
+        let g = |_pt: GuardPoint| -> Result<(), vm_core::AppError> {
+            check_all(guards).map_err(|(m, e)| vm_core::AppError::new(codes::OUTPUT_CHANGED, e.message(&m)))
+        };
+        let fired = std::cell::Cell::new(false);
+        let req = ExportRequest {
+            plan: &plan,
+            encoder: ctx.encoder,
+            out_dir: &ctx.out,
+            base_name: job,
+            job_id: job,
+            free_space_override: None,
+            guard: if baseline { None } else { Some(&g) },
+        };
+        run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |ph, f| {
+            if let (Some(m), vm_media::Phase::Running, false) = (mid, ph, fired.get()) {
+                if f > 0.05 {
+                    fired.set(true);
+                    m();
+                }
+            }
+        })
+        .map(|o| o.output)
+    };
+    let guards_now =
+        || -> Vec<Guard> { vec![Guard { media_id: "f".into(), path: src.display().to_string(), ident: capture(&src).unwrap() }] };
+
+    // 对照：稳定源正常导出，首帧是 A 的亮画面
+    put(&a)?;
+    let g = guards_now();
+    let ctl = run("s3-control", &g, None);
+    let la = match &ctl {
+        Ok(o) => first_luma(ctx, o)?,
+        Err(_) => -1.0,
+    };
+    rep.check(
+        "S3.stable_control",
+        ctl.is_ok() && la > 150.0,
+        "源不变：正常导出，画面为 A",
+        format!("{:?} 首帧亮度 {la:.0}", ctl.as_ref().map(|_| "成功").map_err(|e| e.code.clone())),
+        ev,
+    );
+
+    let judge = |rep: &mut Report,
+                 id: &str,
+                 what: &str,
+                 r: Result<PathBuf, vm_core::AppError>,
+                 before: Vec<String>,
+                 job: &str|
+     -> Result<(), String> {
+        let tmp_left = vm_media::export::temp_path(&ctx.out, job).exists();
+        let (ok, actual) = match r {
+            Ok(o) => {
+                let l = first_luma(ctx, &o)?;
+                let e = luma_at(ctx, &o, Some(0.1))?;
+                // 只允许「导出的是 A」：首尾帧都必须是 A 的亮画面
+                (l > 150.0 && e > 150.0 && !tmp_left, format!("成功，首帧亮度 {l:.0}、末帧亮度 {e:.0}（A≈200，B≈20）"))
+            }
+            Err(e) => {
+                let after = snapshot(&ctx.out);
+                (
+                    !tmp_left && after == before,
+                    format!("拒绝 {}：{}；临时文件残留={tmp_left}；输出目录不变={}", e.code, e.message, after == before),
+                )
+            }
+        };
+        rep.check(id, ok, what, actual, ev);
+        Ok(())
+    };
+
+    // 1) 计划后、入队前被替换：入队时的核对必须发现
+    put(&a)?;
+    let g = guards_now();
+    put(&b)?;
+    let q = if baseline {
+        if src.is_file() {
+            Ok(())
+        } else {
+            Err((String::new(), vm_library::identity::Mismatch::Offline))
+        }
+    } else {
+        check_all(&g)
+    };
+    rep.check("S3.swap_before_queue", q.is_err(), "入队核对发现同路径已换成另一个文件", format!("{:?}", q.map_err(|(_, e)| e)), ev);
+
+    // 2) 入队后、开始读之前被替换（任务带着计划时的身份）
+    put(&a)?;
+    let g = guards_now();
+    put(&b)?;
+    let before = snapshot(&ctx.out);
+    let r = run("s3-prestart", &g, None);
+    judge(rep, "S3.swap_before_read", "开始读取前发现换片：拒绝，不写任何文件", r, before, "s3-prestart")?;
+
+    // 3) 编码中原子替换（新文件号）
+    put(&a)?;
+    let g = guards_now();
+    let before = snapshot(&ctx.out);
+    let swap = || {
+        let _ = put(&b);
+    };
+    let r = run("s3-midswap", &g, Some(&swap));
+    judge(rep, "S3.swap_during_encode", "编码中原子替换：只能导出 A 或拒绝并清理临时文件", r, before, "s3-midswap")?;
+
+    // 4) 编码中同文件号改写（原地覆盖内容）
+    put(&a)?;
+    let g = guards_now();
+    let before = snapshot(&ctx.out);
+    let bb = std::fs::read(&b).map_err(|e| e.to_string())?;
+    let rewrite = || {
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).truncate(true).open(&src) {
+            use std::io::Write;
+            let _ = f.write_all(&bb);
+        }
+    };
+    let r = run("s3-rewrite", &g, Some(&rewrite));
+    judge(rep, "S3.rewrite_during_encode", "编码中同文件号改写：只能导出 A 或拒绝并清理临时文件", r, before, "s3-rewrite")?;
+    for f in [&src, &a, &b] {
+        let _ = std::fs::remove_file(f);
+    }
     Ok(())
 }
 
@@ -736,6 +924,7 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
         base_name: "取消测试",
         job_id: "cancel1",
         free_space_override: None,
+        guard: None,
     };
     let r = run_export(&ctx.tools, &req, cancel, |_, _| {});
     t.join().unwrap();
@@ -756,6 +945,7 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
         base_name: "盘满",
         job_id: "full1",
         free_space_override: Some(1024),
+        guard: None,
     };
     let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
     let code = r.as_ref().err().map(|e| e.code.clone()).unwrap_or_default();
@@ -772,6 +962,7 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
         base_name: "缺源",
         job_id: "miss1",
         free_space_override: None,
+        guard: None,
     };
     let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
     let e = r.err();
@@ -794,6 +985,7 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
             base_name: "坏编码器",
             job_id: "enc1",
             free_space_override: None,
+            guard: None,
         };
         let r = run_export(&ctx.tools, &req, Arc::new(AtomicBool::new(false)), |_, _| {});
         let e = r.err();

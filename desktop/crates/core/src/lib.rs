@@ -12,7 +12,7 @@ pub mod template;
 pub use canvas::{Canvas, Fit, Layout, SourceGeometry};
 pub use edit::{Edit, EditError, EditSession};
 pub use plan::RenderPlan;
-pub use project::{MediaRef, ProjectV1, Segment};
+pub use project::{MediaRef, ProjectV1, Segment, SourceIdent};
 pub use rational::Rational;
 pub use template::TemplateV1;
 

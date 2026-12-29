@@ -18,7 +18,8 @@
   summary.json 给出三种结论：build_status（构建）、automated_status（自动用例）、release_status（正式替换，恒为 HOLD，由人工评审决定）。
   每次运行生成独立的 artifacts/verify/<run-id>/（run-id = 时间 + 套件 + 随机串），不复用上一次的结果。
   失败注入（只在测试副本中生效）：环境变量 VM_VERIFY_INJECT = fail_assert | missing_dep | zero_videos | missing_sample | missing_cancel |
-  missing_switch | missing_mem_window | wrong_frame。
+  missing_switch | missing_mem_window | wrong_frame | one_clip_50 | duplicate_fill | negative_ms |
+  duplicate_cancel | missing_ws | missing_peak_window | short_dense_window。
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -60,8 +61,10 @@ $ExeSuffix = if ($OnWindows) { '.exe' } else { '' }
 $FfDir = Join-Path $Desktop 'ffmpeg-bin'
 $Target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Desktop 'target' }
 
-function Add-Case([string]$id, [string]$status, [string]$expected, [string]$actual, [string]$evidence = '', [string]$reason = '', [string]$kind = 'automated') {
-  [void]$Cases.Add([ordered]@{ id = $id; status = $status; expected = $expected; actual = $actual; evidence = $evidence; reason = $reason; kind = $kind })
+function Add-Case([string]$id, [string]$status, [string]$expected, [string]$actual, [string]$evidence = '', [string]$reason = '', [string]$kind = 'automated', $metrics = $null) {
+  $c0 = [ordered]@{ id = $id; status = $status; expected = $expected; actual = $actual; evidence = $evidence; reason = $reason; kind = $kind }
+  if ($null -ne $metrics) { $c0['metrics'] = $metrics }
+  [void]$Cases.Add($c0)
   $c = @{ PASS = 'Green'; FAIL = 'Red'; BLOCKED = 'Yellow'; NOT_RUN = 'DarkYellow' }[$status]
   Write-Host ("[{0}] {1}: {2}" -f $status, $id, $actual) -ForegroundColor $c
 }
@@ -109,7 +112,7 @@ function Import-Cases([string]$json, [string]$prefix = '') {
   $m = Get-Content $json -Raw -Encoding UTF8 | ConvertFrom-Json
   foreach ($c in @($m.cases)) {
     $kind = if ($c.kind) { $c.kind } else { 'automated' }
-    Add-Case ($prefix + $c.id) $c.status $c.expected $c.actual (Split-Path $json -Leaf) $c.reason $kind
+    Add-Case ($prefix + $c.id) $c.status $c.expected $c.actual (Split-Path $json -Leaf) $c.reason $kind $c.metrics
   }
   return $true
 }
@@ -192,7 +195,7 @@ $MediaRequired = @('SRC-a', 'SRC-b', 'SRC-c', 'MED-03.audio_frames_pre_encode', 
   'B6.c_first_silent_open', 'MED-04.template_18s', 'MED-01.contain_bars', 'MED-01.single_stretch_a', 'MED-01.single_stretch_b', 'VM-07.quick_sar',
   'MED-01.rotation', 'MED-01.nonsquare_once', 'R8.original_nonsquare', 'R8.original_16x10_resized', 'MED-05.late_and_short_audio', 'MED-02.g', 'MED-02.h',
   'MED-06.cancel', 'MED-06.disk_full', 'MED-06.missing_source', 'MED-06.encoder_failure', 'MED-06.name_conflict', 'MED-06.sources_untouched', 'VM-22.encoder_probe_ran',
-  'BENCH.query_10k')
+  'BENCH.query_10k', 'S3.stable_control', 'S3.swap_before_queue', 'S3.swap_before_read', 'S3.swap_during_encode', 'S3.rewrite_during_encode')
 
 function Build-Vmtest {
   $exe = Join-Path $Target "release/vmtest$ExeSuffix"
@@ -274,7 +277,9 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R1.narrow_right_click', 'R8.native_16x9_label', 'R2.cancel_keeps_window', 'R2.esc_keeps_window', 'R2.disk_full_keeps_window', 'R2.unwritable_keeps_window',
   'R2.stale_save_keeps_window', 'R2.save_then_destroy', 'R2.discard_needs_confirm', 'R3.select_B_marks_B', 'R3.slow_resolve_discarded', 'R3.split_uses_selected_media',
   'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
-  'R7.autosave_error_visible', 'R7.recovery_choices')
+  'R7.autosave_error_visible', 'R7.recovery_choices',
+  'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
+  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -287,6 +292,11 @@ function Suite-UI {
   $r = Run-Step 'ui.e2e' 'node' @('e2e/run.cjs', $e2eOut) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
   $j = Join-Path $e2eOut 'e2e-results.json'
   if (Test-Path $j) { [void](Import-Cases $j 'E2E.') } else { Add-Case 'E2E.run' 'FAIL' '交互回归产出结果' "exit=$($r.code)" (Split-Path $r.log -Leaf) }
+  # 第二轮审核随包的独立复现脚本（原样保留），修复后必须退出 0
+  Expect @('E2E.audit_offline_round2')
+  $ao = Join-Path $Out 'audit-offline'
+  $r = Run-Step 'ui.audit_offline' 'node' @('e2e/audit-offline.cjs', $ao) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
+  Add-Case 'E2E.audit_offline_round2' ($(if ($r.code -eq 0) { 'PASS' } elseif ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) '审核复现脚本 audit-offline.cjs：离线/已变更 B 有重连入口且不发 remove(s1)' "exit=$($r.code)" (Split-Path $r.log -Leaf)
   if ($OnWindows) {
     Expect @('UI.smoke_window', 'UI.exit_no_residue')
     $exe = Find-AppExe
@@ -478,7 +488,8 @@ function Suite-GateSelfTest {
     @{ id = 'GATE.unknown_param'; argv = @('-Suit', 'Core'); env = @{}; want = 'nonzero_no_run'; desc = '未知参数在执行前报错' },
     @{ id = 'GATE.group_alias'; argv = @('-Group', 'BenchAnalyze'); env = @{}; want = 0; desc = '-Group 与 -Suite 等价；合格输入判定通过（退出 0）' }
   )
-  foreach ($k in 'zero_videos', 'missing_sample', 'missing_cancel', 'missing_switch', 'missing_mem_window', 'wrong_frame') {
+  foreach ($k in 'zero_videos', 'missing_sample', 'missing_cancel', 'missing_switch', 'missing_mem_window', 'wrong_frame',
+    'one_clip_50', 'duplicate_fill', 'negative_ms', 'duplicate_cancel', 'missing_ws', 'missing_peak_window', 'short_dense_window') {
     $checks += @{ id = "GATE.inject_$k"; argv = @('-Suite', 'BenchAnalyze'); env = @{ VM_VERIFY_INJECT = $k }; want = 1; desc = "注入 $k 后判定失败（退出 1）" }
   }
   $checks += @{ id = 'GATE.inject_missing_dep'; argv = @('-Suite', 'Core'); env = @{ VM_VERIFY_INJECT = 'missing_dep' }; want = 2; desc = '缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）' }

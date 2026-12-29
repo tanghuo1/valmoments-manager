@@ -37,6 +37,15 @@ pub struct ExportRequest<'a> {
     pub job_id: &'a str,
     /// 测试用：覆盖剩余空间读数，模拟盘满（不填满真实硬盘）。生产代码传 None。
     pub free_space_override: Option<u64>,
+    /// 源文件身份核对：开始读取前、编码结束后、发布成片前各调用一次。任一失败 → 删除本次临时文件，不发布。
+    pub guard: Option<&'a (dyn Fn(GuardPoint) -> Result<(), AppError> + Sync)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardPoint {
+    BeforeRead,
+    AfterEncode,
+    BeforePublish,
 }
 
 pub fn temp_path(out_dir: &Path, job_id: &str) -> PathBuf {
@@ -150,6 +159,9 @@ pub fn run_export(
     }
     let tmp = temp_path(req.out_dir, req.job_id);
     let _ = std::fs::remove_file(&tmp);
+    if let Some(g) = req.guard {
+        g(GuardPoint::BeforeRead)?;
+    }
     let args = export_args(plan, &req.encoder, &tmp);
     let mut cmd = quiet(std::process::Command::new(&tools.ffmpeg));
     cmd.args(&args).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -216,6 +228,12 @@ pub fn run_export(
         let _ = std::fs::remove_file(&tmp);
         return Err(err(codes::CANCELLED, "已取消"));
     }
+    if let Some(g) = req.guard {
+        if let Err(e) = g(GuardPoint::AfterEncode) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+    }
     progress(Phase::Validating, 0.99);
     let verify = verify_output(tools, &tmp, plan).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
@@ -230,6 +248,12 @@ pub fn run_export(
     if cancel.load(Ordering::SeqCst) {
         let _ = std::fs::remove_file(&tmp);
         return Err(err(codes::CANCELLED, "已取消"));
+    }
+    if let Some(g) = req.guard {
+        if let Err(e) = g(GuardPoint::BeforePublish) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
     }
     let out = commit_no_overwrite(&tmp, req.out_dir, req.base_name).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);

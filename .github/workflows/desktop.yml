@@ -4,7 +4,7 @@ name: desktop-rust
 on:
   push:
     branches: [rust-rewrite]
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'docs/rewrite/ledger.py', 'docs/rewrite/ledger-map.json', 'docs/rewrite/tools/**']
   workflow_dispatch:
 
 permissions:
@@ -58,6 +58,9 @@ jobs:
           cargo build --release -p vmtest
           mkdir -p artifacts/linux
           ./target/release/vmtest media "$RUNNER_TEMP/media work 测试" artifacts/linux | tee artifacts/linux/media.log
+      - name: 证据清单
+        if: always()
+        run: python3 docs/rewrite/tools/evidence_manifest.py desktop/artifacts/linux "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" linux linux-tests || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -86,6 +89,15 @@ jobs:
         working-directory: desktop
         shell: pwsh
         run: ./scripts/verify.ps1 -Suite GateSelfTest
+      - name: 台账生成器自检（来源不明/过期/重复/篡改/缺附件/结构化次数）
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p desktop/artifacts/verify/ledger-selftest
+          python3 docs/rewrite/tools/ledger_selftest.py desktop/artifacts/verify/ledger-selftest/ledger-selftest.json
+          python3 docs/rewrite/tools/audit_gate_round2.py docs/rewrite/ledger.py desktop/artifacts/verify/ledger-selftest/audit-gate-round2.json
+      - name: 证据清单
+        if: always()
+        run: python3 docs/rewrite/tools/evidence_manifest.py desktop/artifacts/verify "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" linux gate-selftest || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -152,6 +164,12 @@ jobs:
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           Get-ChildItem dist/*.exe | Rename-Item -NewName "ValMoments_Studio_${v}_x64-setup.exe"
           Get-ChildItem dist
+          Get-FileHash dist/*.exe -Algorithm SHA256 | ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } | Set-Content dist/SHA256SUMS.txt
+      - name: 证据清单
+        if: always()
+        run: |
+          python docs/rewrite/tools/evidence_manifest.py desktop/artifacts/verify "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" windows windows
+          if (Test-Path desktop/dist) { python docs/rewrite/tools/evidence_manifest.py desktop/dist "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" windows windows-dist }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -199,6 +217,9 @@ jobs:
           $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
           New-Item -ItemType Directory -Force C:\vmprofile | Out-Null
           ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label new -Out cmp -Runs 3 -IdleSeconds 60 -ProfileDir C:\vmprofile
+      - name: 证据清单
+        if: always()
+        run: python docs/rewrite/tools/evidence_manifest.py cmp "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" windows compare
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -215,8 +236,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: runs
-      - name: 生成台账
-        run: python3 docs/rewrite/ledger.py runs ledger-out "${{ github.sha }}" "${{ github.run_id }}"
+      - name: 台账生成器自检
+        run: python3 docs/rewrite/tools/ledger_selftest.py
+      - name: 生成台账（只读本次运行、本次重试、校验值一致的证据清单）
+        run: python3 docs/rewrite/ledger.py runs ledger-out "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" --generator "${{ github.sha }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

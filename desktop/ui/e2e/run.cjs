@@ -339,6 +339,27 @@ async function r5(browser, fmt) {
   }
 }
 
+async function s2(browser, fmt) {
+  // 稍后处理：提示收起，但草稿仍在「待恢复的草稿」里，可再次进入并重新显示恢复选择
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => {
+    window.__mock.recovery = { key: 'p1-1-0', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3 };
+    window.__mock.pendingList = [{ id: 'p1', key: 'p1-1-0', name: '测试工程 1', autosave_ms: 2, saved_path: null, segments: 3, pending: true, readable: true }];
+  });
+  await openProject(page, [0]);
+  await page.getByText('稍后处理', { exact: true }).click();
+  await sleep(400);
+  const gone = (await page.locator('.center .warn button', { hasText: '恢复草稿' }).count()) === 0;
+  const entry = page.locator('section[aria-label="素材"] button.pend');
+  const listed = await entry.count();
+  await entry.first().click().catch(() => {});
+  await sleep(400);
+  const calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'reopen_pending').map((t) => t.args.key));
+  const back = (await page.locator('.center .warn button', { hasText: '恢复草稿' }).count()) === 1;
+  add('S2.later_keeps_pending_reenter', gone && listed === 1 && calls.join() === 'p1-1-0' && back, '「稍后处理」后草稿仍列在待恢复草稿里；点它重新出现恢复选择', { gone, listed, calls, back });
+  await page.close();
+}
+
 async function r7(browser, fmt) {
   // 自动保存失败必须可见
   {
@@ -369,6 +390,183 @@ async function r7(browser, fmt) {
   }
 }
 
+// ---------------- S1：离线/已变更片段被选中时，任何命令都不得落到上一段
+async function wbState(page) {
+  return page.evaluate(() => {
+    const segs = [...document.querySelectorAll('.segs .seg')];
+    const props = document.querySelector('section[aria-label="属性"]');
+    return {
+      selected: segs.map((e, i) => (e.classList.contains('sel') ? i : -1)).filter((i) => i >= 0),
+      reconnect: [...(props?.querySelectorAll('button') ?? [])].filter((b) => b.innerText.includes('重新连接') && b.offsetWidth).length,
+      ioDisabled: [...(props?.querySelectorAll('button') ?? [])].filter((b) => /设首帧|设末帧|拆分/.test(b.innerText)).map((b) => b.disabled),
+      propsName: props?.querySelector('.ellipsis')?.textContent ?? '',
+      src: document.querySelector('section[aria-label="成片预览"] video')?.currentSrc ?? '',
+    };
+  });
+}
+const edits = (page) => page.evaluate(() => window.__trace.filter((t) => t.cmd === 'apply_edit').map((t) => t.args.edit));
+const opens = (page) => page.evaluate(() => window.__trace.filter((t) => t.cmd === 'open_clip').map((t) => t.args.clipId));
+const timelineIds = (page) => page.evaluate(() => [...document.querySelectorAll('.segs .seg')].map((e) => e.getAttribute('aria-label')));
+
+async function s1(browser, fmt) {
+  for (const kind of ['offline', 'changed']) {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate((k) => { window.__mock[k + 'Idx'] = [1]; }, kind);
+    await openProject(page, [0, 1]);
+    const seg = page.locator('.seg');
+    await seg.nth(0).click(); await sleep(500);
+    await seg.nth(1).click(); await sleep(300);
+    const st = await wbState(page);
+    await page.screenshot({ path: path.join(out, `s1-${kind}.png`) });
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    const tl = await timelineIds(page);
+    add(`S1.${kind}_B_selected_delete`, st.selected.join() === '1' && st.reconnect === 1 && st.ioDisabled.every((d) => d) &&
+      sent.length === 1 && sent[0].op === 'remove' && sent[0].segment_id === 's2' && tl.length === 1 && /^第 1 段/.test(tl[0]),
+      `A→${kind === 'offline' ? '离线' : '已变更'} B：B 被选中、可重新连接、I/O 与拆分禁用；Delete 只移除 s2，工程只剩 A`, { st, sent, tl });
+    await page.close();
+  }
+  // 首段离线：选中首段不打开播放；Delete 只移除 s1
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [0]; });
+    await openProject(page, [0, 1]);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.locator('.seg').nth(0).click(); await sleep(300);
+    const st = await wbState(page); const op = await opens(page);
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    add('S1.first_offline', st.selected.join() === '0' && op.length === 0 && st.reconnect === 1 && sent.length === 1 && sent[0].segment_id === 's1',
+      '首段离线：选中、不打开、可重连；Delete 只移除 s1', { st, op, sent });
+    await page.close();
+  }
+  // 整条离线：逐段点选都不打开；播放键不打开任何素材
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [0, 1, 2]; });
+    await openProject(page, [0, 1, 2]);
+    await page.evaluate(() => (window.__trace.length = 0));
+    for (const i of [0, 1, 2]) { await page.locator('.seg').nth(i).click(); await sleep(150); }
+    const st = await wbState(page);
+    await page.locator('section[aria-label="成片预览"] button', { hasText: '播放' }).first().click(); await sleep(300);
+    const op = await opens(page);
+    add('S1.all_offline', st.selected.join() === '2' && op.length === 0 && st.reconnect === 1, '整条离线：选择跟随点击，不打开任何素材', { st, op });
+    await page.close();
+  }
+  // A 的慢回调追上已选中的 B：结果必须作废，选择与画面停在 B
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [1]; window.__mock.delay.clipA = [900]; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(0).click(); await sleep(80);
+    await page.locator('.seg').nth(1).click(); await sleep(1500);
+    const st = await wbState(page);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('KeyI'); await sleep(200);
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    add('S1.slow_A_after_B', st.selected.join() === '1' && !st.src.includes('clipA') && sent.length === 1 && sent[0].op === 'remove' && sent[0].segment_id === 's2',
+      'A 的迟到回包不显示、不改选择；I 不发命令，Delete 只移除 s2', { st, sent });
+    await page.close();
+  }
+  // 键盘切换选择：↓ 从 A 移到离线 B，Delete 只移除 B
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [1]; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(0).click(); await sleep(400);
+    await page.keyboard.press('ArrowDown'); await sleep(200);
+    const st = await wbState(page);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    add('S1.keyboard_select', st.selected.join() === '1' && sent.length === 1 && sent[0].segment_id === 's2', '↓ 选中下一段（离线），Delete 只移除它', { st, sent });
+    await page.close();
+  }
+  // 撤销后重选：移除 B → Ctrl+Z 恢复 → 没有选择时 Delete 不发命令 → 重新点 B 再删
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [1]; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(200);
+    await page.keyboard.press('Delete'); await sleep(300);
+    await page.keyboard.press('Control+KeyZ'); await sleep(300);
+    const tl1 = await timelineIds(page);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('Delete'); await sleep(200);
+    const none = await edits(page);
+    await page.locator('.seg').nth(1).click(); await sleep(200);
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    const tl = await timelineIds(page);
+    add('S1.undo_then_reselect', tl1.length === 2 && none.length === 0 && sent.length === 1 && sent[0].segment_id === 's2' && tl.length === 1 && /^第 1 段/.test(tl[0]),
+      '撤销后选择已清空，Delete 不发命令；重选 B 后只移除 B', { tl1, none, sent, tl });
+    await page.close();
+  }
+  // 切换工程后按 Delete：旧选择失效，不发命令
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.cleanProjects = true; window.__mock.offlineIdx = [1]; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(200);
+    await page.locator('nav button, .nav button, header button', { hasText: '素材库' }).first().click().catch(() => {});
+    await sleep(300);
+    await page.getByText('制作集锦', { exact: true }).first().click().catch(() => {});
+    await page.locator('.seg').first().waitFor().catch(() => {});
+    await sleep(300);
+    const pid = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'new_project').length);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('Delete'); await sleep(250);
+    const sent = await edits(page);
+    add('S1.switch_project_then_delete', pid === 2 && sent.length === 0, '换到新工程后旧选择作废，Delete 不发任何命令', { new_projects: pid, sent });
+    await page.close();
+  }
+  // 重新连接成功：B 变为可播放并显示；Delete 只移除 B
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.offlineIdx = [1]; window.__mock.dialogPath = 'D:/新位置/校准 B.mp4'; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(200);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.locator('section[aria-label="属性"] button', { hasText: '重新连接' }).click(); await sleep(900);
+    const st = await wbState(page);
+    const rc = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'reconnect_media').map((t) => t.args.mediaId));
+    const op = await opens(page);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await page.keyboard.press('Delete'); await sleep(300);
+    const sent = await edits(page);
+    add('S1.reconnect_then_delete', rc.join() === 'm2' && st.reconnect === 0 && op.includes('clipB') && st.selected.join() === '1' &&
+      sent.length === 1 && sent[0].segment_id === 's2', '重连 B 后 B 保持选中并开始显示；Delete 只移除 B', { rc, st, op, sent });
+    await page.close();
+  }
+}
+
+// ---------------- S9：替换为预览片段 = 一次编辑、一次撤销
+async function s9(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await openProject(page, [0, 1]);
+  await page.locator('nav button, .nav button, header button', { hasText: '素材库' }).first().click().catch(() => {});
+  await sleep(300);
+  await cardClick(page, 2); await sleep(500);
+  await page.locator('nav button, .nav button, header button', { hasText: '工程' }).first().click().catch(() => {});
+  await page.locator('.seg').first().waitFor();
+  await page.locator('.seg').nth(0).click(); await sleep(400);
+  await page.evaluate(() => (window.__trace.length = 0));
+  await page.locator('section[aria-label="属性"] button', { hasText: '替换为预览片段' }).click(); await sleep(500);
+  const calls = await page.evaluate(() => window.__trace.filter((t) => ['add_to_project', 'apply_edit', 'replace_segment'].includes(t.cmd)).map((t) => t.cmd));
+  const after = await page.evaluate(() => document.querySelector('.segs .seg')?.innerText ?? '');
+  const n1 = (await timelineIds(page)).length;
+  await page.keyboard.press('Control+KeyZ'); await sleep(300);
+  const undone = await page.evaluate(() => document.querySelector('.segs .seg')?.innerText ?? '');
+  const n2 = (await timelineIds(page)).length;
+  await page.keyboard.press('Control+KeyY'); await sleep(300);
+  const redone = await page.evaluate(() => document.querySelector('.segs .seg')?.innerText ?? '');
+  add('S9.replace_one_undo', calls.join() === 'replace_segment' && /16比9/.test(after) && n1 === 2 && /校准 A/.test(undone) && n2 === 2 && /16比9/.test(redone),
+    '替换只发一次后端编辑；撤销一次回到 A，重做一次回到新素材，片段数始终为 2', { calls, after, undone, redone, n1, n2 });
+  await page.close();
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -380,7 +578,7 @@ async function r7(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

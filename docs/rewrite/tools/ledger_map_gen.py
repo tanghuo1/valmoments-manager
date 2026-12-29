@@ -73,6 +73,26 @@ add('MATCH-03', req=['MATCH-03'], manual='接续 MATCH-02（-Suite LiveMatchRech
 add('PERF-01', req=['PKG.install_dir','PERF-01.idle_ci'], manual='已建库首屏与 185 条冻结库口径（真机）', scen='安装占用与静置', dev=CI, ev='perf01-idle.json')
 add('PERF-02', req=['PERF-02.ci'], manual='真机复测', scen='三轮压力', dev=CI, ev='perf02-memory.json + play01-diag.json')
 add('PERF-03', req=['PERF-03.ci','PERF-03.exit_residue_ci','UI.exit_no_residue'], manual='真机复测与文件占用检查', scen='恢复与退出残留', dev=CI, ev='perf02-memory.json')
+
+# ---------------- 第三轮（S1–S9）新增必过子项：追加到对应验收项
+S1E=E('S1.offline_B_selected_delete','S1.changed_B_selected_delete','S1.first_offline','S1.all_offline','S1.slow_A_after_B','S1.keyboard_select','S1.undo_then_reselect','S1.switch_project_then_delete','S1.reconnect_then_delete','audit_offline_round2')
+S2T=[L('drafts::tests::s2_later_then_edit_save_keeps_pending_draft'),L('drafts::tests::s2_stale_owner_cannot_clear_newer_draft'),L('drafts::tests::s2_two_pendings_corrupt_and_explicit_discard'),L('drafts::tests::s2_archive_failure_keeps_original')]+E('S2.later_keeps_pending_reenter')
+S3T=['S3.stable_control','S3.swap_before_queue','S3.swap_before_read','S3.swap_during_encode','S3.rewrite_during_encode',L('identity::tests::s3_identity_offline_replaced_changing')]
+S4T=[C('edit::s4_tests::s4_rescale_between_time_bases'),C('edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked')]
+S5T=[L('legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale')]
+S6T=[C('edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency')]
+S8T=[T('vmtest','bench::tests::every_injection_blocks_release'),T('vmtest','bench::tests::s8_metrics_are_structured')]
+S9T=[C('edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic')]+E('S9.replace_one_undo')
+def more(i, extra):
+    M[i]['required'] = M[i]['required'] + [x for x in extra if x not in M[i]['required']]
+for i in ('VM-15','UI-02','VM-26'): more(i, S1E)
+more('VM-25', S2T+S4T)
+for i in ('VM-23','MED-06','DATA-03','VM-24'): more(i, S3T)
+more('VM-19', S4T)
+for i in ('VM-10','DATA-01'): more(i, S5T)
+more('VM-23', S6T)
+for i in ('PLAY-01','PERF-02','VM-33'): more(i, S8T)
+for i in ('VM-26','UI-04'): more(i, S9T)
 assert len(M)==72, len(M)
 import os
 json.dump(M, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ledger-map.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

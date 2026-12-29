@@ -47,10 +47,16 @@ pub struct ProjectSlot {
     pub autosave_error: Option<String>,
     /// 打开时发现比工程文件新的自动保存草稿，等用户选择
     pub recovery: Option<Recovery>,
+    /// 本会话最后写入的会话草稿摘要：手动保存后只清理这一份（防止旧会话清掉别人写的新草稿）
+    pub autosave_sha: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Recovery {
+    /// 待处理副本的键（已归档到 pending，之后的保存不会动它）；空表示归档失败
+    pub key: String,
+    /// 归档失败的原因（此时工程以只读打开，原草稿留在原处）
+    pub error: Option<String>,
     pub autosave_path: String,
     pub autosave_ms: i64,
     pub file_ms: Option<i64>,
@@ -59,7 +65,7 @@ pub struct Recovery {
 
 impl ProjectSlot {
     pub fn new(session: EditSession, path: Option<PathBuf>, dirty: bool) -> Self {
-        ProjectSlot { session, path, dirty, read_only: false, autosave_error: None, recovery: None }
+        ProjectSlot { session, path, dirty, read_only: false, autosave_error: None, recovery: None, autosave_sha: None }
     }
 }
 
@@ -70,7 +76,9 @@ pub struct AppState {
     pub media: RwLock<HashMap<String, MediaEntry>>,
     pub media_stats: Mutex<MediaStats>,
     pub projects: Mutex<HashMap<String, ProjectSlot>>,
-    pub plans: Mutex<HashMap<String, RenderPlan>>,
+    /// 迁移预检快照（后端保存，提交只认这里的版本）
+    pub imports: Mutex<HashMap<String, vm_library::legacy::ImportPreview>>,
+    pub plans: Mutex<HashMap<String, (RenderPlan, Vec<vm_library::identity::Guard>, vm_core::ProjectV1)>>,
     pub queue: vm_jobs::Queue,
     pub tools: Option<MediaTools>,
     pub tools_error: Option<String>,

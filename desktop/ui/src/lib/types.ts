@@ -224,7 +224,7 @@ export interface ProjectView {
   /** 素材库里已被替换或内容已更新的素材 */
   changed: string[];
   autosave_error: string | null;
-  recovery: { autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number } | null;
+  recovery: { key: string; error: string | null; autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number } | null;
 }
 
 export interface SlotResult {
@@ -354,4 +354,16 @@ export interface ItemResult {
 export interface EncoderReport {
   tool_version: string;
   results: { encoder: string; available: boolean; decoded_ok: boolean; millis: number; error: string }[];
+}
+
+/** 可找回的草稿：pending=已归档的待处理副本（key 可再次进入）；否则为孤儿会话草稿 */
+export interface Recoverable {
+  id: string;
+  key?: string;
+  name: string | null;
+  autosave_ms: number;
+  saved_path: string | null;
+  segments: number;
+  pending?: boolean;
+  readable?: boolean;
 }

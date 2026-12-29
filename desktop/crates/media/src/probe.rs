@@ -209,6 +209,7 @@ impl Probe {
             fps: self.fps(),
             video_stream: self.video.index,
             audio_stream: self.audio.as_ref().map(|a| a.index),
+            ident: None,
             extra: Default::default(),
         }
     }

@@ -1,0 +1,32 @@
+[
+  {
+    "key": "offline",
+    "clicked": "s2",
+    "classes": [
+      "seg svelte-1ag09m9 sel",
+      "seg svelte-1ag09m9 off"
+    ],
+    "reconnect": 0,
+    "sent": [
+      {
+        "op": "remove",
+        "segment_id": "s1"
+      }
+    ]
+  },
+  {
+    "key": "changed",
+    "clicked": "s2",
+    "classes": [
+      "seg svelte-1ag09m9 sel",
+      "seg svelte-1ag09m9 off"
+    ],
+    "reconnect": 0,
+    "sent": [
+      {
+        "op": "remove",
+        "segment_id": "s1"
+      }
+    ]
+  }
+]

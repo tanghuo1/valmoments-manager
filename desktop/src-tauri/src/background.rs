@@ -183,6 +183,21 @@ impl Handler for ExportHandler {
                     .retryable());
             }
         }
+        // 源文件身份：开始读取前固定（Windows 拒绝其他程序改写/替换），并在开始读、编码结束、发布前逐次核对。
+        // 旧任务没有 guards 字段时只能做存在性检查。
+        let guards: Vec<vm_library::identity::Guard> = serde_json::from_value(ctx.request["guards"].clone()).unwrap_or_default();
+        let _pin = vm_library::identity::pin(&guards).map_err(|(mid, e)| {
+            AppError::new(codes::OUTPUT_CHANGED, format!("无法固定源文件（{e}），为避免导出被替换的内容已停止")).entity(mid)
+        })?;
+        let guard_fn = |pt: vm_media::export::GuardPoint| -> Result<(), AppError> {
+            vm_library::identity::check_all(&guards).map_err(|(mid, e)| {
+                AppError::new(
+                    if matches!(e, vm_library::identity::Mismatch::Offline) { codes::SOURCE_OFFLINE } else { codes::OUTPUT_CHANGED },
+                    format!("{}（{:?}）", e.message(&mid), pt),
+                )
+                .entity(mid)
+            })
+        };
         {
             let c = st.db.lock().unwrap();
             let tmp = vm_media::export::temp_path(Path::new(&out_dir), &ctx.id);
@@ -195,6 +210,7 @@ impl Handler for ExportHandler {
             base_name: &name,
             job_id: &ctx.id,
             free_space_override: None,
+            guard: Some(&guard_fn),
         };
         let mut committed = false;
         let r = vm_media::run_export(&tools, &req, ctx.cancel_flag(), |ph, p| match ph {

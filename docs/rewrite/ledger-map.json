@@ -120,7 +120,8 @@
    "TEST.vm-library.legacy::tests::data01_manifest_twice_and_config",
    "TEST.vm-library.legacy::tests::r5_missing_path_rows_do_not_shift_fields",
    "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority",
-   "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything"
+   "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything",
+   "TEST.vm-library.legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale"
   ],
   "manual": null,
   "blocked": null,
@@ -181,7 +182,17 @@
   "required": [
    "E2E.UI-02.delete_targets_highlight_only",
    "E2E.UI-02.search_delete_edits_text",
-   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply"
+   "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply",
+   "E2E.S1.offline_B_selected_delete",
+   "E2E.S1.changed_B_selected_delete",
+   "E2E.S1.first_offline",
+   "E2E.S1.all_offline",
+   "E2E.S1.slow_A_after_B",
+   "E2E.S1.keyboard_select",
+   "E2E.S1.undo_then_reselect",
+   "E2E.S1.switch_project_then_delete",
+   "E2E.S1.reconnect_then_delete",
+   "E2E.audit_offline_round2"
   ],
   "manual": null,
   "blocked": null,
@@ -239,7 +250,9 @@
    "E2E.R3.split_uses_selected_media",
    "MED-02.g",
    "MED-02.h",
-   "TEST.vm-core.frame::tests::cfr_and_vfr"
+   "TEST.vm-core.frame::tests::cfr_and_vfr",
+   "TEST.vm-core.edit::s4_tests::s4_rescale_between_time_bases",
+   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked"
   ],
   "manual": "PLAY-03 真机跨 GOP 逐帧与代理回切",
   "blocked": null,
@@ -292,7 +305,14 @@
    "MED-06.missing_source",
    "MED-06.sources_untouched",
    "TEST.vm-media.export::tests::commit_never_overwrites",
-   "TEST.vm-jobs.tests::lifecycle"
+   "TEST.vm-jobs.tests::lifecycle",
+   "S3.stable_control",
+   "S3.swap_before_queue",
+   "S3.swap_before_read",
+   "S3.swap_during_encode",
+   "S3.rewrite_during_encode",
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing",
+   "TEST.vm-core.edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency"
   ],
   "manual": "强制关闭后识别未完成任务（真机）",
   "blocked": null,
@@ -306,7 +326,13 @@
    "E2E.R1.wide_duration_and_controls",
    "E2E.R1.export_range_8_to_18",
    "MED-01.single_stretch_a",
-   "MED-01.single_stretch_b"
+   "MED-01.single_stretch_b",
+   "S3.stable_control",
+   "S3.swap_before_queue",
+   "S3.swap_before_read",
+   "S3.swap_during_encode",
+   "S3.rewrite_during_encode",
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing"
   ],
   "manual": "安装版从首页真实导出 10 秒成片回放",
   "blocked": null,
@@ -327,7 +353,14 @@
    "E2E.R7.autosave_error_visible",
    "E2E.R7.recovery_choices",
    "TEST.vm-core.project::tests::parse_sample_and_roundtrip",
-   "TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved"
+   "TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved",
+   "TEST.vm-library.drafts::tests::s2_later_then_edit_save_keeps_pending_draft",
+   "TEST.vm-library.drafts::tests::s2_stale_owner_cannot_clear_newer_draft",
+   "TEST.vm-library.drafts::tests::s2_two_pendings_corrupt_and_explicit_discard",
+   "TEST.vm-library.drafts::tests::s2_archive_failure_keeps_original",
+   "E2E.S2.later_keeps_pending_reenter",
+   "TEST.vm-core.edit::s4_tests::s4_rescale_between_time_bases",
+   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked"
   ],
   "manual": "重启恢复草稿、另存、单素材重连（真实窗口）",
   "blocked": null,
@@ -343,7 +376,19 @@
    "TEST.vm-core.edit::tests::invalid_edit_keeps_project",
    "E2E.R3.select_B_marks_B",
    "E2E.R3.split_uses_selected_media",
-   "E2E.R4.timeline_stops_at_out"
+   "E2E.R4.timeline_stops_at_out",
+   "E2E.S1.offline_B_selected_delete",
+   "E2E.S1.changed_B_selected_delete",
+   "E2E.S1.first_offline",
+   "E2E.S1.all_offline",
+   "E2E.S1.slow_A_after_B",
+   "E2E.S1.keyboard_select",
+   "E2E.S1.undo_then_reselect",
+   "E2E.S1.switch_project_then_delete",
+   "E2E.S1.reconnect_then_delete",
+   "E2E.audit_offline_round2",
+   "TEST.vm-core.edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic",
+   "E2E.S9.replace_one_undo"
   ],
   "manual": "真实窗口拖排与波形",
   "blocked": null,
@@ -433,7 +478,9 @@
    "PKG.install_dir",
    "PERF-01.idle_ci",
    "PERF-02.ci",
-   "PERF-03.ci"
+   "PERF-03.ci",
+   "TEST.vmtest.bench::tests::every_injection_blocks_release",
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
   ],
   "manual": "优化前后体积拆分与真机三轮负载",
   "blocked": null,
@@ -560,7 +607,17 @@
   "required": [
    "E2E.UI-02.delete_targets_highlight_only",
    "E2E.UI-02.search_delete_edits_text",
-   "E2E.R1.stale_response_ABA"
+   "E2E.R1.stale_response_ABA",
+   "E2E.S1.offline_B_selected_delete",
+   "E2E.S1.changed_B_selected_delete",
+   "E2E.S1.first_offline",
+   "E2E.S1.all_offline",
+   "E2E.S1.slow_A_after_B",
+   "E2E.S1.keyboard_select",
+   "E2E.S1.undo_then_reselect",
+   "E2E.S1.switch_project_then_delete",
+   "E2E.S1.reconnect_then_delete",
+   "E2E.audit_offline_round2"
   ],
   "manual": "真实窗口延迟首帧与 Enter",
   "blocked": null,
@@ -584,7 +641,9 @@
   "required": [
    "E2E.R3.select_B_marks_B",
    "E2E.R3.split_uses_selected_media",
-   "E2E.R1.export_range_8_to_18"
+   "E2E.R1.export_range_8_to_18",
+   "TEST.vm-core.edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic",
+   "E2E.S9.replace_one_undo"
   ],
   "manual": "4:3/16:9 对照、撤销重排、保存重开（真实窗口）",
   "blocked": null,
@@ -620,7 +679,8 @@
   "required": [
    "TEST.vm-library.legacy::tests::data01_manifest_twice_and_config",
    "TEST.vm-library.legacy::tests::r5_missing_path_rows_do_not_shift_fields",
-   "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority"
+   "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority",
+   "TEST.vm-library.legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale"
   ],
   "manual": null,
   "blocked": null,
@@ -645,7 +705,13 @@
   "required": [
    "TEST.repro-round1.r6_replaced_file_inherits_favorite",
    "TEST.vm-library.scan::tests::diff_scan_offline_rename_replace",
-   "TEST.vm-library.scan::tests::r6_overwrite_in_place_vs_continued_recording"
+   "TEST.vm-library.scan::tests::r6_overwrite_in_place_vs_continued_recording",
+   "S3.stable_control",
+   "S3.swap_before_queue",
+   "S3.swap_before_read",
+   "S3.swap_during_encode",
+   "S3.rewrite_during_encode",
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing"
   ],
   "manual": null,
   "blocked": null,
@@ -770,7 +836,13 @@
    "MED-06.missing_source",
    "MED-06.encoder_failure",
    "MED-06.name_conflict",
-   "MED-06.sources_untouched"
+   "MED-06.sources_untouched",
+   "S3.stable_control",
+   "S3.swap_before_queue",
+   "S3.swap_before_read",
+   "S3.swap_during_encode",
+   "S3.rewrite_during_encode",
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing"
   ],
   "manual": "进程中断后恢复草稿重试（真机）",
   "blocked": null,
@@ -781,7 +853,9 @@
  },
  "PLAY-01": {
   "required": [
-   "PLAY-01.diag"
+   "PLAY-01.diag",
+   "TEST.vmtest.bench::tests::every_injection_blocks_release",
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
   ],
   "manual": "可见正确画面计时（录屏/外部采样），真实 SSD 原片",
   "blocked": null,
@@ -872,7 +946,9 @@
  },
  "PERF-02": {
   "required": [
-   "PERF-02.ci"
+   "PERF-02.ci",
+   "TEST.vmtest.bench::tests::every_injection_blocks_release",
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
   ],
   "manual": "真机复测",
   "blocked": null,

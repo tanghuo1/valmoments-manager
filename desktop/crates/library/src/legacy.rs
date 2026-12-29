@@ -106,6 +106,9 @@ pub struct PreviewItem {
     pub favorite: bool,
     pub kills_override: Option<i64>,
     pub reason: Option<String>,
+    /// 预检时的文件身份（新增/复用项）。提交时重算，任一不同 → 本批作废（防止预检后同路径换片）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ident: Option<vm_core::SourceIdent>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -149,6 +152,14 @@ fn locate(c: &Connection, old: &str) -> rusqlite::Result<(String, Option<String>
     Ok(("missing".into(), None, Some("文件不存在（可能已移动或外接盘未连接）".into())))
 }
 
+fn ident_for(action: &str, path: &str) -> Option<vm_core::SourceIdent> {
+    if action == "new" || action == "reuse" {
+        crate::identity::capture(Path::new(path))
+    } else {
+        None
+    }
+}
+
 fn hash_str(s: &str) -> String {
     format!("{:016x}", crate::scan::fxhash(s))
 }
@@ -166,7 +177,18 @@ pub fn preview_config(c: &Connection, cfg: &LegacyConfig) -> rusqlite::Result<Im
     }
     for (key, (path, fav, ov)) in keys {
         let (action, clip, reason) = locate(c, &path)?;
-        p.items.push(PreviewItem { row: None, old_key: key, path, action, clip_id: clip, favorite: fav, kills_override: ov, reason });
+        let ident = ident_for(&action, &path);
+        p.items.push(PreviewItem {
+            row: None,
+            old_key: key,
+            path,
+            action,
+            clip_id: clip,
+            favorite: fav,
+            kills_override: ov,
+            reason,
+            ident,
+        });
     }
     let mut dirs: Vec<String> = cfg.clip_dirs.clone();
     for d in crate::aclos::default_clip_dirs() {
@@ -310,6 +332,7 @@ pub fn preview_manifest(c: &Connection, manifest_path: &Path) -> Result<(Manifes
                 favorite: fav,
                 kills_override: ov,
                 reason: Some("缺少 path".into()),
+                ident: None,
             });
             continue;
         };
@@ -326,12 +349,14 @@ pub fn preview_manifest(c: &Connection, manifest_path: &Path) -> Result<(Manifes
                 favorite: fav,
                 kills_override: ov,
                 reason: Some(format!("与第 {first} 条重复，已跳过")),
+                ident: None,
             });
             continue;
         }
         seen_paths.insert(path_key(&abs), row);
         seen_keys.insert(key.clone(), row);
         let (action, clip, reason) = locate(c, &abs).map_err(|e| e.to_string())?;
+        let ident = ident_for(&action, &abs);
         p.items.push(PreviewItem {
             row: Some(row),
             old_key: key,
@@ -341,6 +366,7 @@ pub fn preview_manifest(c: &Connection, manifest_path: &Path) -> Result<(Manifes
             favorite: fav,
             kills_override: ov,
             reason,
+            ident,
         });
     }
     count(&mut p);
@@ -475,6 +501,53 @@ pub fn commit_manifest_with(
 mod tests {
     use super::*;
     const MAN: &str = include_str!("../../../tests/fixtures/valmoments/legacy-manifest.json");
+
+    #[test]
+    fn s5_file_swapped_between_preview_and_commit_is_stale() {
+        let d = std::env::temp_dir().join(format!("vmlegacy-s5-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let man_dir = d.join("旧版 导出");
+        std::fs::create_dir_all(man_dir.join("media")).unwrap();
+        for n in ["a", "b", "c"] {
+            std::fs::write(man_dir.join(format!("media/{n}.mp4")), format!("original {n}")).unwrap();
+        }
+        let mp = man_dir.join("legacy-manifest.json");
+        std::fs::write(&mp, MAN).unwrap();
+        let c = crate::db::open(&d.join("db.sqlite")).unwrap();
+        let q = |s: &str| -> i64 { c.query_row(s, [], |r| r.get(0)).unwrap() };
+        // new → new：预检后同路径换成另一个文件（另起文件号）
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        assert_eq!(pv.new, 3);
+        let tmp = man_dir.join("media/b.tmp");
+        std::fs::write(&tmp, "another file b!").unwrap();
+        std::fs::rename(&tmp, man_dir.join("media/b.mp4")).unwrap();
+        assert!(commit_manifest(&c, &mp, &pv).unwrap_err().starts_with("STALE"), "换片后本批作废");
+        assert_eq!(q("SELECT count(*) FROM clips"), 0, "没有写入任何素材");
+        assert_eq!(q("SELECT count(*) FROM annotations"), 0, "不继承收藏或人工值");
+        // 重新预检后正常提交；同一份预检重复提交被拒
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        commit_manifest(&c, &mp, &pv).unwrap();
+        assert!(commit_manifest(&c, &mp, &pv).unwrap_err().starts_with("STALE"), "重复提交旧预检");
+        // reuse → 内容变更（同文件号改写）
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        assert_eq!(pv.reuse, 3);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(man_dir.join("media/a.mp4"), "rewritten a with new content").unwrap();
+        let fav_before = q("SELECT count(*) FROM annotations WHERE favorite=1");
+        assert!(commit_manifest(&c, &mp, &pv).unwrap_err().starts_with("STALE"));
+        assert_eq!(q("SELECT count(*) FROM annotations WHERE favorite=1"), fav_before);
+        // 失联 → 重连：预检时缺失，提交前文件回来
+        std::fs::rename(man_dir.join("media/c.mp4"), d.join("c.away")).unwrap();
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        std::fs::rename(d.join("c.away"), man_dir.join("media/c.mp4")).unwrap();
+        assert!(commit_manifest(&c, &mp, &pv).unwrap_err().starts_with("STALE"));
+        // 稳定对照：不动文件，幂等
+        let (_, pv) = preview_manifest(&c, &mp).unwrap();
+        commit_manifest(&c, &mp, &pv).unwrap();
+        assert_eq!(q("SELECT count(*) FROM clips"), 3);
+        assert_eq!(q("SELECT count(*) FROM annotations WHERE favorite=1"), 1);
+        assert_eq!(q("SELECT count(*) FROM annotations WHERE kills_override IS NOT NULL"), 1);
+    }
 
     #[test]
     fn data01_manifest_twice_and_config() {

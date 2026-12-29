@@ -1,0 +1,3 @@
+test legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale ... FAILED
+thread 'legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale' (29435) panicked at crates/library/src/legacy.rs:498:47:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.01s

@@ -2,7 +2,7 @@
   // 原声波形：后端按区间解码出峰值（可见时才请求），区间变化后重取。
   import { invoke } from '@tauri-apps/api/core';
   let { clipId, inPts, outPts }: { clipId: string; inPts: string; outPts: string } = $props();
-  let cv: HTMLCanvasElement;
+  let cv = $state<HTMLCanvasElement>();
   let peaks = $state<number[] | null>(null);
   let none = $state(false);
   $effect(() => {

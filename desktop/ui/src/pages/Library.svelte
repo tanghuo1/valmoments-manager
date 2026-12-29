@@ -376,7 +376,7 @@
       {:else}
         <div class="row wrap cats" role="tablist" aria-label="分类">
           {#each CATS as [k, label]}
-            <button role="tab" aria-selected={category === k} aria-pressed={category === k} onclick={() => (category = k)}>
+            <button role="tab" aria-selected={category === k} onclick={() => (category = k)}>
               {label}<span class="cnt">{counts[k] ?? 0}</span>
             </button>
           {/each}
@@ -421,7 +421,7 @@
             <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
               style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
               role="option" aria-selected={app.highlight === c.id} tabindex="-1"
-              onclick={(e) => show(c, undefined, e)} ondblclick={() => show(c, true)}
+              onclick={(e) => show(c, undefined, e)} ondblclick={() => show(c, true)} onkeydown={(e) => e.key === 'Enter' && show(c, true)}
               oncontextmenu={(e) => { e.preventDefault(); void show(c, true, e); }}>
               <div class="inner">
                 <div class="thumb">
@@ -446,6 +446,8 @@
     </div>
   </section>
 
+  <!-- 预览区内的快捷键（空格、←/→、I/O）在容器上统一处理；焦点在内部按钮或视频上时生效 -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
     {#if app.narrow === 'narrow'}
       <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.suspend(); }}><Icon name="back" />返回素材</button>
@@ -523,7 +525,7 @@
     </div>
     <span class="dim mono">已选 {app.basket.length} 段 · 约 {fmtTime(basketDur)} · 源文件 {fmtBytes(basketSize)}</span>
     <details class="more">
-      <summary role="button">批量</summary>
+      <summary>批量</summary>
       <div class="menu panel col">
         <button class="quiet" onclick={batchFav}>收藏</button>
         <button class="quiet" onclick={batchTag}>加标签…</button>

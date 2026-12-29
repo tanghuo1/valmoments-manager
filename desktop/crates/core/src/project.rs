@@ -73,8 +73,25 @@ pub struct MediaRef {
     pub fps: Rational,
     pub video_stream: u32,
     pub audio_stream: Option<u32>,
+    /// 建立引用时记录的源文件身份（大小、修改时间、卷与文件号、内容签名）。
+    /// 导出前、入队、开始读取与发布前逐次核对，防止同路径被换成另一个文件。旧工程没有这一项。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ident: Option<SourceIdent>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+/// 源文件身份快照。字段缺失（如文件系统不提供文件号）时只比较可得的部分。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceIdent {
+    pub size: u64,
+    pub mtime_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_sig: Option<String>,
 }
 
 impl MediaRef {
@@ -223,6 +240,12 @@ impl From<crate::rational::RationalError> for ProjectError {
 }
 
 impl ProjectV1 {
+    /// 时间线实际引用的素材 ID。移出时间线的素材仍保留在 media 里（撤销需要），
+    /// 但离线/变更判断与导出依赖只看这个集合。
+    pub fn used_media_ids(&self) -> std::collections::BTreeSet<String> {
+        self.timeline.iter().map(|s| s.media_id.clone()).collect()
+    }
+
     pub fn from_json(s: &str) -> Result<Self, ProjectError> {
         // 先看版本号：高版本只读，不尝试按 v1 解析
         let v: Value = serde_json::from_str(s).map_err(|e| ProjectError::Json(e.to_string()))?;

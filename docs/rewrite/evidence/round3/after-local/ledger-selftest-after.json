@@ -1,0 +1,147 @@
+[
+ {
+  "case": "positive_control",
+  "status": "PASS",
+  "actual": [
+   "v/summary.json"
+  ]
+ },
+ {
+  "case": "no_commit",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "缺少提交号"
+   ]
+  ]
+ },
+ {
+  "case": "no_dirty",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区状态未知（缺 dirty）"
+   ]
+  ]
+ },
+ {
+  "case": "dirty_null",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区状态未知（缺 dirty）"
+   ]
+  ]
+ },
+ {
+  "case": "dirty_true",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区有未提交改动"
+   ]
+  ]
+ },
+ {
+  "case": "other_commit_summary",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "提交 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 与构建提交不符"
+   ]
+  ]
+ },
+ {
+  "case": "inject_dir",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "失败注入运行（fail_assert），不作为验收证据"
+   ]
+  ]
+ },
+ {
+  "case": "synthetic_dir",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "合成输入（判定自检），不作为验收证据"
+   ]
+  ]
+ },
+ {
+  "case": "no_manifest",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "wrong_run",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "old_attempt",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "manifest_other_commit",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "tampered_after_manifest",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "missing_attachment_reported",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/media-cases.json",
+    "清单列出但文件缺失"
+   ]
+  ]
+ },
+ {
+  "case": "duplicate_manifest",
+  "status": "PASS",
+  "actual": {
+   "used": [
+    "a/summary.json"
+   ]
+  }
+ },
+ {
+  "case": "stale_media_timing_excluded",
+  "status": "PASS",
+  "actual": "               收到 49/50              中位数 1234 ms（libx264，含成片校验）                    "
+ },
+ {
+  "case": "49_success_1_missing",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "49",
+   "失败次数": "0",
+   "缺失次数": "1",
+   "判定": "诊断未达标"
+  }
+ },
+ {
+  "case": "text_only_counts_unknown",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "未知",
+   "失败次数": "未知",
+   "缺失次数": "未知"
+  }
+ }
+]
