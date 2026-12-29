@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "commit": "fb021a0db1fb58686d11c7f49e18049ac97e4b7a",
+ "run_id": "52522159292",
+ "run_attempt": "1",
+ "platform": "windows",
+ "job": "compare",
+ "files": [
+  {
+   "path": "perf-new.json",
+   "sha256": "15340a827cd26f9674c022d2ca467359dda1a36a34805e278ab202d224d6e59b",
+   "bytes": 13830
+  },
+  {
+   "path": "perf-old.json",
+   "sha256": "787ad42f6238da422ea4014e815f13616255e4ceab60e85ed1f65bf6c6b15648",
+   "bytes": 13827
+  },
+  {
+   "path": "sizes.txt",
+   "sha256": "7b3de44b1fa406b15a9bf3c38dd674822d0f5220b41e36310eb380d8d85e7460",
+   "bytes": 86
+  }
+ ]
+}

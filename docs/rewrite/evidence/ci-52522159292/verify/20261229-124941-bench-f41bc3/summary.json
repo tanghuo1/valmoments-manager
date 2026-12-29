@@ -1,0 +1,171 @@
+{
+  "run_id": "20261229-124941-bench-f41bc3",
+  "commit": "fb021a0db1fb58686d11c7f49e18049ac97e4b7a",
+  "dirty": false,
+  "suite": "Bench",
+  "inject": "",
+  "ci_run": "52522159292",
+  "synthetic": false,
+  "started": "2026-12-29T12:49:41.2619369+00:00",
+  "seconds": 664,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "gpu": "Microsoft Hyper-V Video"
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "exit_code": 0,
+  "expected": [
+    "PLAY-01.diag",
+    "PERF-02.ci",
+    "PERF-03.ci"
+  ],
+  "counts": {
+    "pass": 11,
+    "fail": 0,
+    "blocked_or_not_run": 0,
+    "manual_not_run": 2
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.ffmpeg",
+      "status": "PASS",
+      "expected": "desktop/ffmpeg-bin 下有 ffmpeg/ffprobe",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PLAY-01.diag",
+      "status": "PASS",
+      "expected": "诊断：10 个不同素材 × 5 轮，每轮各一次，画面码与预期一致且 0～5 秒内；帧回调 P50≤300 ms、P95≤750 ms",
+      "actual": "计划 50，收到 50，正确 50，失败 0，缺失 0，P50 40.3 ms，P95 49.0 ms",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "diagnostic",
+      "metrics": {
+        "failed": 0,
+        "missing": 0,
+        "ok": 50,
+        "p50_ms": 40.3,
+        "p95_ms": 49.0,
+        "planned": 50,
+        "received": 50
+      }
+    },
+    {
+      "id": "PERF-02.ci",
+      "status": "PASS",
+      "expected": "三轮 × 100 次切片全部正确 + 每轮 5 次编码开始后取消且终态为已取消；基线与每轮恢复各采满 60 秒；恢复内存 ≤300 MiB、CPU <1%",
+      "actual": "基线 73.0 MiB；峰值 388.1/331.3/328.8；恢复 63.5 MiB/0.093%，61.7 MiB/0.060%，59.3 MiB/0.046%；切片 300 条；取消 15 条；无问题",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "automated-ci",
+      "metrics": {
+        "failed": 0,
+        "missing": 0,
+        "ok": 315,
+        "planned": 315,
+        "received": 315,
+        "rounds": 3
+      }
+    },
+    {
+      "id": "PERF-03.ci",
+      "status": "PASS",
+      "expected": "恢复均值不逐轮增长超过 32 MiB 或 15%；退出 10 秒后无本应用遗留进程",
+      "actual": "末轮较基线 -13.7 MiB，逐轮增长=false；残留 0；无问题",
+      "evidence": "bench-cases.json",
+      "reason": "",
+      "kind": "automated-ci"
+    },
+    {
+      "id": "PLAY-01",
+      "status": "NOT_RUN",
+      "expected": "10 段 1080p60 实片轮转 50 次，以可见正确画面计时 P50≤300ms P95≤750ms",
+      "actual": "需要可见窗口与录屏/采样取证",
+      "evidence": "",
+      "reason": "应用内帧回调计时只作诊断（PLAY-01.diag）",
+      "kind": "manual"
+    },
+    {
+      "id": "PLAY-04",
+      "status": "NOT_RUN",
+      "expected": "2 分钟 1080p60 单独播放/扫描/导出时的丢帧与停画",
+      "actual": "需要真机",
+      "evidence": "",
+      "reason": "",
+      "kind": "manual"
+    }
+  ]
+}

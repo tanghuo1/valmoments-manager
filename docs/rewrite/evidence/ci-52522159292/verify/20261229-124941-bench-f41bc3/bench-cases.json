@@ -1,0 +1,55 @@
+{
+  "blocked": 0,
+  "cases": [
+    {
+      "actual": "计划 50，收到 50，正确 50，失败 0，缺失 0，P50 40.3 ms，P95 49.0 ms",
+      "evidence": "play01-diag.json",
+      "expected": "诊断：10 个不同素材 × 5 轮，每轮各一次，画面码与预期一致且 0～5 秒内；帧回调 P50≤300 ms、P95≤750 ms",
+      "id": "PLAY-01.diag",
+      "kind": "diagnostic",
+      "metrics": {
+        "failed": 0,
+        "missing": 0,
+        "ok": 50,
+        "p50_ms": 40.3,
+        "p95_ms": 49.0,
+        "planned": 50,
+        "received": 50
+      },
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "基线 73.0 MiB；峰值 388.1/331.3/328.8；恢复 63.5 MiB/0.093%，61.7 MiB/0.060%，59.3 MiB/0.046%；切片 300 条；取消 15 条；无问题",
+      "evidence": "perf02-memory.json",
+      "expected": "三轮 × 100 次切片全部正确 + 每轮 5 次编码开始后取消且终态为已取消；基线与每轮恢复各采满 60 秒；恢复内存 ≤300 MiB、CPU <1%",
+      "id": "PERF-02.ci",
+      "kind": "automated-ci",
+      "metrics": {
+        "failed": 0,
+        "missing": 0,
+        "ok": 315,
+        "planned": 315,
+        "received": 315,
+        "rounds": 3
+      },
+      "reason": "",
+      "status": "PASS"
+    },
+    {
+      "actual": "末轮较基线 -13.7 MiB，逐轮增长=false；残留 0；无问题",
+      "evidence": "perf02-memory.json",
+      "expected": "恢复均值不逐轮增长超过 32 MiB 或 15%；退出 10 秒后无本应用遗留进程",
+      "id": "PERF-03.ci",
+      "kind": "automated-ci",
+      "reason": "",
+      "status": "PASS"
+    }
+  ],
+  "environment": {
+    "tool": "vmtest analyze-bench"
+  },
+  "failed": 0,
+  "passed": 3,
+  "suite": "bench"
+}

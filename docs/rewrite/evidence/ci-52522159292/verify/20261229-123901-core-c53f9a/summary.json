@@ -1,0 +1,687 @@
+{
+  "run_id": "20261229-123901-core-c53f9a",
+  "commit": "fb021a0db1fb58686d11c7f49e18049ac97e4b7a",
+  "dirty": false,
+  "suite": "Core",
+  "inject": "",
+  "ci_run": "52522159292",
+  "synthetic": false,
+  "started": "2026-12-29T12:39:01.4919124+00:00",
+  "seconds": 30,
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v22.24.0",
+    "ffmpeg": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "gpu": "Microsoft Hyper-V Video"
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "exit_code": 0,
+  "expected": [
+    "CORE.fmt",
+    "CORE.clippy",
+    "CORE.cargo_test",
+    "CORE.ui_typecheck",
+    "CORE.ui_tests"
+  ],
+  "counts": {
+    "pass": 72,
+    "fail": 0,
+    "blocked_or_not_run": 0,
+    "manual_not_run": 0
+  },
+  "cases": [
+    {
+      "id": "PRE.cargo",
+      "status": "PASS",
+      "expected": "cargo 可用",
+      "actual": "cargo 1.101.0 (6b5fa4792 2026-12-16)",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.rustc",
+      "status": "PASS",
+      "expected": "rustc 可用",
+      "actual": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.node",
+      "status": "PASS",
+      "expected": "node 可用",
+      "actual": "v22.24.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.pnpm",
+      "status": "PASS",
+      "expected": "pnpm 可用",
+      "actual": "9.15.9",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.toolchain",
+      "status": "PASS",
+      "expected": "锁定 Rust 工具链",
+      "actual": "1.101.0",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.Cargo.lock",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "Cargo.lock",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.lock.ui/pnpm-lock.yaml",
+      "status": "PASS",
+      "expected": "锁文件存在",
+      "actual": "ui/pnpm-lock.yaml",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "PRE.ffmpeg",
+      "status": "PASS",
+      "expected": "desktop/ffmpeg-bin 下有 ffmpeg/ffprobe",
+      "actual": "ffmpeg version n7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+      "evidence": "",
+      "reason": "",
+      "kind": "environment"
+    },
+    {
+      "id": "CORE.fmt",
+      "status": "PASS",
+      "expected": "cargo fmt 无差异",
+      "actual": "exit=0",
+      "evidence": "core.fmt.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "CORE.clippy",
+      "status": "PASS",
+      "expected": "clippy 无正确性错误",
+      "actual": "exit=0",
+      "evidence": "core.clippy.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::contain_960x720_has_160px_bars",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::cover_crops",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::default_tiers",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::native_16x9_not_restretched",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::r8_original_canvas_and_labels",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::rotation_swaps",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.canvas::tests::stretch_960x720_to_1280x720",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::s4_tests::s4_rescale_between_time_bases",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::tests::edits_undo_back_to_original",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::tests::invalid_edit_keeps_project",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.frame::tests::cfr_and_vfr",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.gate_selftest::injected_failure_is_detected",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.edit::tests::locked_segments_protected",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.plan::tests::cumulative_rounding_not_per_segment",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.plan::tests::manual_sample_matches_expected",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.plan::tests::variant_7_15_is_29s",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.project::tests::parse_sample_and_roundtrip",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.project::tests::rejects_bad",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.rational::tests::basic",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.rational::tests::overflow_detected",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.project::tests::unknown_fields_and_big_pts_preserved",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.template::tests::kills18_matches_expected",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.template::tests::no_anchor_is_pending_not_invented",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-core.template::tests::locked_kept_and_missing_reported",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-jobs.tests::lifecycle",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.aclos::tests::decrypt_and_parse_synthetic",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.drafts::tests::s2_archive_failure_keeps_original",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.drafts::tests::s2_later_then_edit_save_keeps_pending_draft",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.drafts::tests::s2_stale_owner_cannot_clear_newer_draft",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.drafts::tests::s2_two_pendings_corrupt_and_explicit_discard",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.db::tests::create_reopen_and_interrupted_migration",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.fileops::tests::data05_fileops",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.fileops::tests::r6_plan_snapshot_rechecked_before_apply",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.legacy::tests::r5_account_backfill_reimport_and_manual_priority",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.legacy::tests::data01_manifest_twice_and_config",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.legacy::tests::r5_missing_path_rows_do_not_shift_fields",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.legacy::tests::r5_interrupted_commit_rolls_back_everything",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.mapping::tests::names",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.paths::tests::normcase",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.scan::tests::diff_scan_offline_rename_replace",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.scan::tests::name_kills_boundaries",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.search::tests::data04_terms",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.search::tests::paging_stable_and_relocate",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-library.scan::tests::r6_overwrite_in_place_vs_continued_recording",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.match01.match01_sequential_events",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.repro-round1.r5_account_backfill_ignored",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.repro-round1.r5_missing_path_row_shifts_fields",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.repro-round1.r6_plan_executes_on_swapped_file",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.repro-round1.r6_replaced_file_inherits_favorite",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-media.compile::tests::graph_shape",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vm-media.export::tests::commit_never_overwrites",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vmtest.bench::tests::good_fixture_passes",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vmtest.bench::tests::s8_metrics_are_structured",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "TEST.vmtest.bench::tests::every_injection_blocks_release",
+      "status": "PASS",
+      "expected": "cargo test 断言全部成立",
+      "actual": "ok",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "CORE.cargo_test",
+      "status": "PASS",
+      "expected": "Rust 单元与集成测试全部通过（逐条见 TEST.*）",
+      "actual": "exit=0，解析到 59 条，失败 0 条",
+      "evidence": "core.test.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "CORE.ui_typecheck",
+      "status": "PASS",
+      "expected": "前端类型检查无错误",
+      "actual": "exit=0",
+      "evidence": "ui.check.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "CORE.ui_tests",
+      "status": "PASS",
+      "expected": "前端单元测试通过",
+      "actual": "exit=0",
+      "evidence": "ui.test.log",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}

@@ -29,3 +29,4 @@
 - 前端交互回归 desktop/ui/e2e（Playwright + 真实前端构建 + 真实解码 + 模拟后端）：基线 2/21 通过 → 修复后 24/24。Rust 复现测试 repro_round1：基线 0/4 → 修复后 4/4。
 - 2026-12-27 收尾：受测提交 bb545fc1，CI run 52065354605 七个作业全绿（gate-selftest 12/12 注入被拦）；台账 PASS 13 / NOT_RUN 46 / BLOCKED 5 / DEFERRED 8 / FAIL 0（规则变严：需人工证据的项不再记 PASS）；报告 docs/rewrite/ValMoments Studio 第二轮修复交付报告.md；发布状态 HOLD。
 - 2026-12-29 第三轮（审核包 review-52065354605）：S1 选中/播放分离与离线段操作；S2 待恢复草稿归档（drafts.rs）；S3 源文件身份 identity.rs + 导出四时点核对与 Windows 固定；S4 重连按时间基换算（Edit::Reconnect）；S5 迁移预检带文件身份、后端保存预检；S6 依赖只看时间线；S7 证据清单 evidence_manifest.py + ledger 只读已验证清单 + 结构化次数；S8 判定逐轮逐素材核对；S9 replace_segment 单次编辑。修复前后证据在 evidence/round3/。
+- 2026-12-29 第三轮收尾：受测提交 fb021a0d，CI 52522159292 全绿；台账 PASS 13/NOT_RUN 46/BLOCKED 5/DEFERRED 8/FAIL 0；报告 docs/rewrite/ValMoments Studio 第三轮修复交付报告.md；HOLD。
