@@ -456,7 +456,14 @@ pub fn save_detailed(store: &DraftStore, conn: &Connection, slot: &mut Slot, tar
     }
     let tc = canon(target);
     let _lock = lock_target(&tc)?;
-    let over = slot.baseline.as_ref().filter(|b| b.path == tc).cloned();
+    // 同一个目标：规范路径相同；或（Windows 短名/长名等写法不同）磁盘上就是基准记录的那个文件（卷号 + 文件号）
+    let same_file = |b: &Baseline| {
+        b.path == tc
+            || (target.exists()
+                && matches!((&b.ident, crate::identity::capture(target)), (Some(x), Some(y))
+                    if x.volume_id.is_some() && x.file_id.is_some() && x.volume_id == y.volume_id && x.file_id == y.file_id))
+    };
+    let over = slot.baseline.as_ref().filter(|b| same_file(b)).cloned();
     match &over {
         Some(b) => {
             let cur =
@@ -550,8 +557,12 @@ pub fn save_detailed(store: &DraftStore, conn: &Connection, slot: &mut Slot, tar
     }
     store.clear_session(&p.id, slot.autosave_sha.as_deref());
     slot.path = Some(target.to_path_buf());
-    slot.baseline =
-        Some(Baseline { path: tc, project_id: p.id.clone(), sha: sha(json.as_bytes()), ident: crate::identity::capture(target) });
+    slot.baseline = Some(Baseline {
+        path: canon(target),
+        project_id: p.id.clone(),
+        sha: sha(json.as_bytes()),
+        ident: crate::identity::capture(target),
+    });
     slot.dirty = false;
     slot.recovery = None;
     slot.autosave_sha = None;
@@ -1131,5 +1142,23 @@ mod tests {
         assert_eq!(oks, 1, "同一基准的两次保存只能成功一次，另一方得到冲突");
         let on_disk = open_file(&env.store(), &path).unwrap();
         assert_eq!(on_disk.session.project().timeline.len(), 2);
+    }
+
+    #[test]
+    fn v1_second_save_with_noncanonical_new_path() {
+        // Windows CI 暴露：首次保存时目标不存在，规范化得到短名写法；文件建好后再规范化是长名写法，
+        // 第二次保存被误判为「新目标已存在」。这里用含 .. 的写法在 Linux 上复现同一类差异
+        let env = Env::new("v1-noncanon");
+        std::fs::create_dir_all(env.d.join("sub")).unwrap();
+        let p = env.d.join("sub").join("..").join("工程 A.vmproj");
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        let (store, db) = (env.store(), env.conn());
+        let mut s = Slot::new(EditSession::new(a), None, true);
+        save(&store, &db, &mut s, &p, 1).unwrap();
+        let r = s.session.revision();
+        s.session.apply(r, &Edit::Remove { segment_id: "seg-3".into() }).unwrap();
+        s.dirty = true;
+        save(&store, &db, &mut s, &p, 2).expect("同一文件第二次保存应成功");
+        assert_eq!(open_file(&env.store(), &env.a_path()).unwrap().session.project().timeline.len(), 2);
     }
 }

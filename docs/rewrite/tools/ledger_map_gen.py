@@ -111,7 +111,7 @@ U3T=[L('identity::u3_tests::u3_six_source_groups')]+E('U3.unverified_blocks_expo
 more('VM-25', U12)
 for i in ('VM-19','VM-23'): more(i, U3T)
 # 第六轮 V1～V5
-V1T=[L('workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten'),L('workspace::tests::review5_same_id_restored_draft_can_save'),
+V1T=[L("workspace::tests::v1_second_save_with_noncanonical_new_path"),L("workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten"),L('workspace::tests::review5_same_id_restored_draft_can_save'),
      L('workspace::tests::v1_restored_draft_never_overwrites_a_changed_target'),L('workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as'),
      L('workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds'),L('workspace::tests::v1_concurrent_saves_only_one_wins'),
      'TEST.valmoments-studio.commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project']+E('V1.conflict_blocks_overwrite')
