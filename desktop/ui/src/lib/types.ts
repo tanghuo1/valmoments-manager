@@ -224,6 +224,7 @@ export interface ProjectView {
   /** 素材库里已被替换或内容已更新的素材 */
   changed: string[];
   autosave_error: string | null;
+  saved_current?: string | null;
   recovery: { key: string; error: string | null; autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number } | null;
 }
 

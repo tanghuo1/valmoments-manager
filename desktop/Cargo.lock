@@ -3746,6 +3746,7 @@ dependencies = [
  "serde",
  "serde_json",
  "vm-core",
+ "vm-jobs",
  "vm-library",
  "vm-media",
 ]

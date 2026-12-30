@@ -44,6 +44,21 @@ for ($i = 0; $i -lt $Runs; $i++) {
   $starts += $ms
   if ($i -lt $Runs - 1) { $null = $p.CloseMainWindow(); Start-Sleep 4; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }; Get-Process -Name $exeName -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 }
+# 按进程类型分解私有工作集（主进程 / WebView2 浏览器、渲染、GPU、工具进程 / ffmpeg 等媒体子进程）
+function Breakdown {
+  $ids = Group-Ids $p.Id
+  $procs = @(Get-CimInstance Win32_Process | Where-Object { $ids -contains [int]$_.ProcessId })
+  $perf = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $ids -contains [int]$_.IDProcess })
+  $out = [ordered]@{}
+  foreach ($q in $procs) {
+    $kind = if ([int]$q.ProcessId -eq $p.Id) { 'main' }
+      elseif ($q.Name -like 'msedgewebview2*') { if ($q.CommandLine -match '--type=([\w-]+)') { 'webview-' + $Matches[1] } else { 'webview-browser' } }
+      elseif ($q.Name -like 'ffmpeg*' -or $q.Name -like 'ffprobe*') { 'media' } else { 'other-' + $q.Name }
+    $ws = ($perf | Where-Object { [int]$_.IDProcess -eq [int]$q.ProcessId } | Measure-Object WorkingSetPrivate -Sum).Sum
+    $out[$kind] = [math]::Round((($out[$kind] ?? 0) * 1MB + $ws) / 1MB, 1)
+  }
+  return $out
+}
 function Sample-Window([int]$secs) {
   $out = @()
   for ($t = 0; $t -le $secs; $t++) {
@@ -59,6 +74,7 @@ function Sample-Window([int]$secs) {
 Start-Sleep -Seconds 15
 # 前台空闲：窗口可见
 $samples = Sample-Window $IdleSeconds
+$fgParts = Breakdown
 $cpuPct = 100.0 * ($samples[-1].cpu_s - $samples[0].cpu_s) / [math]::Max(1, $IdleSeconds) / $lp
 $avg = ($samples | Measure-Object ws_private -Average).Average / 1MB
 $peak = ($samples | Measure-Object ws_private -Maximum).Maximum / 1MB
@@ -68,10 +84,15 @@ $p.Refresh()
 $null = [VmPerf.U32]::ShowWindow($p.MainWindowHandle, 6)
 Start-Sleep -Seconds 10
 $bg = Sample-Window $IdleSeconds
+$bgParts = Breakdown
 $bgCpu = 100.0 * ($bg[-1].cpu_s - $bg[0].cpu_s) / [math]::Max(1, $IdleSeconds) / $lp
 $bgAvg = ($bg | Measure-Object ws_private -Average).Average / 1MB
 $null = [VmPerf.U32]::ShowWindow($p.MainWindowHandle, 9)
-Start-Sleep -Seconds 2
+# 恢复：还原窗口 10 秒后采样 20 秒
+Start-Sleep -Seconds 10
+$rs = Sample-Window 20
+$rsAvg = ($rs | Measure-Object ws_private -Average).Average / 1MB
+$rsParts = Breakdown
 $null = $p.CloseMainWindow(); Start-Sleep 6; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 Start-Sleep 10
 $left = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue).Count
@@ -80,7 +101,8 @@ $res = [ordered]@{
   label = $Label; exe = $Exe; runs = $Runs; window_ms = $starts; idle_seconds = $IdleSeconds
   idle_cpu_pct = [math]::Round($cpuPct, 3); idle_ws_private_avg_mib = [math]::Round($avg, 1); idle_ws_private_peak_mib = [math]::Round($peak, 1)
   max_procs = ($samples | Measure-Object procs -Maximum).Maximum; residue_after_10s = $left
-  bg_cpu_pct = [math]::Round($bgCpu, 3); bg_ws_private_avg_mib = [math]::Round($bgAvg, 1); trim_disabled = [bool]$env:VM_NO_MEM_TRIM
+  bg_cpu_pct = [math]::Round($bgCpu, 3); bg_ws_private_avg_mib = [math]::Round($bgAvg, 1); restore_ws_private_avg_mib = [math]::Round($rsAvg, 1)
+  breakdown_mib = [ordered]@{ foreground = $fgParts; minimized = $bgParts; restored = $rsParts }
   logical_processors = $lp; os = [Environment]::OSVersion.VersionString; cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
   note = '窗口出现时间 = 进程启动到主窗口句柄出现（不等于首屏可交互）；空闲 = 启动后 15 秒再采样；后台 = 最小化 10 秒后再采样'
   samples = $samples; bg_samples = $bg

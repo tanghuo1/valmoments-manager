@@ -82,14 +82,14 @@ export const api = {
   openProject: (path: string) => call<T.ProjectView>('open_project', { path }),
   listProjects: () => call<{ id: string; path: string; name: string | null; updated_ms: number }[]>('list_projects'),
   closeProject: (id: string, discard: boolean) => call<void>('close_project', { id, discard }),
-  resolveRecovery: (id: string, action: 'restore' | 'discard' | 'later') => call<T.ProjectView>('resolve_recovery', { id, action }),
+  resolveRecovery: (id: string, action: 'restore' | 'discard' | 'later', expectedRevision?: number) => call<T.ProjectView>('resolve_recovery', { id, action, expectedRevision }),
   listRecoverable: () => call<T.Recoverable[]>('list_recoverable'),
   reopenPending: (key: string) => call<T.ProjectView>('reopen_pending', { key }),
   openAutosave: (id: string) => call<T.ProjectView>('open_autosave', { id }),
   replaceSegment: (id: string, expectedRevision: number, segmentId: string, item: { clip_id: string; in_pts?: string; out_pts?: string }) =>
     call<T.ProjectView>('replace_segment', { id, expectedRevision, segmentId, item }),
-  reconnectMedia: (id: string, expectedRevision: number, mediaId: string, newPath: string, force: boolean) =>
-    call<T.ProjectView>('reconnect_media', { id, expectedRevision, mediaId, newPath, force }),
+  reconnectMedia: (id: string, expectedRevision: number, mediaId: string, newPath: string, force: boolean, confirmReplace = false) =>
+    call<T.ProjectView>('reconnect_media', { id, expectedRevision, mediaId, newPath, force, confirmReplace }),
   draftTemplate: (templateId: string, clipIds: string[], baseProject?: string) =>
     call<T.DraftView>('draft_template', { req: { template_id: templateId, clip_ids: clipIds, base_project: baseProject } }),
   planExport: (req: Record<string, unknown>) => call<T.PlanView>('plan_export', { req }),

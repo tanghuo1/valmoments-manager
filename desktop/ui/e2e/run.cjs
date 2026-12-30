@@ -567,6 +567,70 @@ async function s9(browser, fmt) {
   await page.close();
 }
 
+// ---------------- T1：同一工程有未保存修改时恢复旧草稿，先确认；取消不发命令；确认后带修订号，提示当前编辑已另存
+async function t1(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => {
+    window.__mock.recovery = { key: 'p1-1-0', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3 };
+    window.__mock.pendingList = [{ id: 'p1', key: 'p1-1-0', name: '测试工程 1', autosave_ms: 2, saved_path: null, segments: 3, pending: true, readable: true }];
+  });
+  await openProject(page, [0, 1]);
+  await page.getByText('稍后处理', { exact: true }).click();
+  await page.locator('.seg').nth(1).click(); await sleep(450);
+  await page.keyboard.press('Delete'); await sleep(400);
+  await page.locator('section[aria-label="素材"] button.pend').first().click(); await sleep(350);
+  await page.getByText('恢复草稿', { exact: true }).click(); await sleep(300);
+  const dlg1 = await page.locator('[role="alertdialog"]').innerText().catch(() => '');
+  await page.getByRole('button', { name: '取消' }).click().catch(() => {}); await sleep(250);
+  const afterCancel = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery' && t.args.action === 'restore').length);
+  const rev = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'apply_edit').length);
+  await page.getByText('恢复草稿', { exact: true }).click(); await sleep(300);
+  await page.getByRole('button', { name: '另存当前并恢复' }).click().catch(() => {}); await sleep(400);
+  const calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery' && t.args.action === 'restore').map((t) => t.args.expectedRevision));
+  const toast = await page.locator('.toasts').innerText().catch(() => '');
+  add('T1.restore_confirm_dirty', /另存/.test(dlg1) && afterCancel === 0 && calls.length === 1 && calls[0] === 1 + rev && /另存/.test(toast),
+    '有未保存修改时先确认（另存当前并恢复 / 取消）；取消不发命令；确认后带当前修订号恢复，并提示当前编辑已另存', { dlg1, afterCancel, calls, toast });
+  await page.close();
+}
+
+// ---------------- T3：素材不在库里 → 「登记并重连」；后端异常返回空 ID 时不伪报成功、入口保留
+async function t3(browser, fmt) {
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { window.__mock.nullClipIdx = [1]; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(400);
+    const btn = page.locator('section[aria-label="属性"] button', { hasText: '登记并重连' });
+    const shown = await btn.count();
+    await page.evaluate(() => (window.__trace.length = 0));
+    await btn.click().catch(() => {}); await sleep(900);
+    const st = await page.evaluate(() => ({
+      cmds: window.__trace.filter((x) => ['reconnect_media', 'open_clip'].includes(x.cmd)).map((x) => x.cmd + ':' + (x.args.clipId ?? x.args.newPath ?? '')),
+      inDisabled: [...document.querySelectorAll('button')].find((x) => x.innerText.includes('I 设首帧'))?.disabled,
+      left: [...document.querySelectorAll('section[aria-label="属性"] button')].filter((b) => b.innerText.includes('登记并重连')).length,
+    }));
+    add('T3.register_and_reconnect', shown === 1 && st.cmds[0]?.startsWith('reconnect_media:') && st.cmds.includes('open_clip:clipB') && st.inDisabled === false && st.left === 0,
+      '不在素材库的片段显示「登记并重连」；登记后打开新 ID 播放，I/O 可用，入口消失', { shown, ...st });
+    await page.close();
+  }
+  {
+    const { page } = await newPage(browser, fmt);
+    await page.evaluate(() => { const M = window.__mock; M.offlineIdx = [1]; M.dialogPath = 'D:/新位置/校准 B.mp4'; M.reconnectNullId = true; });
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(400);
+    await page.locator('section[aria-label="属性"] button', { hasText: '重新连接' }).click().catch(() => {}); await sleep(900);
+    const st = await page.evaluate(() => ({
+      opened: window.__trace.filter((x) => x.cmd === 'open_clip').length,
+      inDisabled: [...document.querySelectorAll('button')].find((x) => x.innerText.includes('I 设首帧'))?.disabled,
+      retry: [...document.querySelectorAll('section[aria-label="属性"] button')].filter((b) => /登记并重连|重新选择/.test(b.innerText)).length,
+      toast: document.querySelector('.toasts')?.innerText ?? '',
+    }));
+    add('T3.null_id_fallback', st.opened === 0 && st.inDisabled === true && st.retry >= 2 && !/已重新连接/.test(st.toast) && /还没登记/.test(st.toast),
+      '后端异常返回空 ID：不提示成功、不播放、I/O 禁用，保留「登记并重连 / 重新选择」', st);
+    await page.close();
+  }
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -578,7 +642,7 @@ async function s9(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

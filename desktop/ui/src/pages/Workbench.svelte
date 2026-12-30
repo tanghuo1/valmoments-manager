@@ -134,7 +134,14 @@
   async function recovery(action: 'restore' | 'discard' | 'later') {
     if (!pv) return;
     if (action === 'discard' && !(await app.confirm({ title: '保留原版', body: '将删除这份较新的草稿，工程文件保持不变。此操作不能撤销。', ok: '删除草稿' }))) return;
-    app.project = await api.resolveRecovery(pv.id, action).catch((e) => (app.toast(hint(e), 'error'), pv));
+    // 当前有未保存内容或撤销记录：恢复前先确认；后端会先把当前编辑另存为一份待恢复的草稿，再恢复（只打开列表或取消都不写文件）
+    if (action === 'restore' && (pv.dirty || pv.can_undo) &&
+      !(await app.confirm({ title: '恢复草稿', body: '恢复会替换当前编辑。当前编辑会先另存在「待恢复的草稿」里，可以随时找回。', ok: '另存当前并恢复' }))) return;
+    const v = await api.resolveRecovery(pv.id, action, pv.revision).catch((e) => (app.toast(hint(e), 'error'), null));
+    if (v) {
+      app.project = v;
+      if (action === 'restore' && v.saved_current) app.toast('已恢复草稿；恢复前的编辑已另存在「待恢复的草稿」里');
+    }
     void loadPending();
   }
   /** 待恢复的草稿（「稍后处理」后仍可在这里再次进入） */
@@ -300,16 +307,29 @@
     }
     if (shownId === s.id) { selGen++; player?.suspend(); shownId = null; }
   }
-  async function reconnect(mediaId: string) {
+  /** 重连：只登记选中的这一个文件（不扫描它所在的目录）。素材库里同路径记录的是另一个文件 → 先确认再用磁盘上的文件。
+   *  后端没返回可播放的素材 ID 时不算成功：不提示成功，按钮保留，可以再试或重新选择。 */
+  async function reconnect(mediaId: string, knownPath?: string) {
     if (!pv) return;
-    const f = await openDialog({ title: '重新连接素材', filters: [{ name: '视频', extensions: ['mp4', 'mov', 'mkv'] }] });
+    const f = knownPath ?? (await openDialog({ title: '重新连接素材', filters: [{ name: '视频', extensions: ['mp4', 'mov', 'mkv'] }] }));
     if (typeof f !== 'string') return;
-    try {
-      app.project = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, false);
-    } catch (e: any) {
-      if (e?.code === 'RECONNECT_MISMATCH' && (await app.confirm({ title: '素材不一致', body: e.message + '。仍要使用这个文件吗？', ok: '仍然使用' }))) {
-        app.project = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, true).catch((x) => (app.toast(hint(x), 'error'), pv));
-      } else app.toast(hint(e), 'error');
+    let force = false, replace = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const v = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, force, replace);
+        app.project = v;
+        const m = v.project.media.find((x) => x.id === mediaId);
+        if (!m?.clip_id) { app.toast('素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择', 'error'); return; }
+        app.toast('已重新连接');
+        const i = v.project.timeline.findIndex((x) => x.id === selectedId);
+        if (i >= 0 && v.project.timeline[i].media_id === mediaId) { shownId = null; select(i); }
+        return;
+      } catch (e: any) {
+        if (e?.code === 'RECONNECT_MISMATCH' && !force && (await app.confirm({ title: '素材不一致', body: e.message + '。仍要使用这个文件吗？', ok: '仍然使用' }))) { force = true; continue; }
+        if (e?.code === 'RECONNECT_STALE' && !replace && (await app.confirm({ title: '素材库记录不一致', body: e.message, ok: '使用磁盘上的文件' }))) { replace = true; continue; }
+        if (!['RECONNECT_MISMATCH', 'RECONNECT_STALE'].includes(e?.code)) app.toast(hint(e), 'error');
+        return;
+      }
     }
   }
   /** 从时间线移除当前选中的片段（只影响这份工程，不删本地文件）。没有合法对象就不发命令 */
@@ -360,12 +380,12 @@
     {/if}
   </div>
 {:else}
-  <div class="wb" class:narrow={app.narrow === 'narrow'}>
+  <div class={['wb', { narrow: app.narrow === 'narrow' }]}>
     <section class="mats panel col" aria-label="素材">
       <h3>选片篮</h3>
       <div class="scroll col grow">
         {#each app.basket as id}
-          {@const c = app.basketInfo[id]}
+          {const c = $derived(app.basketInfo[id])}
           {#if c}<div class="mat row"><img alt="" src={thumbUrl(c, 120)} /><span class="ellipsis grow">{c.agent ?? c.file_name}</span></div>{/if}
         {/each}
       </div>
@@ -412,7 +432,7 @@
     <section class="props panel col" aria-label="属性">
       <h3>片段属性</h3>
       {#if selSeg}
-        {@const m = media(selSeg)!}
+        {const m = $derived(media(selSeg)!)}
         <div class="dim small ellipsis" title={m.path}>{m.path.split(/[\\/]/).pop()}</div>
         <div class="mono">{fmtTime(ptsToSec(selSeg.in_pts, m.time_base, m.start_pts), true)} – {fmtTime(ptsToSec(selSeg.out_pts, m.time_base, m.start_pts), true)}（{segSec(selSeg).toFixed(2)} 秒）</div>
         <div class="row wrap">
@@ -431,7 +451,8 @@
           <button disabled={selSeg.locked || !inSync} onclick={split}><Icon name="split" />在播放头拆分</button>
           <button disabled={selSeg.locked || busy} onclick={replaceWithPreview}>替换为预览片段</button>
           <button disabled={selSeg.locked} onclick={removeSelected}><Icon name="trash" />从时间线移除</button>
-          {#if pv.offline.includes(m.id) || pv.changed.includes(m.id)}<button class="primary" onclick={() => reconnect(m.id)}>重新连接…</button>{/if}
+          {#if pv.offline.includes(m.id) || pv.changed.includes(m.id)}<button class="primary" onclick={() => reconnect(m.id)}>重新连接…</button>
+          {:else if !m.clip_id}<button class="primary" onclick={() => reconnect(m.id, m.path)}>登记并重连</button><button onclick={() => reconnect(m.id)}>重新选择…</button>{/if}
         </div>
         <p class="dim small">从时间线移除只影响这份工程，不删除本地文件。</p>
       {:else}
@@ -445,8 +466,8 @@
     </div>
     <div class="segs row" role="listbox" aria-label="时间线片段">
       {#each proj.timeline as s, i (s.id)}
-        {@const m = media(s)}
-        <div class="seg" class:sel={sel === s.id} class:locked={s.locked} class:off={m && (pv.offline.includes(m.id) || pv.changed.includes(m.id))} role="option" aria-selected={sel === s.id} tabindex="0"
+        {const m = $derived(media(s))}
+        <div class={['seg', { sel: sel === s.id, locked: s.locked, off: m && (pv.offline.includes(m.id) || pv.changed.includes(m.id)) }]} role="option" aria-selected={sel === s.id} tabindex="0"
           style="flex:{segSec(s)} 0 0" draggable={!s.locked}
           ondragstart={() => (dragId = s.id)} ondragover={(e) => e.preventDefault()} ondrop={() => drop(s.id)}
           onclick={() => select(i)} ondblclick={() => playFrom(i)} onkeydown={(e) => e.key === 'Enter' && playFrom(i)}

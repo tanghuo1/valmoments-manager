@@ -1,0 +1,50 @@
+[
+  {
+    "id": "S4.known_target",
+    "ok": true,
+    "commands": [
+      "reconnect_media",
+      "open_clip"
+    ],
+    "warning": false,
+    "inDisabled": false,
+    "reconnect": 0
+  },
+  {
+    "id": "S4.new_path_no_id",
+    "ok": false,
+    "commands": [
+      "reconnect_media"
+    ],
+    "warning": true,
+    "inDisabled": true,
+    "reconnect": 0
+  },
+  {
+    "id": "S2.dirty_same_id_ui_guard",
+    "ok": false,
+    "edited": true,
+    "calls": [
+      {
+        "cmd": "new_project"
+      },
+      {
+        "cmd": "resolve_recovery",
+        "action": "later"
+      },
+      {
+        "cmd": "apply_edit",
+        "edit": "remove",
+        "rev": 1
+      },
+      {
+        "cmd": "reopen_pending"
+      },
+      {
+        "cmd": "resolve_recovery",
+        "action": "restore"
+      }
+    ],
+    "scope": "UI IPC only, disk behavior needs native regression"
+  }
+]

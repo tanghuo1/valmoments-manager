@@ -1,0 +1,44 @@
+[
+ {
+  "case": "complete_keeps_pass",
+  "status": "PASS",
+  "actual": {
+   "VM-27": "PASS",
+   "MED-03": "PASS",
+   "MED-05": "PASS"
+  }
+ },
+ {
+  "case": "missing_media_not_pass",
+  "status": "FAIL",
+  "actual": {
+   "acc": {
+    "VM-27": "PASS",
+    "MED-03": "PASS",
+    "MED-05": "PASS"
+   },
+   "code": 0
+  }
+ },
+ {
+  "case": "damaged_media_not_pass",
+  "status": "FAIL",
+  "actual": {
+   "acc": {
+    "VM-27": "PASS",
+    "MED-03": "PASS",
+    "MED-05": "PASS"
+   },
+   "code": 0
+  }
+ },
+ {
+  "case": "wrong_attempt_not_pass",
+  "status": "PASS",
+  "actual": {
+   "VM-27": "NOT_RUN",
+   "MED-03": "NOT_RUN",
+   "MED-05": "NOT_RUN"
+  }
+ }
+]

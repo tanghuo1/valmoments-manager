@@ -367,8 +367,8 @@
   $effect(() => { void api.setPref('ui.autoplay', String(autoplay)); });
 </script>
 
-<div class="lib" class:narrow={app.narrow === 'narrow'} class:mid={app.narrow === 'mid'}>
-  <section class="left panel" class:hide={app.narrow === 'narrow' && app.narrowShowPreview} aria-label="素材列表">
+<div class={['lib', { narrow: app.narrow === 'narrow', mid: app.narrow === 'mid' }]}>
+  <section class={['left panel', { hide: app.narrow === 'narrow' && app.narrowShowPreview }]} aria-label="素材列表">
     <div class="filters row wrap">
       {#if matchKey}
         <button class="quiet" onclick={leaveMatch}><Icon name="back" />返回列表</button>
@@ -415,10 +415,10 @@
       {:else}
         <div style="height:{rows * rowH}px;position:relative">
           {#each visible as { c, i } (c.id)}
-            {@const r = Math.floor(i / cols)}
-            {@const col = i % cols}
-            {@const picked = app.basket.indexOf(c.id)}
-            <div class="item" class:card={grid} class:hl={app.highlight === c.id} class:offline={c.status === 'offline'}
+            {const r = $derived(Math.floor(i / cols))}
+            {const col = $derived(i % cols)}
+            {const picked = $derived(app.basket.indexOf(c.id))}
+            <div class={['item', { card: grid, hl: app.highlight === c.id, offline: c.status === 'offline' }]}
               style="top:{r * rowH}px;left:calc({col} * 100% / {cols});width:calc(100% / {cols});height:{rowH}px"
               role="option" aria-selected={app.highlight === c.id} tabindex="-1"
               onclick={(e) => show(c, undefined, e)} ondblclick={() => show(c, true)} onkeydown={(e) => e.key === 'Enter' && show(c, true)}
@@ -434,8 +434,8 @@
                   <b class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</b>
                   <small class="dim ellipsis">{c.agent || c.map ? fmtDate(c.time_ms) : fmtDate(c.time_ms) || '对局信息待补充'}{c.won === true ? ' · 胜' : c.won === false ? ' · 负' : ''}</small>
                 </div>
-                <button class="quiet star" class:on={c.favorite} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
-                <button class="pick" class:on={picked >= 0} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
+                <button class={['quiet star', { on: c.favorite }]} aria-label={c.favorite ? '取消收藏' : '收藏'} aria-pressed={c.favorite} onclick={(e) => fav(c, e)}><Icon name="star" size={15} /></button>
+                <button class={['pick', { on: picked >= 0 }]} aria-label={picked >= 0 ? `取消选择（第 ${picked + 1} 段）` : '加入选片'} aria-pressed={picked >= 0} onclick={(e) => pick(c, e)}>
                   {#if picked >= 0}{picked + 1}{:else}<Icon name="plus" size={14} />{/if}
                 </button>
               </div>
@@ -448,14 +448,14 @@
 
   <!-- 预览区内的快捷键（空格、←/→、I/O）在容器上统一处理；焦点在内部按钮或视频上时生效 -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <section class="right panel" class:hide={app.narrow === 'narrow' && !app.narrowShowPreview} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
+  <section class={['right panel', { hide: app.narrow === 'narrow' && !app.narrowShowPreview }]} aria-label="预览与截取" tabindex="-1" onkeydown={playerKey}>
     {#if app.narrow === 'narrow'}
       <button class="quiet" onclick={() => { app.narrowShowPreview = false; player?.suspend(); }}><Icon name="back" />返回素材</button>
     {/if}
     <div class="head row spread wrap">
       <div class="grow">
         {#if app.previewClip}
-          {@const c = app.previewClip}
+          {const c = $derived(app.previewClip)}
           <h2 class="ellipsis">{c.agent || c.map ? [c.agent, c.map].filter(Boolean).join(' · ') : c.file_name}</h2>
           <div class="dim ellipsis">
             {killLabel(c.kills) || c.type_name || '片段'}　{fmtDate(c.time_ms)}　{v ? `原片 ${v.width} × ${v.height}` : ''}
@@ -518,7 +518,7 @@
   {#if app.basket.length}
     <div class="chips row grow scroll">
       {#each app.basket as id, i (id)}
-        {@const c = app.basketInfo[id]}
+        {const c = $derived(app.basketInfo[id])}
         <span class="chip row"><b>{i + 1}</b><span class="ellipsis">{c ? (c.agent ?? c.file_name) : id}</span>
           <button class="quiet x" aria-label="移出选片" onclick={() => (app.basket = app.basket.filter((x) => x !== id))}><Icon name="x" size={12} /></button></span>
       {/each}

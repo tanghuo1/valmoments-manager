@@ -67,57 +67,73 @@ fn main() {
             let out = PathBuf::from(&args[2]);
             let agents = ["芮娜", "捷风", "霓虹", "贤者", "猎枭", "幽影", "雷兹", "零"];
             let maps = ["天枢云网", "森寒冬港", "日落之城", "幽邃地窟", "隐世修所", "亚海悬城"];
-            let idx: Vec<vm_library::search::ClipSummary> = (0..10_000)
-                .map(|i| vm_library::search::ClipSummary {
-                    id: format!("c{i:05}"),
-                    file_name: format!("{}_{}.mp4", if i % 97 == 0 { "space" } else { "clip" }, i),
-                    path: String::new(),
-                    status: "ok".into(),
-                    kind: "game".into(),
-                    duration_ms: Some(20_000 + (i as i64 % 40) * 1000),
-                    size: 10_000_000 + i as i64,
-                    width: Some(if i % 50 == 0 { 3840 } else { 1440 }),
-                    height: Some(if i % 50 == 0 { 2160 } else { 1080 }),
-                    time_ms: Some(1_700_000_000_000 + i as i64 * 600_000),
-                    kills: [0, 3, 3, 4, 5, 0, 3][i % 7],
-                    kills_manual: false,
-                    type_name: Some(["击杀集锦", "三杀时刻", "三杀时刻", "四杀时刻", "五杀时刻", "死亡集锦", "三杀时刻"][i % 7].into()),
-                    agent: Some(agents[i % agents.len()].into()),
-                    map: Some(maps[i % maps.len()].into()),
-                    mode: Some("竞技模式".into()),
-                    score: None,
-                    kda: None,
-                    won: if i % 3 == 0 { None } else { Some(i % 3 == 1) },
-                    favorite: i % 11 == 0,
-                    tags: if i % 13 == 0 { vec!["待剪".into()] } else { vec![] },
-                    note: None,
-                    account_id: Some("u1".into()),
-                    account_alias: Some("演示".into()),
-                    match_key: Some(format!("u1/m{}", i / 3)),
-                    media_version: 1,
-                    anchor_ms: None,
-                })
-                .collect();
+            let make = |count: usize| -> Vec<vm_library::search::ClipSummary> {
+                (0..count)
+                    .map(|i| vm_library::search::ClipSummary {
+                        id: format!("c{i:05}"),
+                        file_name: format!("{}_{}.mp4", if i % 97 == 0 { "space" } else { "clip" }, i),
+                        path: String::new(),
+                        status: "ok".into(),
+                        kind: "game".into(),
+                        duration_ms: Some(20_000 + (i as i64 % 40) * 1000),
+                        size: 10_000_000 + i as i64,
+                        width: Some(if i % 50 == 0 { 3840 } else { 1440 }),
+                        height: Some(if i % 50 == 0 { 2160 } else { 1080 }),
+                        time_ms: Some(1_700_000_000_000 + i as i64 * 600_000),
+                        kills: [0, 3, 3, 4, 5, 0, 3][i % 7],
+                        kills_manual: false,
+                        type_name: Some(["击杀集锦", "三杀时刻", "三杀时刻", "四杀时刻", "五杀时刻", "死亡集锦", "三杀时刻"][i % 7].into()),
+                        agent: Some(agents[i % agents.len()].into()),
+                        map: Some(maps[i % maps.len()].into()),
+                        mode: Some("竞技模式".into()),
+                        score: None,
+                        kda: None,
+                        won: if i % 3 == 0 { None } else { Some(i % 3 == 1) },
+                        favorite: i % 11 == 0,
+                        tags: if i % 13 == 0 { vec!["待剪".into()] } else { vec![] },
+                        note: None,
+                        account_id: Some("u1".into()),
+                        account_alias: Some("演示".into()),
+                        match_key: Some(format!("u1/m{}", i / 3)),
+                        media_version: 1,
+                        anchor_ms: None,
+                    })
+                    .collect()
+            };
             let qs = ["三杀 芮娜", "芮娜 三杀", "ace", "space", "4K", "五杀 日落之城", "收藏", "待剪", "捷风 胜", "森寒"];
             let sorts = ["new", "old", "kills", "long", "big"];
-            let mut ms = Vec::new();
-            for i in 0..50 {
-                let q = vm_library::search::Query {
-                    text: qs[i % qs.len()].into(),
-                    sort: Some(sorts[i % 5].into()),
-                    limit: 60,
-                    ..Default::default()
-                };
-                let t = std::time::Instant::now();
-                let r = vm_library::search::search(&idx, 1, &q, &[]);
-                ms.push(t.elapsed().as_secs_f64() * 1000.0);
-                assert!(r.items.len() <= 60);
-            }
-            let mut s = ms.clone();
-            s.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            let p50 = s[(s.len() as f64 * 0.5).ceil() as usize - 1];
-            let p95 = s[(s.len() as f64 * 0.95).ceil() as usize - 1];
-            let v = serde_json::json!({"n": 10000, "queries": 50, "p50_ms": p50, "p95_ms": p95, "samples_ms": ms, "note": "Rust 检索耗时（release），不含 IPC 与界面渲染"});
+            // 同一组 50 次查询（固定顺序）分别在 1,000 与 10,000 条合成索引上各跑一遍；逐次原始耗时全部保存
+            let run = |idx: &Vec<vm_library::search::ClipSummary>| -> Vec<f64> {
+                let mut ms = Vec::new();
+                for i in 0..50 {
+                    let q = vm_library::search::Query {
+                        text: qs[i % qs.len()].into(),
+                        sort: Some(sorts[i % 5].into()),
+                        limit: 60,
+                        ..Default::default()
+                    };
+                    let t = std::time::Instant::now();
+                    let r = vm_library::search::search(idx, 1, &q, &[]);
+                    ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                    assert!(r.items.len() <= 60);
+                }
+                ms
+            };
+            let stats = |ms: &Vec<f64>| -> (f64, f64) {
+                let mut s = ms.clone();
+                s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                (s[(s.len() as f64 * 0.5).ceil() as usize - 1], s[(s.len() as f64 * 0.95).ceil() as usize - 1])
+            };
+            let small = make(1_000);
+            let ms1k = run(&small);
+            let idx = make(10_000);
+            let ms = run(&idx);
+            let (p50, p95) = stats(&ms);
+            let (p50k, p95k) = stats(&ms1k);
+            let v = serde_json::json!({"n": 10000, "queries": 50, "p50_ms": p50, "p95_ms": p95, "samples_ms": ms,
+                "n1000": {"n": 1000, "queries": 50, "p50_ms": p50k, "p95_ms": p95k, "samples_ms": ms1k},
+                "query_sequence": (0..50).map(|i| format!("{}|{}", qs[i % qs.len()], sorts[i % 5])).collect::<Vec<_>>(),
+                "note": "Rust 检索耗时（release），不含 IPC 与界面渲染；数据由固定规则生成（无随机数），两组用同一查询序列"});
             std::fs::create_dir_all(&out).unwrap();
             std::fs::write(out.join("search10k.json"), serde_json::to_string_pretty(&v).unwrap()).unwrap();
             println!("search10k P50 {p50:.2} ms P95 {p95:.2} ms");

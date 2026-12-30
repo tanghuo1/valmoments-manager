@@ -49,7 +49,7 @@ function mockInit(fmt) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
-    offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null,
+    offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, saved_current: p.saved_current ?? null,
     can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: false });
   // 模拟后端的撤销栈：每次成功编辑记录一份快照（与 Rust EditSession 一致：一次编辑 = 一条记录）
   const snap = (p) => JSON.parse(JSON.stringify(p.project));
@@ -92,12 +92,20 @@ function mockInit(fmt) {
         if (M.projectOverride) { const o = M.projectOverride(media, timeline); media.splice(0, media.length, ...o.media); timeline.splice(0, timeline.length, ...o.timeline); }
         const pid = 'p' + (++pcount);
         const p = { id: pid, revision: 1, dirty: !M.cleanProjects, path: null, hist: [], fut: [], project: { version: 1, id: pid, name: '测试工程 ' + pcount, media, timeline, output: { width: 1280, height: 720, fps: [60, 1] } } };
-        if (M.recovery) p.recovery = M.recovery;
+        // 恢复提示只会出现在刚从磁盘打开的已保存工程上（无修改、无撤销记录）
+        if (M.recovery) { p.recovery = M.recovery; p.dirty = false; p.path = 'D:/工程/测试.vmproj'; }
+        if (M.nullClipIdx) M.nullClipIdx.forEach((i) => { media[i].clip_id = null; media[i].media_version = null; });
         if (M.offlineIdx) p.offline = M.offlineIdx.map((i) => media[i].id);
         if (M.changedIdx) p.changed = M.changedIdx.map((i) => media[i].id);
         projects[pid] = p; return view(p);
       }
-      if (cmd === 'resolve_recovery') { const p = projects[args.id]; p.recovery = null; if (args.action === 'restore') { p.dirty = true; p.revision++; } return view(p); }
+      if (cmd === 'resolve_recovery') {
+        const p = projects[args.id];
+        if (args.action === 'restore' && args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        p.recovery = null;
+        if (args.action === 'restore') { p.saved_current = (p.dirty || p.hist.length) ? 'saved-' + p.id : null; p.hist = []; p.fut = []; p.dirty = true; p.revision++; }
+        return view(p);
+      }
       if (cmd === 'apply_edit') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         const e = args.edit; const s = p.project.timeline.find((x) => x.id === e.segment_id);
@@ -143,6 +151,8 @@ function mockInit(fmt) {
         commit(p);
         p.offline = (p.offline ?? []).filter((x) => x !== args.mediaId); p.changed = (p.changed ?? []).filter((x) => x !== args.mediaId);
         const m = p.project.media.find((x) => x.id === args.mediaId); m.path = args.newPath;
+        // 后端登记所选文件并返回可播放的 ID；VM 注入 reconnectNullId 模拟异常返回空 ID（安全兜底测试）
+        if (M.reconnectNullId) { m.clip_id = null; m.media_version = null; } else if (!m.clip_id) { m.clip_id = M.reconnectClipId ?? 'clipB'; m.media_version = 1; }
         p.revision++; p.dirty = true; return view(p);
       }
       if (cmd === 'plugin:dialog|open') return M.dialogPath ?? null;

@@ -69,7 +69,7 @@
   const lay = $derived(p?.segments[0]?.layout);
 </script>
 
-<div class="ex" class:narrow={app.narrow !== 'wide'}>
+<div class={['ex', { narrow: app.narrow !== 'wide' }]}>
   <section class="left panel col" aria-label="最终画面">
     <div class="row"><button class="quiet" onclick={onback}><Icon name="back" />返回编辑</button><h2>导出预览</h2></div>
     {#if p && lay}

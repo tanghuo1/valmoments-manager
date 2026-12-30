@@ -49,6 +49,8 @@ pub struct ProjectSlot {
     pub recovery: Option<Recovery>,
     /// 本会话最后写入的会话草稿摘要：手动保存后只清理这一份（防止旧会话清掉别人写的新草稿）
     pub autosave_sha: Option<String>,
+    /// 最近一次「恢复草稿」前把当前编辑另存成的待处理副本键（界面提示可找回）
+    pub saved_current: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -65,7 +67,16 @@ pub struct Recovery {
 
 impl ProjectSlot {
     pub fn new(session: EditSession, path: Option<PathBuf>, dirty: bool) -> Self {
-        ProjectSlot { session, path, dirty, read_only: false, autosave_error: None, recovery: None, autosave_sha: None }
+        ProjectSlot {
+            session,
+            path,
+            dirty,
+            read_only: false,
+            autosave_error: None,
+            recovery: None,
+            autosave_sha: None,
+            saved_current: None,
+        }
     }
 }
 

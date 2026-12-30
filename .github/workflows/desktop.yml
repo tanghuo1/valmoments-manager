@@ -238,8 +238,15 @@ jobs:
           path: runs
       - name: 台账生成器自检
         run: python3 docs/rewrite/tools/ledger_selftest.py
-      - name: 生成台账（只读本次运行、本次重试、校验值一致的证据清单）
+      - name: 生成台账（只读本次运行、本次重试、校验值一致的证据清单；必需证据缺失时非零，产物照常上传）
+        id: gen
         run: python3 docs/rewrite/ledger.py runs ledger-out "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" --generator "${{ github.sha }}"
+      - name: 证据依赖对照（第三轮审核脚本四组场景，判定写成断言）
+        if: always()
+        run: |
+          mkdir -p ledger-out
+          python3 docs/rewrite/tools/audit_ledger3.py docs/rewrite/ledger.py runs ledger-out/audit-ledger3.json
+          python3 docs/rewrite/tools/check_audit_ledger3.py ledger-out/audit-ledger3.json ledger-out/audit-ledger3-check.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

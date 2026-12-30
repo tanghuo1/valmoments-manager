@@ -158,7 +158,8 @@
   "required": [
    "TEST.vm-library.search::tests::data04_terms",
    "TEST.vm-library.search::tests::paging_stable_and_relocate",
-   "TEST.vm-library.scan::tests::name_kills_boundaries"
+   "TEST.vm-library.scan::tests::name_kills_boundaries",
+   "BENCH.query_1k"
   ],
   "manual": null,
   "blocked": "「三杀 芮娜」45 条复现需要 185 条冻结库",
@@ -252,7 +253,12 @@
    "MED-02.h",
    "TEST.vm-core.frame::tests::cfr_and_vfr",
    "TEST.vm-core.edit::s4_tests::s4_rescale_between_time_bases",
-   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked"
+   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked",
+   "TEST.vm-library.reconnect::tests::t3_reconnect_unindexed_file",
+   "TEST.vm-library.reconnect::tests::t3_same_path_stale_library",
+   "TEST.vm-library.reconnect::tests::t3_reconnect_persist_undo",
+   "E2E.T3.null_id_fallback",
+   "E2E.T3.register_and_reconnect"
   ],
   "manual": "PLAY-03 真机跨 GOP 逐帧与代理回切",
   "blocked": null,
@@ -312,7 +318,12 @@
    "S3.swap_during_encode",
    "S3.rewrite_during_encode",
    "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing",
-   "TEST.vm-core.edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency"
+   "TEST.vm-core.edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency",
+   "T2.legacy_retry_no_guards",
+   "T2.partial_multi_source_guards",
+   "T2.malformed_guards",
+   "T2.current_retry_control",
+   "TEST.vm-library.identity::tests::t2_request_validation_variants"
   ],
   "manual": "强制关闭后识别未完成任务（真机）",
   "blocked": null,
@@ -332,7 +343,12 @@
    "S3.swap_before_read",
    "S3.swap_during_encode",
    "S3.rewrite_during_encode",
-   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing"
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing",
+   "T2.legacy_retry_no_guards",
+   "T2.partial_multi_source_guards",
+   "T2.malformed_guards",
+   "T2.current_retry_control",
+   "TEST.vm-library.identity::tests::t2_request_validation_variants"
   ],
   "manual": "安装版从首页真实导出 10 秒成片回放",
   "blocked": null,
@@ -360,7 +376,17 @@
    "TEST.vm-library.drafts::tests::s2_archive_failure_keeps_original",
    "E2E.S2.later_keeps_pending_reenter",
    "TEST.vm-core.edit::s4_tests::s4_rescale_between_time_bases",
-   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked"
+   "TEST.vm-core.edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked",
+   "TEST.vm-library.drafts::tests::t1_restore_same_id_dirty",
+   "TEST.vm-library.drafts::tests::t1_restart_pick_older_pending",
+   "TEST.vm-library.drafts::tests::t1_unreadable_session_preserved",
+   "TEST.vm-library.drafts::tests::t1_archive_failure_rollback",
+   "E2E.T1.restore_confirm_dirty",
+   "TEST.vm-library.reconnect::tests::t3_reconnect_unindexed_file",
+   "TEST.vm-library.reconnect::tests::t3_same_path_stale_library",
+   "TEST.vm-library.reconnect::tests::t3_reconnect_persist_undo",
+   "E2E.T3.null_id_fallback",
+   "E2E.T3.register_and_reconnect"
   ],
   "manual": "重启恢复草稿、另存、单素材重连（真实窗口）",
   "blocked": null,
@@ -480,7 +506,8 @@
    "PERF-02.ci",
    "PERF-03.ci",
    "TEST.vmtest.bench::tests::every_injection_blocks_release",
-   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured",
+   "TEST.vmtest.bench::tests::t5_units_are_separate"
   ],
   "manual": "优化前后体积拆分与真机三轮负载",
   "blocked": null,
@@ -842,7 +869,12 @@
    "S3.swap_before_read",
    "S3.swap_during_encode",
    "S3.rewrite_during_encode",
-   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing"
+   "TEST.vm-library.identity::tests::s3_identity_offline_replaced_changing",
+   "T2.legacy_retry_no_guards",
+   "T2.partial_multi_source_guards",
+   "T2.malformed_guards",
+   "T2.current_retry_control",
+   "TEST.vm-library.identity::tests::t2_request_validation_variants"
   ],
   "manual": "进程中断后恢复草稿重试（真机）",
   "blocked": null,
@@ -855,7 +887,8 @@
   "required": [
    "PLAY-01.diag",
    "TEST.vmtest.bench::tests::every_injection_blocks_release",
-   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured",
+   "TEST.vmtest.bench::tests::t5_units_are_separate"
   ],
   "manual": "可见正确画面计时（录屏/外部采样），真实 SSD 原片",
   "blocked": null,
@@ -948,7 +981,8 @@
   "required": [
    "PERF-02.ci",
    "TEST.vmtest.bench::tests::every_injection_blocks_release",
-   "TEST.vmtest.bench::tests::s8_metrics_are_structured"
+   "TEST.vmtest.bench::tests::s8_metrics_are_structured",
+   "TEST.vmtest.bench::tests::t5_units_are_separate"
   ],
   "manual": "真机复测",
   "blocked": null,

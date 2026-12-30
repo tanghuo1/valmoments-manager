@@ -11,6 +11,7 @@ pub mod legacy;
 pub mod mapping;
 pub mod matchsync;
 pub mod paths;
+pub mod reconnect;
 pub mod scan;
 pub mod search;
 

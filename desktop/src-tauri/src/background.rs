@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
-use vm_core::{codes, AppError, RenderPlan};
+use vm_core::{codes, AppError};
 use vm_jobs::{Handler, JobCtx, State};
 use vm_library::{aclos, clips, matchsync, scan};
 
@@ -169,8 +169,9 @@ impl Handler for ExportHandler {
     fn run(&self, ctx: &JobCtx) -> Result<Value, AppError> {
         let st = state(&self.0);
         let tools = st.tools()?.clone();
-        let plan: RenderPlan =
-            serde_json::from_value(ctx.request["plan"].clone()).map_err(|e| AppError::new(codes::INVALID, e.to_string()))?;
+        // 后台开始读之前再校验一次来源记录：旧任务、字段缺失/损坏/不完整一律阻断（不退回只查文件存在）
+        let (plan, guards) =
+            vm_library::identity::validate_export_request(&ctx.request).map_err(|e| AppError::new("RETRY_BLOCKED", e.message()))?;
         let enc: vm_media::Encoder =
             serde_json::from_value(ctx.request["encoder"].clone()).map_err(|e| AppError::new(codes::INVALID, e.to_string()))?;
         let out_dir = ctx.request["out_dir"].as_str().unwrap_or("").to_string();
@@ -184,8 +185,6 @@ impl Handler for ExportHandler {
             }
         }
         // 源文件身份：开始读取前固定（Windows 拒绝其他程序改写/替换），并在开始读、编码结束、发布前逐次核对。
-        // 旧任务没有 guards 字段时只能做存在性检查。
-        let guards: Vec<vm_library::identity::Guard> = serde_json::from_value(ctx.request["guards"].clone()).unwrap_or_default();
         let _pin = vm_library::identity::pin(&guards).map_err(|(mid, e)| {
             AppError::new(codes::OUTPUT_CHANGED, format!("无法固定源文件（{e}），为避免导出被替换的内容已停止")).entity(mid)
         })?;

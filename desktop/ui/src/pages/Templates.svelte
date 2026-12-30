@@ -39,7 +39,7 @@
   }
 </script>
 
-<div class="tp" class:narrow={app.narrow === 'narrow'}>
+<div class={['tp', { narrow: app.narrow === 'narrow' }]}>
   <section class="left panel col" aria-label="模板">
     <h3>选择模板</h3>
     {#each templates as t}
@@ -68,8 +68,8 @@
     {:else}
       <ol class="slots col">
         {#each draft.slots as s}
-          {@const c = clipOf(s.media_id)}
-          <li class="slot row" class:missing={s.status === 'missing'}>
+          {const c = $derived(clipOf(s.media_id))}
+          <li class={['slot row', { missing: s.status === 'missing' }]}>
             <span class="pill">{slotName(s.slot)}</span>
             {#if c}<img alt="" src={thumbUrl(c, 160)} />{/if}
             <div class="grow col" style="gap:2px">

@@ -28,7 +28,7 @@
 <svelte:window onkeydown={(e) => app.confirmReq && onKey(e)} />
 
 {#if app.confirmReq}
-  {@const r = app.confirmReq}
+  {const r = $derived(app.confirmReq)}
   <div class="mask" role="presentation">
     <div class="dlg panel" role="alertdialog" aria-modal="true" aria-labelledby="cf-t">
       <h2 id="cf-t">{r.title}</h2>
@@ -43,10 +43,10 @@
         <button bind:this={cancelBtn} onclick={() => (r.choose ? pick('cancel') : done(false))}>取消</button>
         {#if r.options}
           {#each r.options as o}
-            <button class:primary={!!o.primary} class:danger={!!o.danger} onclick={() => pick(o.id)}>{o.label}</button>
+            <button class={{ primary: !!o.primary, danger: !!o.danger }} onclick={() => pick(o.id)}>{o.label}</button>
           {/each}
         {:else}
-          <button class:primary={true} class:danger={!!r.danger} onclick={() => done(true)}>{r.ok}</button>
+          <button class={{ primary: true, danger: !!r.danger }} onclick={() => done(true)}>{r.ok}</button>
         {/if}
       </div>
     </div>

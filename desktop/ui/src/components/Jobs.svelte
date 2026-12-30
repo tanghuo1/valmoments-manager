@@ -47,7 +47,10 @@
           {#if j.error && j.state !== 'cancelled'}<div class="err small">{j.error.message}</div>{/if}
           <div class="row">
             {#if ['queued', 'running', 'validating'].includes(j.state)}<button onclick={() => api.cancelJob(j.id).catch((e) => app.toast(hint(e), 'error'))}>取消</button>{/if}
-            {#if ['failed', 'cancelled', 'interrupted'].includes(j.state)}<button onclick={() => api.retryJob(j.id).then(pull).catch((e) => app.toast(hint(e), 'error'))}><Icon name="refresh" />重试</button>{/if}
+            {#if ['failed', 'cancelled', 'interrupted'].includes(j.state)}
+              {#if (j.request?.schema ?? 0) >= 2 && Array.isArray(j.request?.guards)}<button onclick={() => api.retryJob(j.id).then(pull).catch((e) => app.toast(hint(e), 'error'))}><Icon name="refresh" />重试</button>
+              {:else}<span class="dim small">旧版本创建的任务无法证明素材来源，不能直接重试；请在工作台重新导出</span>{/if}
+            {/if}
             {#if j.state === 'succeeded' && j.result?.output}<button onclick={() => api.revealPath(j.result.output)}><Icon name="folder" />打开位置</button>{/if}
           </div>
         </div>

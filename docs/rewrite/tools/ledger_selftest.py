@@ -107,6 +107,78 @@ with tempfile.TemporaryDirectory() as td:
     rr = next(x for x in rows if x['场景'] == '切换视频' and 'H.264' in x['样本'] and x['版本'].startswith('Rust'))
     check('text_only_counts_unknown', rr['实测总次数'] == '未知' and rr['失败次数'] == '未知', {k: rr[k] for k in ('实测总次数', '失败次数', '缺失次数')})
 
+    # ---------------- T4：证据依赖。两个套件目录：media（依赖 media-cases.json）与 core（依赖 core.test.log）
+    def two_suites(r, drop=None, damage=None, extra_missing=None):
+        for sub, cases, att in [('media', [{'id': 'MED-03.x', 'status': 'PASS', 'evidence': 'media-cases.json'}], 'media-cases.json'),
+                                ('core', [{'id': 'TEST.core.x', 'status': 'PASS', 'evidence': 'core.test.log'}], 'core.test.log')]:
+            d = os.path.join(r, 'v', sub)
+            summary(d, cases, commit=C, dirty=False)
+            open(os.path.join(d, att), 'w').write('{}')
+            open(os.path.join(d, 'commands.txt'), 'w').write('x')
+        manifest(os.path.join(r, 'v'))
+        if drop:
+            os.remove(os.path.join(r, 'v', drop))
+        if damage:
+            open(os.path.join(r, 'v', damage), 'a').write(' ')
+        if extra_missing:
+            os.remove(os.path.join(r, 'v', extra_missing))
+        cases, used, ign = L.load_summaries(r, C, '100', '1')
+        return cases
+
+    cs = two_suites(os.path.join(td, 't4full'))
+    check('t4_complete_keeps_pass', cs['MED-03.x']['status'] == 'PASS' and cs['TEST.core.x']['status'] == 'PASS', {k: v['status'] for k, v in cs.items()})
+    cs = two_suites(os.path.join(td, 't4miss'), drop='media/media-cases.json')
+    m = cs['MED-03.x']
+    check('t4_required_missing_not_pass', m['status'] != 'PASS' and 'media-cases.json' in m.get('evidence_problem', '') and '缺失' in m['evidence_problem']
+          and cs['TEST.core.x']['status'] == 'PASS', {'media': m['status'], 'why': m.get('evidence_problem'), 'core': cs['TEST.core.x']['status']})
+    cs = two_suites(os.path.join(td, 't4bad'), damage='media/media-cases.json')
+    m = cs['MED-03.x']
+    check('t4_required_damaged_not_pass', m['status'] != 'PASS' and '校验' in m.get('evidence_problem', '') and cs['TEST.core.x']['status'] == 'PASS',
+          {'media': m['status'], 'why': m.get('evidence_problem')})
+    cs = two_suites(os.path.join(td, 't4unrel'), extra_missing='media/commands.txt')
+    check('t4_unrelated_missing_keeps_others', cs['MED-03.x']['status'] == 'PASS' and cs['TEST.core.x']['status'] == 'PASS', {k: v['status'] for k, v in cs.items()})
+    # 必需附件在清单里没有（摘要另外宣称引用它）
+    r = os.path.join(td, 't4unlisted'); d = os.path.join(r, 'v')
+    summary(d, [{'id': 'MED-03.y', 'status': 'PASS', 'evidence': 'media-cases.json'}], commit=C, dirty=False); manifest(d)
+    open(os.path.join(d, 'media-cases.json'), 'w').write('{}')  # 清单之后才出现
+    cs, _, _ = L.load_summaries(r, C, '100', '1')
+    check('t4_unlisted_attachment_not_pass', cs['MED-03.y']['status'] != 'PASS', cs['MED-03.y'].get('evidence_problem'))
+    # 整个生成器：缺件时退出码非零，但仍写出台账；完整时为 0
+    for name, drop, want in [('t4_exit_complete', None, 0), ('t4_exit_missing', 'media/media-cases.json', 3)]:
+        r = os.path.join(td, name)
+        two_suites(r, drop=drop)
+        o = os.path.join(td, name + '-out')
+        p = subprocess.run([sys.executable, os.path.join(HERE, '..', 'ledger.py'), r, o, C, '100', '1'], capture_output=True)
+        check(name, p.returncode == want and os.path.isfile(os.path.join(o, 'ledger.json')), {'code': p.returncode})
+
+    # ---------------- T5：次数按单位分开、从结构化记录取
+    r = os.path.join(td, 't5'); d = os.path.join(r, 'v')
+    wins = [{'kind': 'recovery', 'round': k, 'valid': k != 2, 'mean_mib': 60.0 + k if k != 2 else None, 'cpu_pct': 0.05 if k != 2 else None,
+             'samples': 61 if k != 2 else 0} for k in (1, 2, 3)] + [{'kind': 'stress', 'round': k, 'valid': True, 'peak_mib': 300.0 + k, 'samples': 90} for k in (1, 2, 3)]
+    perf = {'id': 'PERF-02.ci', 'status': 'FAIL', 'actual': '第 2 轮恢复窗口缺失', 'evidence': 'perf02-memory.json', 'metrics': {
+        'switches': {'unit': '次', 'planned': 300, 'received': 300, 'valid': 300, 'failed': 0, 'missing': 0},
+        'cancels': {'unit': '次', 'planned': 15, 'received': 15, 'valid': 15, 'failed': 0, 'missing': 0},
+        'recovery': {'unit': '轮', 'planned': 3, 'received': 2, 'valid': 2, 'failed': 0, 'missing': 1},
+        'stress': {'unit': '轮', 'planned': 3, 'valid': 3, 'missing': 0}, 'windows': wins}}
+    q = {'id': 'BENCH.query_10k', 'status': 'PASS', 'actual': '共 50 次（描述文字）', 'evidence': 'search10k.json',
+         'metrics': {'unit': '次', 'planned': 50, 'received': 48, 'valid': 48, 'failed': 0, 'missing': 2}}
+    summary(d, [perf, q], commit=C, dirty=False)
+    for f in ('perf02-memory.json', 'search10k.json'):
+        open(os.path.join(d, f), 'w').write('{}')
+    manifest(d)
+    o = os.path.join(td, 't5-out'); os.makedirs(o, exist_ok=True)
+    cs, _, _ = L.load_summaries(r, C, '100', '1')
+    L.bench(cs, r, C, '100', o, '1')
+    rows = list(csv.DictReader(open(os.path.join(o, 'benchmarks.csv'), encoding='utf-8-sig')))
+    rec = [x for x in rows if x['场景'] == '压力恢复' and x['版本'].startswith('Rust') and '均值' in x['指标'] and 'CPU' not in x['指标']][0]
+    peak = [x for x in rows if x['场景'] == '压力恢复' and x['版本'].startswith('Rust') and '峰值' in x['指标']][0]
+    qr = [x for x in rows if x['场景'] == '组合查询' and x['版本'].startswith('Rust')][0]
+    check('t5_recovery_counts_in_rounds', (rec['实测总次数'], rec['缺失次数'], rec['计数单位']) == ('2', '1', '轮') and '第2轮 缺' in rec['中位数或汇总值'],
+          {k: rec[k] for k in ('实测总次数', '缺失次数', '计数单位', '中位数或汇总值')})
+    check('t5_peak_counts_in_rounds', (peak['实测总次数'], peak['计数单位']) == ('3', '轮') and '300' not in peak['实测总次数'], {k: peak[k] for k in ('实测总次数', '计数单位')})
+    check('t5_no_315', all(x['实测总次数'] != '315' for x in rows) and '300/300' in rec['备注或缺测原因'] and '15/15' in rec['备注或缺测原因'], rec['备注或缺测原因'])
+    check('t5_query_from_structured', (qr['实测总次数'], qr['缺失次数'], qr['计数来源']) == ('48', '2', 'BENCH.query_10k.metrics'), {k: qr[k] for k in ('实测总次数', '缺失次数', '计数来源')})
+
 fail = [r for r in results if r['status'] != 'PASS']
 for r in results:
     print(f"[{r['status']}] LEDGER.{r['case']}: {json.dumps(r['actual'], ensure_ascii=False)[:200]}")

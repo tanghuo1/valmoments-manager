@@ -174,6 +174,11 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         std::fs::create_dir_all(&ctx.out).map_err(|e| e.to_string())?;
         return s3_source_swap(ctx, rep);
     }
+    if std::env::var("VM_MEDIA_ONLY").as_deref() == Ok("t2") {
+        std::fs::create_dir_all(&ctx.dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&ctx.out).map_err(|e| e.to_string())?;
+        return t2_legacy_retry(ctx, rep);
+    }
     let exp: serde_json::Value = serde_json::from_str(EXPECTED).unwrap();
     let ev = "media-cases.json";
     let fps = [('a', 60i64), ('b', 60), ('c', 60)];
@@ -499,6 +504,7 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     // ---------- MED-06 异常
     failures(ctx, rep, &p)?;
     s3_source_swap(ctx, rep)?;
+    t2_legacy_retry(ctx, rep)?;
     Ok(())
 }
 
@@ -671,6 +677,263 @@ fn s3_source_swap(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let r = run("s3-rewrite", &g, Some(&rewrite));
     judge(rep, "S3.rewrite_during_encode", "编码中同文件号改写：只能导出 A 或拒绝并清理临时文件", r, before, "s3-rewrite")?;
     for f in [&src, &a, &b] {
+        let _ = std::fs::remove_file(f);
+    }
+    Ok(())
+}
+
+/// T2：旧版或损坏的导出任务重试。完整链路：按旧版结构写入持久化记录（失败、取消、中断）→ 换成同路径同参数的 B
+/// （不扫描）→ 「重启」后由任务队列恢复记录 → 点重试（与 retry_job 命令相同的校验）→ 也测绕过命令直接重试，
+/// 由后台处理器（与应用相同的 validate_export_request）阻断。记录编码器启动次数、错误码、已有成片校验值与临时文件。
+/// VM_T2_BASELINE=1：按修复前规则（缺 guards 退成空数组、只查文件存在）运行，得到修复前对照。
+fn t2_legacy_retry(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use vm_jobs::{Handler, JobCtx, JobSnapshot, Lane, Queue, State};
+    use vm_library::identity::{capture, check_all, pin, validate_export_request, Guard, EXPORT_REQUEST_SCHEMA};
+    let ev = "media-cases.json";
+    let baseline = std::env::var_os("VM_T2_BASELINE").is_some();
+    let sa = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (200, 200, 200), audio: true, gop: 60 };
+    let sb = Spec { id: 'f', width: 960, height: 720, fps: 60, seconds: 4, bg: (20, 20, 20), audio: true, gop: 60 };
+    let a = gen_variant(ctx, &sa, &["-c", "copy"], "t2-A", &[])?;
+    let b = gen_variant(ctx, &sb, &["-c", "copy"], "t2-B", &[])?;
+    let s1 = ctx.dir.join("t2-src1.mp4");
+    let s2 = ctx.dir.join("t2-src2.mp4");
+    let put = |from: &Path, to: &Path| -> Result<(), String> {
+        let tmp = to.with_extension("tmp");
+        std::fs::copy(from, &tmp).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, to).map_err(|e| e.to_string())
+    };
+    let out = ctx.out.join("t2");
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    // 已有成片（上次导出的结果），重试不得覆盖或改动
+    let existing = out.join("集锦.mp4");
+    std::fs::copy(&a, &existing).map_err(|e| e.to_string())?;
+    let existing_sha = vm_library::drafts::sha(&std::fs::read(&existing).map_err(|e| e.to_string())?);
+    let listing = |d: &Path| -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        v.sort();
+        v
+    };
+    // 两个源的计划（多源导出）
+    put(&a, &s1)?;
+    put(&a, &s2)?;
+    let p1 = single_project(ctx, &s1, "f", Rational::ZERO, Rational::int(1), Fit::Stretch, 60)?;
+    let mut p2 = single_project(ctx, &s2, "g", Rational::ZERO, Rational::int(1), Fit::Stretch, 60)?;
+    let mut proj = p1.clone();
+    p2.timeline[0].id = "seg-2".into();
+    proj.media.push(p2.media[0].clone());
+    proj.timeline.push(p2.timeline[0].clone());
+    let plan = RenderPlan::compile(&proj).map_err(|e| e.to_string())?;
+    let guard_of = |m: &str, p: &Path| Guard { media_id: m.into(), path: p.display().to_string(), ident: capture(p).unwrap() };
+    let full = vec![guard_of("f", &s1), guard_of("g", &s2)];
+    let enc = serde_json::to_value(ctx.encoder).unwrap();
+    let od = out.display().to_string();
+    // 旧版本（修复前）的持久化结构：没有 schema；最早的版本也没有 guards
+    let legacy_v1 = serde_json::json!({"plan": plan, "out_dir": od, "name": "集锦", "encoder": enc});
+    let legacy_v2 = serde_json::json!({"plan": plan, "guards": full, "out_dir": od, "name": "集锦", "encoder": enc});
+    let cur = |g: serde_json::Value| serde_json::json!({"schema": EXPORT_REQUEST_SCHEMA, "plan": plan, "guards": g, "out_dir": od, "name": "集锦", "encoder": enc});
+    let mut dup = full.clone();
+    dup.push(full[0].clone());
+    let mut wrong = full.clone();
+    wrong[1].path = s1.display().to_string();
+    let rows: Vec<(&str, State, serde_json::Value)> = vec![
+        ("legacy-failed", State::Failed, legacy_v1.clone()),
+        ("legacy-cancelled", State::Cancelled, legacy_v1.clone()),
+        ("legacy-interrupted", State::Running, legacy_v1.clone()), // 运行中退出 → 重启后为中断
+        ("legacy-guards-noschema", State::Failed, legacy_v2),
+        ("partial", State::Failed, cur(serde_json::json!([full[0]]))),
+        ("null", State::Failed, cur(serde_json::Value::Null)),
+        ("empty", State::Failed, cur(serde_json::json!([]))),
+        ("garbled", State::Failed, cur(serde_json::json!("not-a-list"))),
+        ("wrongtype", State::Failed, cur(serde_json::json!([{"media_id": 7}]))),
+        ("duplicate", State::Failed, cur(serde_json::to_value(&dup).unwrap())),
+        ("mismatch", State::Failed, cur(serde_json::to_value(&wrong).unwrap())),
+        ("current-swapped", State::Failed, cur(serde_json::to_value(&full).unwrap())),
+    ];
+    // 「持久化」：写成与应用数据库同构的 JSON 记录文件
+    let db = out.join("jobs.json");
+    let snaps: Vec<JobSnapshot> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, (id, stt, req))| JobSnapshot {
+            id: id.to_string(),
+            kind: "export".into(),
+            lane: Lane::Export,
+            state: *stt,
+            progress: 0.0,
+            request: req.clone(),
+            request_key: None,
+            result: None,
+            error: None,
+            retry_of: None,
+            seq: i as u64,
+            created_ms: i as i64,
+            updated_ms: i as i64,
+        })
+        .collect();
+    std::fs::write(&db, serde_json::to_vec(&snaps).unwrap()).map_err(|e| e.to_string())?;
+    // 同路径换成 B（同时长、同分辨率、画面不同），不扫描
+    put(&b, &s1)?;
+    put(&b, &s2)?;
+
+    struct H {
+        tools: vm_media::MediaTools,
+        encoder: Encoder,
+        starts: Arc<AtomicUsize>,
+        baseline: bool,
+    }
+    impl Handler for H {
+        fn run(&self, ctx: &JobCtx) -> Result<serde_json::Value, vm_core::AppError> {
+            let (plan, guards) = if self.baseline {
+                // 修复前：guards 缺失或无法解析时退成空数组，只查文件存在
+                let plan: RenderPlan = serde_json::from_value(ctx.request["plan"].clone())
+                    .map_err(|e| vm_core::AppError::new(codes::INVALID, e.to_string()))?;
+                (plan, serde_json::from_value::<Vec<Guard>>(ctx.request["guards"].clone()).unwrap_or_default())
+            } else {
+                validate_export_request(&ctx.request).map_err(|e| vm_core::AppError::new("RETRY_BLOCKED", e.message()))?
+            };
+            let _pin = pin(&guards).map_err(|(m, e)| vm_core::AppError::new(codes::OUTPUT_CHANGED, format!("{m}: {e}")))?;
+            let g = |_pt: vm_media::export::GuardPoint| -> Result<(), vm_core::AppError> {
+                check_all(&guards).map_err(|(m, e)| vm_core::AppError::new(codes::OUTPUT_CHANGED, e.message(&m)))
+            };
+            let od = ctx.request["out_dir"].as_str().unwrap_or("").to_string();
+            let req = ExportRequest {
+                plan: &plan,
+                encoder: self.encoder,
+                out_dir: Path::new(&od),
+                base_name: "集锦",
+                job_id: &ctx.id,
+                free_space_override: None,
+                guard: Some(&g),
+            };
+            let started = std::cell::Cell::new(false);
+            let r = run_export(&self.tools, &req, ctx.cancel_flag(), |ph, _| {
+                if matches!(ph, vm_media::Phase::Running) && !started.get() {
+                    started.set(true);
+                    self.starts.fetch_add(1, Ordering::SeqCst);
+                }
+            });
+            r.map(|o| serde_json::json!({"output": o.output}))
+        }
+    }
+    // 「重启」：新队列从记录恢复
+    let starts = Arc::new(AtomicUsize::new(0));
+    let q = Queue::new(None, None);
+    q.register("export", Lane::Export, Arc::new(H { tools: ctx.tools.clone(), encoder: ctx.encoder, starts: starts.clone(), baseline }));
+    let restored: Vec<JobSnapshot> = serde_json::from_slice(&std::fs::read(&db).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    q.restore(restored);
+    let wait = |id: &str| -> JobSnapshot {
+        for _ in 0..1200 {
+            let s = q.get(id).unwrap();
+            if s.state.is_terminal() {
+                return s;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        q.get(id).unwrap()
+    };
+    // 与 retry_job 命令相同：先校验持久化请求，再交给队列
+    let ui_retry = |id: &str| -> Result<String, vm_core::AppError> {
+        let j = q.get(id).unwrap();
+        if !baseline {
+            validate_export_request(&j.request).map_err(|e| vm_core::AppError::new("RETRY_BLOCKED", e.message()))?;
+        }
+        q.retry(id)
+    };
+    let mut detail = Vec::new();
+    let mut all_blocked = true;
+    let groups: [(&str, &[&str]); 3] = [
+        ("T2.legacy_retry_no_guards", &["legacy-failed", "legacy-cancelled", "legacy-interrupted", "legacy-guards-noschema"]),
+        ("T2.partial_multi_source_guards", &["partial"]),
+        ("T2.malformed_guards", &["null", "empty", "garbled", "wrongtype", "duplicate", "mismatch"]),
+    ];
+    for (case, ids) in groups {
+        let mut ok = true;
+        let mut rec = Vec::new();
+        for id in ids {
+            let st0 = q.get(id).unwrap().state;
+            let s0 = starts.load(Ordering::SeqCst);
+            // 1) 点重试（命令层）
+            let r1 = ui_retry(id);
+            let (c1, new1) = match &r1 {
+                Ok(n) => (wait(n).error.map(|e| e.code).unwrap_or_else(|| "成功".into()), Some(n.clone())),
+                Err(e) => (e.code.clone(), None),
+            };
+            // 2) 绕过命令直接交给队列（例如旧界面）：后台处理器也必须阻断
+            let n2 = q.retry(id).map_err(|e| e.message)?;
+            let s2 = wait(&n2);
+            let c2 = s2.error.as_ref().map(|e| e.code.clone()).unwrap_or_else(|| "成功".into());
+            let started = starts.load(Ordering::SeqCst) - s0;
+            let files = listing(&out);
+            let sha_now = vm_library::drafts::sha(&std::fs::read(&existing).unwrap_or_default());
+            let tmp = files.iter().filter(|f| f.contains(".part") || f.contains("tmp") || f.starts_with('.')).count();
+            let blocked = r1.is_err()
+                && c2 == "RETRY_BLOCKED"
+                && started == 0
+                && sha_now == existing_sha
+                && tmp == 0
+                && files.iter().filter(|f| f.ends_with(".mp4")).count() == 1;
+            ok &= blocked;
+            let _ = new1;
+            rec.push(format!(
+                "{id}（原状态 {st0:?}）：点重试→{c1}，直接重试→{c2}，编码器启动 {started}，已有成片未变={}，临时文件 {tmp}",
+                sha_now == existing_sha
+            ));
+        }
+        all_blocked &= ok;
+        rep.check(case, ok, "无法证明来源：不启动编码、不覆盖已有成片、不留临时文件、提示重新选择素材", rec.join("；"), ev);
+        detail.extend(rec);
+    }
+    // 正对照 1：当前格式完整任务，但源已被换成 B → 读取前核对拒绝（不能导出 B）
+    let s0 = starts.load(Ordering::SeqCst);
+    let n = ui_retry("current-swapped").map_err(|e| e.message)?;
+    let r = wait(&n);
+    let swapped_ok = r.state == State::Failed
+        && r.error.as_ref().is_some_and(|e| e.code == codes::OUTPUT_CHANGED)
+        && starts.load(Ordering::SeqCst) == s0;
+    // 正对照 2：源未换（重新放回 A 后重新生成计划与身份）→ 重试只得到 A 的画面
+    put(&a, &s1)?;
+    put(&a, &s2)?;
+    let fresh = cur(serde_json::to_value(vec![guard_of("f", &s1), guard_of("g", &s2)]).unwrap());
+    let q2_snap = JobSnapshot {
+        id: "current-ok".into(),
+        kind: "export".into(),
+        lane: Lane::Export,
+        state: State::Failed,
+        progress: 0.0,
+        request: fresh,
+        request_key: None,
+        result: None,
+        error: None,
+        retry_of: None,
+        seq: 99,
+        created_ms: 99,
+        updated_ms: 99,
+    };
+    q.restore(vec![q2_snap]);
+    let n = ui_retry("current-ok").map_err(|e| e.message)?;
+    let r2 = wait(&n);
+    let (luma_ok, lumas) = match r2.result.as_ref().and_then(|v| v["output"].as_str()).map(PathBuf::from) {
+        Some(o) => {
+            let l1 = luma_at(ctx, &o, None)?;
+            let l2 = luma_at(ctx, &o, Some(0.1))?;
+            let ok = l1 > 150.0 && l2 > 150.0;
+            let _ = std::fs::remove_file(&o);
+            (ok, format!("首帧 {l1:.0}、末帧 {l2:.0}"))
+        }
+        None => (false, format!("{:?}", r2.error.map(|e| e.code))),
+    };
+    rep.check(
+        "T2.current_retry_control",
+        swapped_ok && luma_ok,
+        "当前格式任务：源被换时拒绝；源一致时重试只得到 A 画面",
+        format!("换片后重试→{:?}；源一致重试→{lumas}（A≈200，B≈20）", r.error.map(|e| e.code)),
+        ev,
+    );
+    let _ = all_blocked;
+    q.shutdown(std::time::Duration::from_secs(5));
+    for f in [&s1, &s2, &a, &b] {
         let _ = std::fs::remove_file(f);
     }
     Ok(())

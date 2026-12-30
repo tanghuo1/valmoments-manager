@@ -19,7 +19,9 @@
   每次运行生成独立的 artifacts/verify/<run-id>/（run-id = 时间 + 套件 + 随机串），不复用上一次的结果。
   失败注入（只在测试副本中生效）：环境变量 VM_VERIFY_INJECT = fail_assert | missing_dep | zero_videos | missing_sample | missing_cancel |
   missing_switch | missing_mem_window | wrong_frame | one_clip_50 | duplicate_fill | negative_ms |
-  duplicate_cancel | missing_ws | missing_peak_window | short_dense_window。
+  duplicate_cancel | missing_ws | missing_peak_window | short_dense_window | switch_missing_ms | switch_string_ms |
+  switch_zero_ms | switch_negative_ms | switch_huge_ms | switch_wrong_frame_ok | switch_dup_seq | switch_seq_out_of_range |
+  play_missing_ms | play_string_ms | play_zero_ms。
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -195,7 +197,8 @@ $MediaRequired = @('SRC-a', 'SRC-b', 'SRC-c', 'MED-03.audio_frames_pre_encode', 
   'B6.c_first_silent_open', 'MED-04.template_18s', 'MED-01.contain_bars', 'MED-01.single_stretch_a', 'MED-01.single_stretch_b', 'VM-07.quick_sar',
   'MED-01.rotation', 'MED-01.nonsquare_once', 'R8.original_nonsquare', 'R8.original_16x10_resized', 'MED-05.late_and_short_audio', 'MED-02.g', 'MED-02.h',
   'MED-06.cancel', 'MED-06.disk_full', 'MED-06.missing_source', 'MED-06.encoder_failure', 'MED-06.name_conflict', 'MED-06.sources_untouched', 'VM-22.encoder_probe_ran',
-  'BENCH.query_10k', 'S3.stable_control', 'S3.swap_before_queue', 'S3.swap_before_read', 'S3.swap_during_encode', 'S3.rewrite_during_encode')
+  'BENCH.query_10k', 'BENCH.query_1k', 'S3.stable_control', 'S3.swap_before_queue', 'S3.swap_before_read', 'S3.swap_during_encode', 'S3.rewrite_during_encode',
+  'T2.legacy_retry_no_guards', 'T2.partial_multi_source_guards', 'T2.malformed_guards', 'T2.current_retry_control')
 
 function Build-Vmtest {
   $exe = Join-Path $Target "release/vmtest$ExeSuffix"
@@ -218,8 +221,18 @@ function Suite-Media {
   $j = Join-Path $Out 'search10k.json'
   if (Test-Path $j) {
     $q = Get-Content $j -Raw | ConvertFrom-Json
-    $n = @($q.samples_ms).Count
-    Add-Case 'BENCH.query_10k' ($(if ($q.p95_ms -le 100 -and $n -eq 50) { 'PASS' } else { 'FAIL' })) '万条索引 50 次查询 P95≤100 ms（检索层，不含界面）' ("{0} 次，P50 {1:N2} ms，P95 {2:N2} ms" -f $n, $q.p50_ms, $q.p95_ms) 'search10k.json'
+    # 次数从结构化原始记录取（逐次耗时数组），不从描述字符串推断
+    $raw = @($q.samples_ms)
+    $valid = @($raw | Where-Object { $_ -is [double] -or $_ -is [int] -or $_ -is [long] -or $_ -is [decimal] } | Where-Object { $_ -gt 0 })
+    $m = [ordered]@{ unit = '次'; planned = 50; received = $raw.Count; valid = $valid.Count; failed = $raw.Count - $valid.Count; missing = [math]::Max(0, 50 - $raw.Count)
+      p50_ms = $q.p50_ms; p95_ms = $q.p95_ms; source = 'search10k.json:samples_ms' }
+    Add-Case 'BENCH.query_10k' ($(if ($q.p95_ms -le 100 -and $valid.Count -eq 50) { 'PASS' } else { 'FAIL' })) '万条索引 50 次查询 P95≤100 ms（检索层，不含界面）' ("{0} 次，P50 {1:N2} ms，P95 {2:N2} ms" -f $valid.Count, $q.p50_ms, $q.p95_ms) 'search10k.json' '' 'automated' $m
+    if ($q.n1000) {
+      $raw1 = @($q.n1000.samples_ms); $v1 = @($raw1 | Where-Object { $_ -gt 0 })
+      $m1 = [ordered]@{ unit = '次'; planned = 50; received = $raw1.Count; valid = $v1.Count; failed = $raw1.Count - $v1.Count; missing = [math]::Max(0, 50 - $raw1.Count)
+        p50_ms = $q.n1000.p50_ms; p95_ms = $q.n1000.p95_ms; source = 'search10k.json:n1000.samples_ms' }
+      Add-Case 'BENCH.query_1k' ($(if ($q.n1000.p95_ms -le 100 -and $v1.Count -eq 50) { 'PASS' } else { 'FAIL' })) '千条索引 同一 50 次查询 P95≤100 ms（检索层，不含界面）' ("{0} 次，P50 {1:N2} ms，P95 {2:N2} ms" -f $v1.Count, $q.n1000.p50_ms, $q.n1000.p95_ms) 'search10k.json' '' 'automated' $m1
+    }
   }
 }
 
@@ -279,7 +292,7 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
   'R7.autosave_error_visible', 'R7.recovery_choices',
   'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
-  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo')
+  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -297,6 +310,20 @@ function Suite-UI {
   $ao = Join-Path $Out 'audit-offline'
   $r = Run-Step 'ui.audit_offline' 'node' @('e2e/audit-offline.cjs', $ao) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
   Add-Case 'E2E.audit_offline_round2' ($(if ($r.code -eq 0) { 'PASS' } elseif ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) '审核复现脚本 audit-offline.cjs：离线/已变更 B 有重连入口且不发 remove(s1)' "exit=$($r.code)" (Split-Path $r.log -Leaf)
+  # 第三轮审核随包脚本 independent-r3.cjs（原样保留）：S4.new_path_no_id 是注入空 ID 的异常场景，按设计仍判 false（前端兜底另见 E2E.T3.null_id_fallback）；
+  # 另两条必须为 true：库内重连对照、同 ID 有修改时不会不经确认直接恢复
+  Expect @('E2E.audit_independent_r3')
+  $ir = Join-Path $Out 'independent-r3'
+  $r = Run-Step 'ui.independent_r3' 'node' @('e2e/independent-r3.cjs', $ir) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
+  $obsF = Join-Path $ir 'observed.json'
+  if ($r.code -eq 2 -or -not (Test-Path $obsF)) { Add-Case 'E2E.audit_independent_r3' ($(if ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) '审核脚本 independent-r3.cjs 完整执行' "exit=$($r.code)，无 observed.json" (Split-Path $r.log -Leaf) }
+  else {
+    $obs = @(Get-Content $obsF -Raw | ConvertFrom-Json)
+    $get = { param($id) $obs | Where-Object { $_.id -eq $id } | Select-Object -First 1 }
+    $k = & $get 'S4.known_target'; $n = & $get 'S4.new_path_no_id'; $d = & $get 'S2.dirty_same_id_ui_guard'
+    $ok = $k -and $k.ok -and $d -and $d.ok -and $n -and (-not $n.ok) -and (-not ($n.commands -contains 'open_clip'))
+    Add-Case 'E2E.audit_independent_r3' ($(if ($ok) { 'PASS' } else { 'FAIL' })) 'independent-r3：库内重连对照通过；同 ID 有修改时不经确认不恢复；注入空 ID 时不打开视频（该条按设计为 false）' ("known_target={0} dirty_guard={1} new_path_no_id={2}（open_clip 调用：{3}）" -f $k.ok, $d.ok, $n.ok, ($n.commands -contains 'open_clip')) 'independent-r3/observed.json'
+  }
   if ($OnWindows) {
     Expect @('UI.smoke_window', 'UI.exit_no_residue')
     $exe = Find-AppExe
@@ -489,7 +516,9 @@ function Suite-GateSelfTest {
     @{ id = 'GATE.group_alias'; argv = @('-Group', 'BenchAnalyze'); env = @{}; want = 0; desc = '-Group 与 -Suite 等价；合格输入判定通过（退出 0）' }
   )
   foreach ($k in 'zero_videos', 'missing_sample', 'missing_cancel', 'missing_switch', 'missing_mem_window', 'wrong_frame',
-    'one_clip_50', 'duplicate_fill', 'negative_ms', 'duplicate_cancel', 'missing_ws', 'missing_peak_window', 'short_dense_window') {
+    'one_clip_50', 'duplicate_fill', 'negative_ms', 'duplicate_cancel', 'missing_ws', 'missing_peak_window', 'short_dense_window',
+    'switch_missing_ms', 'switch_string_ms', 'switch_zero_ms', 'switch_negative_ms', 'switch_huge_ms', 'switch_wrong_frame_ok',
+    'switch_dup_seq', 'switch_seq_out_of_range', 'play_missing_ms', 'play_string_ms', 'play_zero_ms') {
     $checks += @{ id = "GATE.inject_$k"; argv = @('-Suite', 'BenchAnalyze'); env = @{ VM_VERIFY_INJECT = $k }; want = 1; desc = "注入 $k 后判定失败（退出 1）" }
   }
   $checks += @{ id = 'GATE.inject_missing_dep'; argv = @('-Suite', 'Core'); env = @{ VM_VERIFY_INJECT = 'missing_dep' }; want = 2; desc = '缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）' }

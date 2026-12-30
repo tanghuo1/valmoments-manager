@@ -72,6 +72,25 @@ fn window(samples: &[Sample], a: i64, b: i64, lp: f64) -> Result<(usize, f64, Op
     Ok((w.len(), mean, cpu))
 }
 
+/// 一个有效采样窗口的明细（起止时刻、样本数、最大断档、平均与峰值）
+fn window_info(samples: &[Sample], a: i64, b: i64) -> Value {
+    let w: Vec<&Sample> = samples.iter().filter(|s| s.t >= a && s.t <= b).collect();
+    let gap = w.windows(2).map(|p| p[1].t - p[0].t).max().unwrap_or(0);
+    let ws: Vec<f64> = w.iter().filter_map(|s| s.ws).collect();
+    json!({"start_ms": a, "end_ms": b, "samples": w.len(), "samples_with_ws": ws.len(), "max_gap_s": gap as f64 / 1000.0,
+        "mean_mib": if ws.is_empty() { Value::Null } else { json!(ws.iter().sum::<f64>() / ws.len() as f64 / 1048576.0) },
+        "peak_mib": if ws.is_empty() { Value::Null } else { json!(ws.iter().cloned().fold(0.0, f64::max) / 1048576.0) }})
+}
+
+/// 单条切换记录是否有效：ok 为真、画面独立核对（got == expect，且都存在）、耗时是有限数值且在 (0, 5000) ms、序号在 0..100。
+/// 缺 ms、非数值、0、负值、异常值、错画面却标 ok、序号越界都算失败（不再因缺字段而放过）。
+fn switch_valid(s: &Value) -> bool {
+    let ms_ok = s["ms"].as_f64().is_some_and(|m| m.is_finite() && m > 0.0 && m < 5000.0);
+    let frame_ok = matches!((s["got"].as_str(), s["expect"].as_str()), (Some(g), Some(e)) if g == e);
+    let seq_ok = s["i"].as_u64().is_some_and(|i| (i as usize) < SWITCHES_PER_ROUND);
+    s["ok"].as_bool() == Some(true) && ms_ok && frame_ok && seq_ok
+}
+
 /// `residue`：退出 10 秒后遗留的本应用进程数（None = 未检查）。
 pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, rep: &mut Report) {
     let ev = "play01-diag.json";
@@ -132,7 +151,7 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         ev,
         "diagnostic",
     );
-    rep.set_metrics(json!({"planned": planned, "received": received, "ok": ok_ms.len(), "failed": failed, "missing": missing,
+    rep.set_metrics(json!({"unit": "次", "planned": planned, "received": received, "ok": ok_ms.len(), "failed": failed, "missing": missing,
         "p50_ms": if p50.is_finite() { json!(p50) } else { Value::Null }, "p95_ms": if p95.is_finite() { json!(p95) } else { Value::Null }}));
 
     // ---------------- PERF-02
@@ -145,35 +164,44 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
     let sw = p2["switches"].as_array().cloned().unwrap_or_default();
     let cc = p2["cancels"].as_array().cloned().unwrap_or_default();
     let mut problems: Vec<String> = Vec::new();
-    let (mut sw_ok, mut sw_failed, mut cc_ok) = (0usize, 0usize, 0usize);
+    let (mut sw_ok, mut sw_failed, mut cc_ok, mut cc_failed) = (0usize, 0usize, 0usize, 0usize);
     for r in 1..=ROUNDS {
         let rs: Vec<&Value> = sw.iter().filter(|s| s["round"].as_u64() == Some(r as u64)).collect();
-        let bad = rs
-            .iter()
-            .filter(|s| s["ok"].as_bool() != Some(true) || s["ms"].as_f64().map_or(false, |m| !m.is_finite() || m <= 0.0 || m >= 5000.0))
-            .count();
-        let seqs: std::collections::BTreeSet<u64> = rs.iter().filter_map(|s| s["i"].as_u64()).collect();
-        sw_ok += rs.len() - bad.min(rs.len());
-        sw_failed += bad;
-        if rs.len() != SWITCHES_PER_ROUND || seqs.len() != SWITCHES_PER_ROUND || bad > 0 {
-            problems.push(format!("第 {r} 轮切片 {}/{SWITCHES_PER_ROUND}（不同序号 {}），错片或异常耗时 {bad}", rs.len(), seqs.len()));
+        let bad = rs.iter().filter(|s| !switch_valid(s)).count();
+        let seq_list: Vec<u64> = rs.iter().filter_map(|s| s["i"].as_u64()).collect();
+        let seqs: std::collections::BTreeSet<u64> = seq_list.iter().cloned().collect();
+        let dup = seq_list.len() - seqs.len();
+        let out_of_range = seqs.iter().filter(|i| **i as usize >= SWITCHES_PER_ROUND).count();
+        // 重复序号只算一次有效（其余记为失败）
+        let valid_unique: std::collections::BTreeSet<u64> = rs.iter().filter(|s| switch_valid(s)).filter_map(|s| s["i"].as_u64()).collect();
+        sw_ok += valid_unique.len();
+        sw_failed += rs.len() - valid_unique.len();
+        if rs.len() != SWITCHES_PER_ROUND || seqs.len() != SWITCHES_PER_ROUND || bad > 0 || dup > 0 || out_of_range > 0 {
+            problems.push(format!(
+                "第 {r} 轮切片 {}/{SWITCHES_PER_ROUND}（不同序号 {}，重复 {dup}，越界 {out_of_range}），无效记录 {bad}",
+                rs.len(),
+                seqs.len()
+            ));
         }
         let rc: Vec<&Value> = cc.iter().filter(|c| c["round"].as_u64() == Some(r as u64)).collect();
         let jobs: std::collections::BTreeSet<&str> = rc.iter().filter_map(|c| c["job_id"].as_str()).collect();
-        let good = rc
+        let good_jobs: std::collections::BTreeSet<&str> = rc
             .iter()
             .filter(|c| {
                 c["started"].as_bool() == Some(true)
-                    && c["progress_at_cancel"].as_f64().map_or(false, |p| p > 0.0)
+                    && c["progress_at_cancel"].as_f64().is_some_and(|p| p.is_finite() && p > 0.0)
                     && c["terminal"] == "cancelled"
             })
-            .count();
-        cc_ok += good;
-        if rc.len() != CANCELS_PER_ROUND || jobs.len() != CANCELS_PER_ROUND || good != CANCELS_PER_ROUND {
+            .filter_map(|c| c["job_id"].as_str())
+            .collect();
+        cc_ok += good_jobs.len();
+        cc_failed += rc.len() - good_jobs.len();
+        if rc.len() != CANCELS_PER_ROUND || jobs.len() != CANCELS_PER_ROUND || good_jobs.len() != CANCELS_PER_ROUND {
             problems.push(format!(
-                "第 {r} 轮取消 {}/{CANCELS_PER_ROUND}（不同任务 {}），编码已开始后取消且终态为已取消的 {good}",
+                "第 {r} 轮取消 {}/{CANCELS_PER_ROUND}（不同任务 {}），编码已开始后取消且终态为已取消的 {}",
                 rc.len(),
-                jobs.len()
+                jobs.len(),
+                good_jobs.len()
             ));
         }
     }
@@ -196,19 +224,43 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
             }
         }
     };
+    let mut win_details: Vec<Value> = Vec::new();
     let base = win("基线", "baseline_start", "baseline_end");
     let rec: Vec<Option<(f64, Option<f64>)>> = (1..=ROUNDS)
         .map(|r| win(&format!("第 {r} 轮恢复"), &format!("round{r}_recovery_start"), &format!("round{r}_recovery_end")))
         .collect();
+    for r in 1..=ROUNDS {
+        let mut d = match (mark(&format!("round{r}_recovery_start")), mark(&format!("round{r}_recovery_end"))) {
+            (Some(a), Some(b)) => window_info(samples, a, b),
+            _ => json!({"start_ms": null, "end_ms": null, "samples": 0}),
+        };
+        d["round"] = json!(r);
+        d["kind"] = json!("recovery");
+        d["valid"] = json!(rec[r - 1].is_some());
+        d["cpu_pct"] = json!(rec[r - 1].and_then(|x| x.1));
+        if let Some((m, _)) = rec[r - 1] {
+            d["mean_mib"] = json!(m);
+        }
+        win_details.push(d);
+    }
     let mut peak_problems = Vec::new();
+    let mut peak_valid = 0usize;
     let peaks: Vec<f64> = (1..=ROUNDS)
         .map(|r| match (mark(&format!("round{r}_start")), mark(&format!("round{r}_end"))) {
             (Some(a), Some(b)) => {
                 let w: Vec<&Sample> = samples.iter().filter(|s| s.t >= a && s.t <= b).collect();
                 let need = (((b - a) / 1000) as usize / 2).max(1);
+                let mut d = window_info(samples, a, b);
+                d["round"] = json!(r);
+                d["kind"] = json!("stress");
                 if w.len() < need || w.iter().any(|s| s.ws.is_none()) {
                     peak_problems.push(format!("第 {r} 轮压力区间样本不足或缺内存值（{}，至少 {need}）", w.len()));
+                    d["valid"] = json!(false);
+                } else {
+                    peak_valid += 1;
+                    d["valid"] = json!(true);
                 }
+                win_details.push(d);
                 w.iter().filter_map(|s| s.ws).map(|x| x / 1048576.0).fold(0.0, f64::max)
             }
             _ => {
@@ -249,9 +301,19 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         "perf02-memory.json",
         "automated-ci",
     );
-    rep.set_metrics(json!({"planned": ROUNDS * (SWITCHES_PER_ROUND + CANCELS_PER_ROUND), "received": sw.len() + cc.len(),
-        "ok": sw_ok + cc_ok, "failed": sw_failed + (cc.len() - cc_ok.min(cc.len())),
-        "missing": (ROUNDS * (SWITCHES_PER_ROUND + CANCELS_PER_ROUND)).saturating_sub(sw.len() + cc.len()), "rounds": ROUNDS}));
+    // 分单位计数：切换（次）、取消（次）、恢复与压力窗口（轮），各自计划/收到/有效/失败/缺失
+    let rec_valid = rec.iter().filter(|r| r.is_some()).count();
+    let rec_received = win_details.iter().filter(|d| d["kind"] == "recovery" && d["samples"].as_u64().unwrap_or(0) > 0).count();
+    let sw_planned = ROUNDS * SWITCHES_PER_ROUND;
+    let cc_planned = ROUNDS * CANCELS_PER_ROUND;
+    rep.set_metrics(json!({
+        "switches": {"unit": "次", "planned": sw_planned, "received": sw.len(), "valid": sw_ok, "failed": sw_failed, "missing": sw_planned.saturating_sub(sw.len())},
+        "cancels": {"unit": "次", "planned": cc_planned, "received": cc.len(), "valid": cc_ok, "failed": cc_failed, "missing": cc_planned.saturating_sub(cc.len())},
+        "recovery": {"unit": "轮", "planned": ROUNDS, "received": rec_received, "valid": rec_valid, "failed": rec_received.saturating_sub(rec_valid), "missing": ROUNDS - rec_received},
+        "stress": {"unit": "轮", "planned": ROUNDS, "valid": peak_valid, "missing": ROUNDS - peak_valid},
+        "windows": win_details,
+        "baseline_mib": base.map(|b| b.0),
+        "rounds": ROUNDS}));
     // ---------------- PERF-03：不逐轮增长超阈值，退出无残留
     let mut p3 = Vec::new();
     let (b0, r) = (base.map(|b| b.0), rec.iter().map(|r| r.map(|x| x.0)).collect::<Vec<_>>());
@@ -431,10 +493,73 @@ pub fn inject(kind: &str, play: &mut Value, mem: &mut Value) -> bool {
             keep.sort_by_key(|s| s["t"].as_i64().unwrap());
             *mem = Value::Array(keep);
         }
+        // T5 新增：单条记录字段异常
+        "switch_missing_ms" => {
+            play["perf02"]["switches"][5].as_object_mut().unwrap().remove("ms");
+        }
+        "switch_string_ms" => {
+            play["perf02"]["switches"][6]["ms"] = json!("50");
+        }
+        "switch_zero_ms" => {
+            play["perf02"]["switches"][7]["ms"] = json!(0.0);
+        }
+        "switch_negative_ms" => {
+            play["perf02"]["switches"][8]["ms"] = json!(-3.0);
+        }
+        "switch_huge_ms" => {
+            play["perf02"]["switches"][9]["ms"] = json!(99999.0);
+        }
+        "switch_wrong_frame_ok" => {
+            play["perf02"]["switches"][10]["got"] = json!("e");
+        }
+        "switch_dup_seq" => {
+            play["perf02"]["switches"][11]["i"] = json!(10);
+        }
+        "switch_seq_out_of_range" => {
+            play["perf02"]["switches"][12]["i"] = json!(150);
+        }
+        "play_missing_ms" => {
+            play["samples"][4].as_object_mut().unwrap().remove("ms");
+        }
+        "play_string_ms" => {
+            play["samples"][5]["ms"] = json!("40");
+        }
+        "play_zero_ms" => {
+            play["samples"][6]["ms"] = json!(0.0);
+        }
         _ => return false,
     }
     true
 }
+
+/// 全部失败注入名（CI 门禁与单元测试共用）
+#[cfg_attr(not(test), allow(dead_code))]
+pub const INJECTIONS: &[&str] = &[
+    "zero_videos",
+    "missing_sample",
+    "missing_cancel",
+    "missing_switch",
+    "missing_mem_window",
+    "wrong_frame",
+    "one_clip_50",
+    "duplicate_fill",
+    "negative_ms",
+    "duplicate_cancel",
+    "missing_ws",
+    "missing_peak_window",
+    "short_dense_window",
+    "switch_missing_ms",
+    "switch_string_ms",
+    "switch_zero_ms",
+    "switch_negative_ms",
+    "switch_huge_ms",
+    "switch_wrong_frame_ok",
+    "switch_dup_seq",
+    "switch_seq_out_of_range",
+    "play_missing_ms",
+    "play_string_ms",
+    "play_zero_ms",
+];
 
 #[cfg(test)]
 mod tests {
@@ -472,21 +597,7 @@ mod tests {
 
     #[test]
     fn every_injection_blocks_release() {
-        for k in [
-            "zero_videos",
-            "missing_sample",
-            "missing_cancel",
-            "missing_switch",
-            "missing_mem_window",
-            "wrong_frame",
-            "one_clip_50",
-            "duplicate_fill",
-            "negative_ms",
-            "duplicate_cancel",
-            "missing_ws",
-            "missing_peak_window",
-            "short_dense_window",
-        ] {
+        for k in INJECTIONS.iter().copied() {
             let (mut p, mut m) = good_fixture();
             assert!(inject(k, &mut p, &mut m));
             let r = run(&p, &m, Some(0));
@@ -500,5 +611,50 @@ mod tests {
         let (mut p, m) = good_fixture();
         p["perf02"].as_object_mut().unwrap().remove("switches");
         assert!(run(&p, &m, Some(0)).iter().any(|(id, s)| id == "PERF-02.ci" && s == "FAIL"));
+    }
+
+    #[test]
+    fn t5_units_are_separate() {
+        // 正常：300 次切换、15 次取消、3 个恢复窗口
+        let (p, m) = good_fixture();
+        let mut rep = Report::default();
+        analyze(&p, &parse_samples(&m), 4.0, Some(0), &mut rep);
+        let mt = rep.cases.iter().find(|c| c.id == "PERF-02.ci").unwrap().metrics.clone().unwrap();
+        assert_eq!((mt["switches"]["planned"].as_u64(), mt["switches"]["valid"].as_u64()), (Some(300), Some(300)));
+        assert_eq!((mt["cancels"]["planned"].as_u64(), mt["cancels"]["valid"].as_u64()), (Some(15), Some(15)));
+        assert_eq!(
+            (mt["recovery"]["planned"].as_u64(), mt["recovery"]["valid"].as_u64(), mt["recovery"]["missing"].as_u64()),
+            (Some(3), Some(3), Some(0))
+        );
+        let w = mt["windows"].as_array().unwrap();
+        assert_eq!(w.iter().filter(|d| d["kind"] == "recovery").count(), 3);
+        assert!(w
+            .iter()
+            .all(|d| d["samples"].as_u64().unwrap() >= 50 && d["max_gap_s"].as_f64().is_some() && d["start_ms"].as_i64().is_some()));
+        // 只少第 2 轮恢复窗口：恢复 计划 3、有效 2、缺失 1；切换与取消照原始记录
+        let (p, mut m2) = good_fixture();
+        let mut p2 = p.clone();
+        assert!(inject("missing_mem_window", &mut p2, &mut m2));
+        let mut rep = Report::default();
+        analyze(&p2, &parse_samples(&m2), 4.0, Some(0), &mut rep);
+        let c = rep.cases.iter().find(|c| c.id == "PERF-02.ci").unwrap();
+        assert_eq!(c.status, "FAIL");
+        let mt = c.metrics.clone().unwrap();
+        assert_eq!(
+            (mt["recovery"]["planned"].as_u64(), mt["recovery"]["valid"].as_u64(), mt["recovery"]["missing"].as_u64()),
+            (Some(3), Some(2), Some(1))
+        );
+        assert_eq!(mt["switches"]["valid"].as_u64(), Some(300));
+        assert_eq!(mt["cancels"]["valid"].as_u64(), Some(15));
+        // 一条切换缺 ms：切换 收到 300、有效 299、失败 1
+        let (mut p3, m3) = good_fixture();
+        assert!(inject("switch_missing_ms", &mut p3, &mut m3.clone()));
+        let mut rep = Report::default();
+        analyze(&p3, &parse_samples(&m3), 4.0, Some(0), &mut rep);
+        let mt = rep.cases.iter().find(|c| c.id == "PERF-02.ci").unwrap().metrics.clone().unwrap();
+        assert_eq!(
+            (mt["switches"]["received"].as_u64(), mt["switches"]["valid"].as_u64(), mt["switches"]["failed"].as_u64()),
+            (Some(300), Some(299), Some(1))
+        );
     }
 }

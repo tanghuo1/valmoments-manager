@@ -93,6 +93,16 @@ for i in ('VM-10','DATA-01'): more(i, S5T)
 more('VM-23', S6T)
 for i in ('PLAY-01','PERF-02','VM-33'): more(i, S8T)
 for i in ('VM-26','UI-04'): more(i, S9T)
+# 第四轮 T1～T5
+T1T=[L('drafts::tests::t1_restore_same_id_dirty'),L('drafts::tests::t1_restart_pick_older_pending'),L('drafts::tests::t1_unreadable_session_preserved'),L('drafts::tests::t1_archive_failure_rollback')]+E('T1.restore_confirm_dirty')
+T2T=['T2.legacy_retry_no_guards','T2.partial_multi_source_guards','T2.malformed_guards','T2.current_retry_control',L('identity::tests::t2_request_validation_variants')]
+T3T=[L('reconnect::tests::t3_reconnect_unindexed_file'),L('reconnect::tests::t3_same_path_stale_library'),L('reconnect::tests::t3_reconnect_persist_undo')]+E('T3.null_id_fallback','T3.register_and_reconnect')
+T5T=[T('vmtest','bench::tests::t5_units_are_separate')]
+more('VM-25', T1T+T3T)
+for i in ('VM-23','MED-06','VM-24'): more(i, T2T)
+more('VM-19', T3T)
+for i in ('PLAY-01','PERF-02','VM-33'): more(i, T5T)
+more('VM-13', ['BENCH.query_1k'])
 assert len(M)==72, len(M)
 import os
 json.dump(M, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ledger-map.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

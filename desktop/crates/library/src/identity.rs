@@ -127,6 +127,77 @@ fn open_shared_read(p: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(p)
 }
 
+/// 导出任务请求的格式版本。持久化在任务里，重试时据此判断能否证明素材来源。
+/// 1（或缺失）= 旧版本创建、没有完整来源记录的任务；2 = 带一一对应的源文件身份。
+pub const EXPORT_REQUEST_SCHEMA: u64 = 2;
+
+/// 任务请求无法证明来源的原因（缺失、解析失败、不完整都在此阻断，不能退回只查文件存在）。
+#[derive(Debug, Clone, PartialEq)]
+pub enum RequestProblem {
+    /// 旧版本创建的任务（无格式版本或版本过旧）
+    Legacy,
+    /// 字段缺失、为 null、类型不对或无法解析
+    Malformed(String),
+    /// 计划里用到的源文件与 guards 不能一一对应（少源、多出、重复、路径或素材不对应）
+    Incomplete(String),
+}
+
+impl RequestProblem {
+    pub fn message(&self) -> String {
+        let tail = "为避免导出被替换的素材，不能直接重试。请回到工作台重新选择素材并重新导出（原任务记录仍可查看）";
+        match self {
+            RequestProblem::Legacy => format!("这是旧版本创建的导出任务，没有完整的素材来源记录。{tail}"),
+            RequestProblem::Malformed(w) => format!("导出任务的来源记录损坏（{w}）。{tail}"),
+            RequestProblem::Incomplete(w) => format!("导出任务的来源记录不完整（{w}）。{tail}"),
+        }
+    }
+}
+
+/// 校验持久化的导出请求：格式版本、计划可解析、guards 是数组且与计划实际用到的唯一源一一对应（路径与素材 ID 都要对上）。
+/// 入队前、点重试前、后台开始读之前都调用；任何一项不满足都阻断，不重新采集当前文件的身份来冒充原素材。
+pub fn validate_export_request(req: &serde_json::Value) -> Result<(vm_core::RenderPlan, Vec<Guard>), RequestProblem> {
+    match req.get("schema").and_then(|v| v.as_u64()) {
+        Some(v) if v >= EXPORT_REQUEST_SCHEMA => {}
+        _ => return Err(RequestProblem::Legacy),
+    }
+    let plan: vm_core::RenderPlan = serde_json::from_value(req.get("plan").cloned().unwrap_or(serde_json::Value::Null))
+        .map_err(|e| RequestProblem::Malformed(format!("计划：{e}")))?;
+    let g = req.get("guards").ok_or_else(|| RequestProblem::Malformed("缺少 guards".into()))?;
+    if !g.is_array() {
+        return Err(RequestProblem::Malformed("guards 不是数组".into()));
+    }
+    let guards: Vec<Guard> = serde_json::from_value(g.clone()).map_err(|e| RequestProblem::Malformed(format!("guards：{e}")))?;
+    // 计划实际用到的唯一源：素材 ID → 路径（同一素材必须同一路径）
+    let mut need: std::collections::BTreeMap<String, String> = Default::default();
+    for s in &plan.segments {
+        if let Some(p) = need.insert(s.media_id.clone(), paths::path_key(&s.path)) {
+            if p != paths::path_key(&s.path) {
+                return Err(RequestProblem::Incomplete(format!("素材 {} 对应了两个路径", s.media_id)));
+            }
+        }
+    }
+    if need.is_empty() {
+        return Err(RequestProblem::Incomplete("计划里没有源文件".into()));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for g in &guards {
+        if !seen.insert(g.media_id.clone()) {
+            return Err(RequestProblem::Incomplete(format!("素材 {} 的来源重复", g.media_id)));
+        }
+        match need.get(&g.media_id) {
+            None => return Err(RequestProblem::Incomplete(format!("来源 {} 不在计划里", g.media_id))),
+            Some(p) if *p != paths::path_key(&g.path) => {
+                return Err(RequestProblem::Incomplete(format!("素材 {} 的来源路径与计划不一致", g.media_id)))
+            }
+            _ => {}
+        }
+    }
+    if let Some(miss) = need.keys().find(|k| !seen.contains(*k)) {
+        return Err(RequestProblem::Incomplete(format!("缺少素材 {miss} 的来源（共 {} 个源，只有 {} 条）", need.len(), guards.len())));
+    }
+    Ok((plan, guards))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,5 +241,57 @@ mod tests {
         assert!(matches!(check(&id3, &a), Err(Mismatch::Changing(_))));
         std::fs::remove_file(&a).unwrap();
         assert_eq!(check(&id3, &a), Err(Mismatch::Offline));
+    }
+
+    #[test]
+    fn t2_request_validation_variants() {
+        use serde_json::json;
+        let p = vm_core::ProjectV1::from_json(include_str!("../../../tests/fixtures/valmoments/three-clips.vmproj.json")).unwrap();
+        let plan = vm_core::RenderPlan::compile(&p).unwrap();
+        let mut srcs: Vec<(String, String)> = plan.segments.iter().map(|s| (s.media_id.clone(), s.path.clone())).collect();
+        srcs.sort();
+        srcs.dedup();
+        assert!(srcs.len() >= 2, "多源计划");
+        let id = SourceIdent { size: 1, mtime_ms: 1, volume_id: None, file_id: None, content_sig: Some("x".into()) };
+        let g = |v: &[(String, String)]| -> serde_json::Value {
+            json!(v.iter().map(|(m, p)| Guard { media_id: m.clone(), path: p.clone(), ident: id.clone() }).collect::<Vec<_>>())
+        };
+        let base = json!({"schema": EXPORT_REQUEST_SCHEMA, "plan": plan, "guards": g(&srcs)});
+        // 正对照
+        assert!(validate_export_request(&base).is_ok());
+        let with = |k: &str, v: serde_json::Value| {
+            let mut r = base.clone();
+            r[k] = v;
+            r
+        };
+        let mut no_schema = base.clone();
+        no_schema.as_object_mut().unwrap().remove("schema");
+        let mut no_guards = base.clone();
+        no_guards.as_object_mut().unwrap().remove("guards");
+        let mut dup = srcs.clone();
+        dup.push(srcs[0].clone());
+        let mut wrong_path = srcs.clone();
+        wrong_path[0].1 = "D:/别处/a.mp4".into();
+        let mut extra = srcs.clone();
+        extra.push(("zz".into(), "media/zz.mp4".into()));
+        let cases: Vec<(&str, serde_json::Value, fn(&RequestProblem) -> bool)> = vec![
+            ("legacy_no_schema", no_schema, |e| matches!(e, RequestProblem::Legacy)),
+            ("legacy_schema1", with("schema", json!(1)), |e| matches!(e, RequestProblem::Legacy)),
+            ("no_guards", no_guards, |e| matches!(e, RequestProblem::Malformed(_))),
+            ("null_guards", with("guards", json!(null)), |e| matches!(e, RequestProblem::Malformed(_))),
+            ("empty_guards", with("guards", json!([])), |e| matches!(e, RequestProblem::Incomplete(_))),
+            ("malformed_guards", with("guards", json!([{"media_id": 3}])), |e| matches!(e, RequestProblem::Malformed(_))),
+            ("string_guards", with("guards", json!("abc")), |e| matches!(e, RequestProblem::Malformed(_))),
+            ("partial_multi_source", with("guards", g(&srcs[..1])), |e| matches!(e, RequestProblem::Incomplete(_))),
+            ("duplicate_source", with("guards", g(&dup)), |e| matches!(e, RequestProblem::Incomplete(_))),
+            ("path_not_matching", with("guards", g(&wrong_path)), |e| matches!(e, RequestProblem::Incomplete(_))),
+            ("extra_source", with("guards", g(&extra)), |e| matches!(e, RequestProblem::Incomplete(_))),
+            ("bad_plan", with("plan", json!({"x": 1})), |e| matches!(e, RequestProblem::Malformed(_))),
+        ];
+        for (name, req, ok) in cases {
+            let e = validate_export_request(&req).expect_err(name);
+            assert!(ok(&e), "{name}: {e:?}");
+            assert!(e.message().contains("不能直接重试"), "{name}");
+        }
     }
 }

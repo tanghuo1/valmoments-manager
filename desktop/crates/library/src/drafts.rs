@@ -32,6 +32,8 @@ pub struct DraftStore {
     pub root: PathBuf,
     /// 测试注入：归档失败（应用里由环境变量 VM_FAIL_ARCHIVE 打开）
     pub fail_archive: bool,
+    /// 测试注入：写会话草稿失败（应用里由环境变量 VM_FAIL_SESSION_WRITE 打开）
+    pub fail_session_write: bool,
 }
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -67,7 +69,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 impl DraftStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        DraftStore { root: root.into(), fail_archive: std::env::var_os("VM_FAIL_ARCHIVE").is_some() }
+        DraftStore {
+            root: root.into(),
+            fail_archive: std::env::var_os("VM_FAIL_ARCHIVE").is_some(),
+            fail_session_write: std::env::var_os("VM_FAIL_SESSION_WRITE").is_some(),
+        }
     }
     pub fn session_path(&self, project_id: &str) -> PathBuf {
         self.root.join(format!("{project_id}.vmproj"))
@@ -195,6 +201,145 @@ impl DraftStore {
     }
 }
 
+/// 会话草稿的状态：不存在、可读、读不了、格式无法解析、由更新的程序写的。后三种都要原样保护，不能当成「没有」。
+#[derive(Debug)]
+pub enum DraftProbe {
+    None,
+    Readable {
+        project: ProjectV1,
+        ms: Option<i64>,
+        sha: String,
+    },
+    /// 文件在但读不了（权限、占用等）
+    Unreadable {
+        reason: String,
+    },
+    /// 读到了字节但不是有效工程（损坏 JSON、字段缺失）
+    Corrupt {
+        reason: String,
+        sha: String,
+    },
+    /// 更新的程序写的工程格式
+    Newer {
+        version: u32,
+        sha: String,
+    },
+}
+
+/// 恢复一份待处理草稿的结果
+#[derive(Debug, Clone)]
+pub struct Restored {
+    pub project: ProjectV1,
+    /// 恢复前把当前编辑另存成的待处理副本（当前没有未保存内容时为空）
+    pub saved_current: Option<Pending>,
+    /// 新会话草稿的摘要（由本会话接管）
+    pub session_sha: String,
+}
+
+impl DraftStore {
+    pub fn probe_session(&self, project_id: &str) -> DraftProbe {
+        let p = self.session_path(project_id);
+        let bytes = match std::fs::read(&p) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return DraftProbe::None,
+            Err(e) => return DraftProbe::Unreadable { reason: e.to_string() },
+        };
+        let h = sha(&bytes);
+        let text = match String::from_utf8(bytes) {
+            Ok(t) => t,
+            Err(_) => return DraftProbe::Corrupt { reason: "不是有效的文本".into(), sha: h },
+        };
+        match ProjectV1::from_json(&text) {
+            Ok(project) => DraftProbe::Readable { project, ms: mtime_ms(&p), sha: h },
+            Err(vm_core::project::ProjectError::NewerVersion(v)) => DraftProbe::Newer { version: v, sha: h },
+            Err(e) => DraftProbe::Corrupt { reason: e.to_string(), sha: h },
+        }
+    }
+
+    /// 把内存里的工程（例如恢复前的当前编辑）另存为一份新的待处理副本。不碰会话草稿。
+    pub fn archive_project(&self, p: &ProjectV1, source: &str) -> std::io::Result<Pending> {
+        if self.fail_archive {
+            return Err(std::io::Error::other("归档失败（测试注入）"));
+        }
+        let dir = self.pending_dir();
+        std::fs::create_dir_all(&dir)?;
+        let key = format!("{}-{}-{}", p.id, now_ms(), SEQ.fetch_add(1, Ordering::SeqCst));
+        let dst = dir.join(format!("{key}.vmproj"));
+        let json = p.to_json_pretty();
+        write_atomic(&dst, json.as_bytes())?;
+        let meta = Pending {
+            key: key.clone(),
+            project_id: p.id.clone(),
+            name: p.name.clone(),
+            path: dst.to_string_lossy().to_string(),
+            archived_ms: now_ms(),
+            draft_ms: None,
+            source: source.to_string(),
+            segments: p.timeline.len(),
+            sha256: sha(json.as_bytes()),
+        };
+        if let Err(e) = write_atomic(&dir.join(format!("{key}.json")), serde_json::to_string_pretty(&meta).unwrap().as_bytes()) {
+            let _ = std::fs::remove_file(&dst);
+            return Err(e);
+        }
+        Ok(meta)
+    }
+
+    /// 恢复待处理副本 `key` 到当前会话（工程 ID 必须相同）。顺序：
+    /// 1. 核对调用方看到的版本号（`expected_revision`），不符拒绝；
+    /// 2. 读出并校验 B（摘要与归档时一致）；
+    /// 3. 当前会话有未保存内容或撤销记录（`protect`）→ 先把当前编辑 C 另存为独立待处理副本；
+    /// 4. 原子写入会话草稿 B；失败 → 删除第 3 步刚建的副本，内存与文件保持原样；
+    /// 5. 成功后才删除已消费的 B。调用方随后用返回的工程替换内存会话。
+    pub fn restore_pending(
+        &self,
+        current: &vm_core::EditSession,
+        expected_revision: u64,
+        protect: bool,
+        key: &str,
+    ) -> Result<Restored, RestoreError> {
+        if current.revision() != expected_revision {
+            return Err(RestoreError::Stale);
+        }
+        let meta = self.find_pending(key).ok_or_else(|| RestoreError::Io("找不到这份草稿（可能已经恢复或放弃）".into()))?;
+        if meta.project_id != current.project().id {
+            return Err(RestoreError::Io("这份草稿属于另一个工程".into()));
+        }
+        let b = self.load_pending(key).map_err(RestoreError::Io)?;
+        let saved_current = if protect {
+            Some(
+                self.archive_project(current.project(), "before-restore")
+                    .map_err(|e| RestoreError::Io(format!("无法先保存当前编辑（{e}），未恢复")))?,
+            )
+        } else {
+            None
+        };
+        if self.fail_session_write {
+            if let Some(c) = &saved_current {
+                self.remove_pending(&c.key);
+            }
+            return Err(RestoreError::Io("写入草稿失败（测试注入），当前编辑保持不变".into()));
+        }
+        let session_sha = match self.write_session(&b) {
+            Ok(h) => h,
+            Err(e) => {
+                if let Some(c) = &saved_current {
+                    self.remove_pending(&c.key);
+                }
+                return Err(RestoreError::Io(format!("写入草稿失败（{e}），当前编辑保持不变")));
+            }
+        };
+        self.remove_pending(key);
+        Ok(Restored { project: b, saved_current, session_sha })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RestoreError {
+    Stale,
+    Io(String),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,5 +429,162 @@ mod tests {
         assert!(r.is_err());
         assert_eq!(sha(&std::fs::read(store.session_path(&a.id)).unwrap()), s, "归档失败时原草稿原样保留");
         assert!(store.list_pending().is_empty());
+    }
+
+    // ---------------- T1：恢复旧草稿前保护当前编辑（真实临时目录与文件）
+    use vm_core::edit::{Edit, EditSession};
+
+    /// A 原件 3 段；B 草稿：顺序 3,1 且 seg-1 入点改动；C 当前编辑：移除 seg-2 并改 seg-3 出点。三者内容互不相同。
+    fn abc() -> (ProjectV1, ProjectV1, EditSession) {
+        let a: ProjectV1 = ProjectV1::from_json(SAMPLE).unwrap();
+        let mut sb = EditSession::new(a.clone());
+        sb.apply(1, &Edit::Remove { segment_id: "seg-2".into() }).unwrap();
+        sb.apply(2, &Edit::Move { segment_id: "seg-3".into(), to_index: 0 }).unwrap();
+        sb.apply(3, &Edit::SetRange { segment_id: "seg-1".into(), in_pts: 810000, out_pts: 1620000 }).unwrap();
+        let b = sb.project().clone();
+        let mut c = EditSession::new(a.clone());
+        c.apply(1, &Edit::Remove { segment_id: "seg-2".into() }).unwrap();
+        c.apply(2, &Edit::SetRange { segment_id: "seg-3".into(), in_pts: 1260000, out_pts: 1800000 }).unwrap();
+        assert!(a != b && b != *c.project() && a != *c.project());
+        (a, b, c)
+    }
+
+    fn files(d: &Path) -> Vec<(String, String)> {
+        let mut v = Vec::new();
+        let mut stack = vec![d.to_path_buf()];
+        while let Some(x) = stack.pop() {
+            for e in std::fs::read_dir(&x).unwrap().flatten() {
+                if e.path().is_dir() {
+                    stack.push(e.path());
+                } else {
+                    v.push((e.path().strip_prefix(d).unwrap().to_string_lossy().to_string(), sha(&std::fs::read(e.path()).unwrap())));
+                }
+            }
+        }
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn t1_restore_same_id_dirty() {
+        let d = dir("t1dirty");
+        let store = DraftStore::new(d.join(".autosave"));
+        let (a, b, mut c) = abc();
+        // 上次留下 B → 打开 A 时归档
+        store.write_session(&b).unwrap();
+        let pb = store.archive_session(&a.id, "autosave").unwrap().unwrap();
+        // 稍后处理，继续编辑成 C（已自动保存）
+        let c_sha = store.write_session(c.project()).unwrap();
+        // 版本号不对（界面看到的是旧版本）→ 拒绝且不写任何文件
+        let before = files(&d);
+        assert_eq!(store.restore_pending(&c, c.revision() - 1, true, &pb.key).unwrap_err(), RestoreError::Stale);
+        assert_eq!(files(&d), before);
+        // 恢复 B：先把 C 另存为独立待处理副本，再写 B
+        let r = store.restore_pending(&c, c.revision(), true, &pb.key).unwrap();
+        assert_eq!(r.project, b);
+        let saved_c = r.saved_current.clone().expect("C 必须先另存");
+        assert_eq!(saved_c.source, "before-restore");
+        // 模拟关闭并重启：重新读盘
+        let again = DraftStore::new(d.join(".autosave"));
+        match again.probe_session(&a.id) {
+            DraftProbe::Readable { project, sha: h, .. } => {
+                assert_eq!(project, b);
+                assert_eq!(h, r.session_sha);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(again.load_pending(&saved_c.key).unwrap(), *c.project(), "C 可找回且逐项一致");
+        assert!(again.find_pending(&pb.key).is_none(), "B 已消费");
+        assert_ne!(c_sha, r.session_sha);
+        // 两次连点：第二次找不到 B，不改任何文件
+        let before = files(&d);
+        assert!(store.restore_pending(&c, c.revision(), true, &pb.key).is_err());
+        assert_eq!(files(&d), before);
+        // 反向选择：再从 C 的副本恢复回 C（当前是 B 的新会话，无撤销记录 → 不需另存）
+        let sess_b = EditSession::new(b.clone());
+        let back = store.restore_pending(&sess_b, sess_b.revision(), false, &saved_c.key).unwrap();
+        assert_eq!(back.project, *c.project());
+        assert!(back.saved_current.is_none());
+        let _ = &mut c;
+    }
+
+    #[test]
+    fn t1_restart_pick_older_pending() {
+        // 崩溃重启：会话草稿 C 未清，还有一份更早的待处理 B；用户先选 B
+        let d = dir("t1restart");
+        let store = DraftStore::new(d.join(".autosave"));
+        let (a, b, c) = abc();
+        store.write_session(&b).unwrap();
+        let pb = store.archive_session(&a.id, "autosave").unwrap().unwrap();
+        store.write_session(c.project()).unwrap();
+        // 重启后打开 A：会话草稿 C 也要先归档保护（不论修改时间）
+        let s2 = DraftStore::new(d.join(".autosave"));
+        assert!(matches!(s2.probe_session(&a.id), DraftProbe::Readable { .. }));
+        let pc = s2.archive_session(&a.id, "autosave").unwrap().unwrap();
+        assert_eq!(s2.list_pending().len(), 2);
+        // 选 B（当前是刚打开的 A，无修改）
+        let sa = EditSession::new(a.clone());
+        let r = s2.restore_pending(&sa, 1, false, &pb.key).unwrap();
+        assert_eq!(r.project, b);
+        // C 仍在恢复列表且一致
+        assert_eq!(s2.load_pending(&pc.key).unwrap(), *c.project());
+        // 取消：只读列表不写文件
+        let before = files(&d);
+        let _ = s2.list_pending();
+        let _ = s2.find_pending(&pc.key);
+        assert_eq!(files(&d), before);
+    }
+
+    #[test]
+    fn t1_unreadable_session_preserved() {
+        let d = dir("t1bad");
+        let store = DraftStore::new(d.join(".autosave"));
+        let (a, _b, _c) = abc();
+        std::fs::create_dir_all(&store.root).unwrap();
+        // 损坏 JSON
+        let raw = b"{\"version\": 1, \"id\": \"broken";
+        std::fs::write(store.session_path(&a.id), raw).unwrap();
+        assert!(matches!(store.probe_session(&a.id), DraftProbe::Corrupt { .. }));
+        let p = store.archive_session(&a.id, "unreadable").unwrap().unwrap();
+        assert_eq!(std::fs::read(&p.path).unwrap(), raw.to_vec(), "原始字节保留");
+        assert!(store.load_pending(&p.key).is_err(), "不可解析，但不删除");
+        assert!(Path::new(&p.path).exists());
+        // 未来格式
+        let mut fut: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        fut["version"] = serde_json::json!(99);
+        let fb = serde_json::to_vec(&fut).unwrap();
+        std::fs::write(store.session_path(&a.id), &fb).unwrap();
+        assert!(matches!(store.probe_session(&a.id), DraftProbe::Newer { version: 99, .. }));
+        let p2 = store.archive_session(&a.id, "newer").unwrap().unwrap();
+        assert_eq!(std::fs::read(&p2.path).unwrap(), fb);
+        // 不存在
+        assert!(matches!(store.probe_session(&a.id), DraftProbe::None));
+    }
+
+    #[test]
+    fn t1_archive_failure_rollback() {
+        let d = dir("t1fail");
+        let mut store = DraftStore::new(d.join(".autosave"));
+        let (a, b, c) = abc();
+        store.write_session(&b).unwrap();
+        let pb = store.archive_session(&a.id, "autosave").unwrap().unwrap();
+        store.write_session(c.project()).unwrap();
+        let before = files(&d);
+        // 另存当前失败 → 不恢复，文件不变
+        store.fail_archive = true;
+        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key), Err(RestoreError::Io(_))));
+        assert_eq!(files(&d), before);
+        // 写会话草稿失败（磁盘满等）→ 刚另存的 C 副本撤回，B 仍在，会话草稿仍是 C
+        store.fail_archive = false;
+        store.fail_session_write = true;
+        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key), Err(RestoreError::Io(_))));
+        assert_eq!(files(&d), before);
+        assert_eq!(store.load_pending(&pb.key).unwrap(), b);
+        match store.probe_session(&a.id) {
+            DraftProbe::Readable { project, .. } => assert_eq!(project, *c.project()),
+            other => panic!("{other:?}"),
+        }
+        // 撤销记录仍在调用方手里（未替换会话）
+        assert!(c.can_undo());
     }
 }

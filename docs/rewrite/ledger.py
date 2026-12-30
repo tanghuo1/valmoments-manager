@@ -89,11 +89,57 @@ def load_manifests(root, commit, run_id=None, attempt=None):
     return verified, used, ignored
 
 
-def load_summaries(root, commit, run_id=None, attempt=None, verified=None):
+def bad_files(root, mignored):
+    """清单校验中出问题的文件（缺失、校验失败等）：绝对路径 → 原因"""
+    out = {}
+    for rel, why in mignored:
+        if why in PROBLEM_REASONS:
+            out[os.path.abspath(os.path.join(root, rel))] = why
+    return out
+
+
+# 每个用例的必需附件（相对其 summary.json 所在目录，按文件名在该目录树下查找）。
+# 默认：用例自己的 evidence 字段是一个文件名（.json/.log/.txt）时即为必需附件；另按用例前缀补充。
+EXTRA_DEPS = [
+    ('PLAY-01.diag', ['play01-diag.json']),
+    ('PERF-02.', ['perf02-memory.json']),
+    ('PERF-03.ci', ['perf02-memory.json']),
+    ('E2E.', ['e2e-results.json']),
+    ('T1.', ['core.test.log']),
+]
+PROBLEM_REASONS = ('清单列出但文件缺失', '校验值与清单不符', '清单内重复列出', '路径越出清单目录')
+
+
+def case_deps(c):
+    deps = []
+    e = (c.get('evidence') or '').strip()
+    if e and os.path.splitext(e)[1].lower() in ('.json', '.log', '.txt'):
+        deps.append(os.path.basename(e))
+    for pre, extra in EXTRA_DEPS:
+        if c['id'].startswith(pre):
+            deps += [x for x in extra if x not in deps]
+    return deps
+
+
+def dep_status(run_dir, name, verified, bad):
+    """必需附件状态：ok / missing（清单列出但缺失）/ mismatch（校验失败）/ unlisted（不在已验证清单）"""
+    hits = [p for p in verified if os.path.dirname(p).startswith(run_dir) and os.path.basename(p) == name]
+    badhits = [(p, why) for p, why in bad.items() if os.path.dirname(p).startswith(run_dir) and os.path.basename(p) == name]
+    if badhits:
+        p, why = badhits[0]
+        return 'missing' if '缺失' in why else 'mismatch', p
+    if hits:
+        return 'ok', hits[0]
+    return 'unlisted', os.path.join(run_dir, name)
+
+
+def load_summaries(root, commit, run_id=None, attempt=None, verified=None, bad=None):
     if verified is None:
         verified, _, mignored = load_manifests(root, commit, run_id, attempt)
     else:
         mignored = []
+    if bad is None:
+        bad = bad_files(root, mignored)
     cases, used, ignored = {}, [], list(mignored)
     for p in sorted(glob.glob(os.path.join(root, '**', 'summary.json'), recursive=True)):
         rel = os.path.relpath(p, root)
@@ -122,7 +168,21 @@ def load_summaries(root, commit, run_id=None, attempt=None, verified=None):
             ignored.append((rel, '工作区状态未知（缺 dirty）' if 'dirty' not in s or s.get('dirty') is None else '工作区有未提交改动'))
             continue
         used.append(rel)
+        run_dir = os.path.dirname(os.path.abspath(p))
         for c in s.get('cases', []):
+            c = dict(c)
+            # 证据依赖：必需附件缺失、校验失败或不在已验证清单 → 该用例失去通过资格（记为 NOT_RUN 并写明原因）
+            probs = []
+            for d in case_deps(c):
+                stt, path = dep_status(run_dir, d, verified, bad)
+                if stt != 'ok':
+                    why = {'missing': '附件缺失', 'mismatch': '附件校验值与清单不符', 'unlisted': '附件不在已验证的证据清单'}[stt]
+                    probs.append(f'{os.path.relpath(path, root)}：{why}')
+            if probs and c.get('status') == 'PASS':
+                c['status'] = 'NOT_RUN'
+                c['evidence_problem'] = '；'.join(probs)
+            elif probs:
+                c['evidence_problem'] = '；'.join(probs)
             cid = c['id']
             prev = cases.get(cid)
             # 同一 case 多次出现：FAIL 优先，其次 BLOCKED/NOT_RUN，最后 PASS（不挑好的结果）
@@ -143,11 +203,11 @@ def judge(item, cases):
             missing.append(r)
             rows.append(f'{r}=缺失')
         else:
-            rows.append(f"{r}={c['status']}")
+            rows.append(f"{r}={c['status']}" + ('（证据失效）' if c.get('evidence_problem') else ''))
             if c['status'] == 'FAIL':
                 fails.append(r)
             elif c['status'] != 'PASS':
-                missing.append(r)
+                missing.append(f"{r}（{c['evidence_problem']}）" if c.get('evidence_problem') else r)
     if fails:
         return 'FAIL', rows, '失败子项：' + '、'.join(fails)
     if item.get('blocked'):
@@ -229,12 +289,22 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
         c = cases.get(cid)
         return (c['actual'], c['status'], c['run']) if c else (None, None, None)
 
-    def counts(cid):
-        """结构化次数：(收到, 失败, 缺失)；没有 metrics → 全部「未知」。"""
+    def counts(cid, key=None):
+        """结构化次数：(收到, 失败, 缺失, 单位, 来源)；没有对应 metrics → 次数全部「未知」。
+        key 指定分组（switches / cancels / recovery / stress），不同单位不相加。"""
         m = (cases.get(cid) or {}).get('metrics')
-        if not isinstance(m, dict) or not all(k in m for k in ('received', 'failed', 'missing')):
-            return '未知', '未知', '未知'
-        return str(m['received']), str(m['failed']), str(m['missing'])
+        if isinstance(m, dict) and key:
+            m = m.get(key)
+        if not isinstance(m, dict) or 'missing' not in m or not ('received' in m or 'valid' in m):
+            return '未知', '未知', '未知', '', ''
+        rec = m.get('received', (m.get('planned', 0) or 0) - (m.get('missing', 0) or 0))
+        failed = m.get('failed', 0)
+        src = f"{cid}.metrics" + (f".{key}" if key else '')
+        return str(rec), str(failed), str(m['missing']), m.get('unit', ''), src
+
+    def windows(cid, kind):
+        m = (cases.get(cid) or {}).get('metrics') or {}
+        return [w for w in m.get('windows', []) if w.get('kind') == kind]
 
     out_rows = []
     for r in tmpl:
@@ -294,8 +364,24 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
         elif scen == '压力恢复' and new:
             a, s, src = case_val('PERF-02.ci')
             if a:
-                val, n, verdict = a, 3, ('达标' if s == 'PASS' else '未达标（见 PERF-02.ci 问题）')
-                cnt = counts('PERF-02.ci')
+                # 单位按指标分开：峰值按压力窗口（轮）、恢复均值与 CPU 按恢复窗口（轮）；切换与取消（次）另见 PERF-02.ci
+                if '峰值' in metric:
+                    ws = windows('PERF-02.ci', 'stress')
+                    cnt = counts('PERF-02.ci', 'stress')
+                    val = '峰值 ' + ' / '.join(f"第{w['round']}轮 {w['peak_mib']:.1f}" if w.get('valid') and w.get('peak_mib') is not None else f"第{w['round']}轮 缺" for w in ws) + ' MiB' if ws else a
+                else:
+                    ws = windows('PERF-02.ci', 'recovery')
+                    cnt = counts('PERF-02.ci', 'recovery')
+                    if 'CPU' in metric:
+                        val = '恢复 CPU ' + ' / '.join(f"第{w['round']}轮 {w['cpu_pct']:.3f}%" if w.get('valid') and w.get('cpu_pct') is not None else f"第{w['round']}轮 缺" for w in ws) if ws else a
+                    else:
+                        val = '恢复均值 ' + ' / '.join(f"第{w['round']}轮 {w['mean_mib']:.1f}" if w.get('valid') and w.get('mean_mib') is not None else f"第{w['round']}轮 缺" for w in ws) + ' MiB' if ws else a
+                m = (cases.get('PERF-02.ci') or {}).get('metrics') or {}
+                sw, cc = m.get('switches') or {}, m.get('cancels') or {}
+                if sw:
+                    note = f"切换 {sw.get('valid')}/{sw.get('planned')} 次有效，取消 {cc.get('valid')}/{cc.get('planned')} 次有效（单位不同，不相加）"
+                n = 3
+                verdict = '达标' if s == 'PASS' else '未达标（见 PERF-02.ci 问题）'
         elif scen == '切换视频' and new and 'H.264' in r['样本']:
             a, s, src = case_val('PLAY-01.diag')
             if a:
@@ -303,15 +389,18 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
                 cnt = counts('PLAY-01.diag')
         if verdict == 'NOT_RUN' and not note:
             note = '旧版无自动化入口，需在隔离真机/虚拟机人工测' if not new else '需要真机、冻结库、GPU 或尚未自动化'
+        unit_n, cnt_src = '', ''
         if cnt is not None:
-            total, failed, missing = cnt
+            total, failed, missing, unit_n, cnt_src = cnt
         elif n:
             # 单次读数（体积、计时列表）：只记录成功的读数，失败与缺失无结构化来源
             total, failed, missing = str(n), ('0' if scen in ('安装', '静置', '进程退出') else '未知'), ('0' if scen in ('安装', '静置', '进程退出') else '未知')
         else:
             total, failed, missing = 'NOT_RUN', '', ''
         row.update({'构建标识': env if verdict != 'NOT_RUN' else '', '实测总次数': total, '失败次数': failed, '缺失次数': missing,
-                    '中位数或汇总值': val, '原始记录位置': src or '', '备注或缺测原因': note, '判定': verdict})
+                    '中位数或汇总值': val, '原始记录位置': src or '', '备注或缺测原因': note, '判定': verdict,
+                    '计数单位': '' if total in ('NOT_RUN', '', '未知') else (unit_n or '次'),
+                    '计数来源': '' if total in ('NOT_RUN', '') else ('无结构化次数记录' if total == '未知' else (cnt_src or '单次原始读数'))})
         out_rows.append(row)
     fields = [k for k in tmpl[0].keys() if k != '缺失次数']
     fields.insert(fields.index('失败次数') + 1, '缺失次数')
@@ -338,15 +427,23 @@ def main():
         sys.exit('构建提交必须是完整的 40 位提交号')
     os.makedirs(out, exist_ok=True)
     verified, manifests, mignored = load_manifests(root, commit, run_id, attempt)
-    cases, used, ignored = load_summaries(root, commit, run_id, attempt, verified=verified)
+    bad = bad_files(root, mignored)
+    cases, used, ignored = load_summaries(root, commit, run_id, attempt, verified=verified, bad=bad)
+    problems = [{'case': k, 'problem': v['evidence_problem'], 'run': v.get('run')} for k, v in sorted(cases.items()) if v.get('evidence_problem')]
     counts = acceptance(cases, commit, run_id, out)
     nb = bench(cases, root, commit, run_id, out, attempt, verified=verified)
     info = {'commit': commit, 'ci_run': run_id, 'run_attempt': attempt, 'generator_commit': gen or '未提供',
             'manifests_used': manifests, 'verified_files': len(verified), 'summaries_used': used, 'ignored': mignored + ignored,
-            'case_count': len(cases), 'acceptance_counts': counts, 'benchmark_rows': nb}
+            'case_count': len(cases), 'acceptance_counts': counts, 'benchmark_rows': nb,
+            'evidence_problems': problems,
+            'manifest_problems': [{'file': os.path.relpath(k, root), 'problem': v} for k, v in sorted(bad.items())]}
     with open(os.path.join(out, 'ledger.json'), 'w', encoding='utf-8') as f:
         json.dump(info, f, ensure_ascii=False, indent=1)
     print(json.dumps(info, ensure_ascii=False, indent=1))
+    # 正式验收：已采信运行的必需证据缺失或损坏 → 非零退出（产物照常写出供诊断；预期的失败注入不算）
+    if problems or bad:
+        print(f'证据不完整：{len(problems)} 个用例的必需附件有问题，{len(bad)} 个清单文件缺失或校验失败', file=sys.stderr)
+        sys.exit(3)
 
 
 if __name__ == '__main__':

@@ -206,10 +206,9 @@ mod tests {
         // 三段各 1/3 秒 @ 50fps：逐段取整得 17+17+17=51，累计取整得 17+16+17=50
         let mut p = ProjectV1::from_json(SAMPLE).unwrap();
         p.output.fps = Rational::int(50);
-        for (i, s) in p.timeline.iter_mut().enumerate() {
+        for s in p.timeline.iter_mut() {
             let tb = p.media.iter().find(|m| m.id == s.media_id).unwrap().time_base;
             let third = Rational::new(1, 3).unwrap().div(tb).unwrap().floor();
-            s.in_pts = (i as i64 + 1) * 90000 * 0 + s.in_pts;
             s.out_pts = s.in_pts + third;
         }
         let plan = RenderPlan::compile(&p).unwrap();

@@ -1,0 +1,7 @@
+编码器：libx264
+[PASS] T2.legacy_retry_no_guards: 预期 无法证明来源：不启动编码、不覆盖已有成片、不留临时文件、提示重新选择素材 | 实际 legacy-failed（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；legacy-cancelled（原状态 Cancelled）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；legacy-interrupted（原状态 Interrupted）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；legacy-guards-noschema（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0
+[PASS] T2.partial_multi_source_guards: 预期 无法证明来源：不启动编码、不覆盖已有成片、不留临时文件、提示重新选择素材 | 实际 partial（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0
+[PASS] T2.malformed_guards: 预期 无法证明来源：不启动编码、不覆盖已有成片、不留临时文件、提示重新选择素材 | 实际 null（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；empty（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；garbled（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；wrongtype（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；duplicate（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0；mismatch（原状态 Failed）：点重试→RETRY_BLOCKED，直接重试→RETRY_BLOCKED，编码器启动 0，已有成片未变=true，临时文件 0
+[PASS] T2.current_retry_control: 预期 当前格式任务：源被换时拒绝；源一致时重试只得到 A 画面 | 实际 换片后重试→Some("OUTPUT_CHANGED")；源一致重试→首帧 192、末帧 193（A≈200，B≈20）
+Media: 4 通过 / 0 失败 / 0 缺测
+exit 0

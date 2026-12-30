@@ -127,7 +127,7 @@
 
   <main class="col">
     {#if app.boot}
-      <div class="page" class:hidden={app.page !== 'library'}>
+      <div class={['page', { hidden: app.page !== 'library' }]}>
         <Library bind:this={lib} onexport={goExport} onworkbench={makeProject} ontemplates={() => (app.page = 'templates')} />
       </div>
       {#if app.page === 'workbench'}
