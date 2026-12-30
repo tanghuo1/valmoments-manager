@@ -3672,6 +3672,8 @@ dependencies = [
  "vm-jobs",
  "vm-library",
  "vm-media",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]

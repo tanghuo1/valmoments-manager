@@ -19,8 +19,11 @@ import csv
 import glob
 import json
 import os
-import statistics
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+import bench_protocol as BP  # noqa: E402
+import statistics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OLD_DIR = 'C:' + chr(92) + 'vmold'
@@ -168,7 +171,7 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
             return None
         return '内容为空'
     if name.endswith('.log') or name.endswith('.txt'):
-        if cid.startswith('TEST.') and name == 'core.test.log':
+        if cid.startswith('TEST.') and name.endswith('.test.log'):
             test = cid.split('.', 2)[2] if cid.count('.') >= 2 else ''
             text = raw.decode('utf-8', 'replace')
             ok = f'test {test} ... ok' in text
@@ -197,22 +200,47 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
             if case.get('status') == 'PASS' and hits[0].get('status') != 'PASS':
                 return f"附件记录 {rid} 为 {hits[0].get('status')}，与摘要 PASS 矛盾"
         return None
+    # 第六轮 V5：性能附件按采样协议从原始逐条记录重算（不采信摘要宣称的样本数），与摘要冲突也算无效
     if name == 'play01-diag.json':
         if not isinstance(d, dict) or not isinstance(d.get('samples'), list) or not d['samples'] or not d.get('planned'):
             return '缺少逐次样本'
+        if cid.startswith('PLAY-01'):
+            probs, re_ = BP.check_play(d)
+            m = case.get('metrics') or {}
+            if not probs and isinstance(m, dict) and 'p50_ms' in m and not BP._close(m.get('p50_ms'), re_.get('p50_ms'), BP.TOL_MS):
+                probs.append(f"摘要 P50 {m.get('p50_ms')} 与原始重算 {re_.get('p50_ms')} 不符")
+            if not probs and isinstance(m, dict) and m.get('ok') is not None and m.get('ok') != re_.get('ok'):
+                probs.append(f"摘要正确次数 {m.get('ok')} 与原始 {re_.get('ok')} 不符")
+            return '；'.join(probs) or None
+        if cid.startswith('PERF-0') and not isinstance(d.get('perf02'), dict):
+            return '缺少 perf02 记录'
         return None
     if name == 'perf02-memory.json':
         if not isinstance(d, list) or not d:
             return '缺少内存采样'
+        if cid.startswith('PERF-02') or cid.startswith('PERF-03'):
+            pd = os.path.join(os.path.dirname(path), 'play01-diag.json')
+            try:
+                play = json.load(open(pd, encoding='utf-8-sig'))
+            except Exception:  # noqa: BLE001
+                return '同目录缺少 play01-diag.json，无法核对阶段时刻与切换、取消记录'
+            probs, re_ = BP.check_perf02(play, d)
+            m = case.get('metrics') or {}
+            sv = ((m.get('switches') or {}).get('valid') if isinstance(m, dict) else None)
+            if not probs and sv is not None and sv != re_.get('switch_valid'):
+                probs.append(f"摘要有效切换 {sv} 与原始重算 {re_.get('switch_valid')} 不符")
+            return '；'.join(probs) or None
         return None
     if name == 'search10k.json':
         if not isinstance(d, dict) or not isinstance(d.get('samples_ms'), list) or not d['samples_ms']:
             return '缺少逐次耗时'
-        return None
+        probs, _ = BP.check_search(d)
+        return '；'.join(probs) or None
     if name == 'perf01-idle.json':
         if not isinstance(d, dict) or not d.get('samples'):
             return '缺少空闲采样'
-        return None
+        probs, _ = BP.check_idle(d)
+        return '；'.join(probs) or None
     if isinstance(d, (list, dict)) and not d:
         return '内容为空'
     return None
@@ -397,13 +425,17 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
         v = [t['millis'] for t in timings if t['name'].startswith(prefix)]
         return v
 
+    row_cases = []
+
     def case_val(cid):
         c = cases.get(cid)
+        row_cases.append(cid)
         return (c['actual'], c['status'], c['run']) if c else (None, None, None)
 
     def counts(cid, key=None):
         """结构化次数：(收到, 失败, 缺失, 单位, 来源)；没有对应 metrics → 次数全部「未知」。
         key 指定分组（switches / cancels / recovery / stress），不同单位不相加。"""
+        row_cases.append(cid)
         m = (cases.get(cid) or {}).get('metrics')
         if isinstance(m, dict) and key:
             m = m.get(key)
@@ -420,6 +452,7 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
 
     out_rows = []
     for r in tmpl:
+        row_cases.clear()
         row = dict(r)
         for k in ('构建标识', 'CPU / GPU / 磁盘', '系统 / 驱动 / WebView2', '实测总次数', '失败次数', '缺失次数', '中位数或汇总值', 'P95', '原始记录位置', '备注或缺测原因'):
             row[k] = ''
@@ -501,6 +534,18 @@ def bench(cases, root, commit, run_id, out, attempt=None, verified=None):
                 cnt = counts('PLAY-01.diag')
         if verdict == 'NOT_RUN' and not note:
             note = '旧版无自动化入口，需在隔离真机/虚拟机人工测' if not new else '需要真机、冻结库、GPU 或尚未自动化'
+        # 只有「因证据问题被撤销的通过」（现为 NOT_RUN）改判证据无效；实测失败的用例照旧显示未达标，附注证据问题
+        bad_ev = [(cid, cases[cid]['evidence_problem']) for cid in dict.fromkeys(row_cases)
+                  if cases.get(cid, {}).get('evidence_problem') and cases[cid].get('status') == 'NOT_RUN']
+        fail_ev = [(cid, cases[cid]['evidence_problem']) for cid in dict.fromkeys(row_cases)
+                   if cases.get(cid, {}).get('evidence_problem') and cases[cid].get('status') != 'NOT_RUN']
+        if fail_ev and not bad_ev:
+            note = (note + '；' if note else '') + '附件问题：' + '；'.join(f'{c}：{w}' for c, w in fail_ev)
+        if bad_ev:
+            # 证据无效 ≠ 实测未达标：撤销达标，写明原因，计入非零退出
+            verdict = '证据无效（不能判定）'
+            note = '；'.join(f'{c}：{w}' for c, w in bad_ev)
+            cnt, n = ('未知', '', '', '', '原始证据无效，不采信摘要次数'), 0
         unit_n, cnt_src = '', ''
         if cnt is not None:
             total, failed, missing, unit_n, cnt_src = cnt
@@ -553,8 +598,10 @@ def main():
         json.dump(info, f, ensure_ascii=False, indent=1)
     print(json.dumps(info, ensure_ascii=False, indent=1))
     # 正式验收：已采信运行的必需证据缺失或损坏 → 非零退出（产物照常写出供诊断；预期的失败注入不算）
-    if problems or bad:
-        print(f'证据不完整：{len(problems)} 个用例的必需附件有问题，{len(bad)} 个清单文件缺失或校验失败', file=sys.stderr)
+    # 产物里混入别的提交、运行或重试的清单：说明证据来源被混用，同样非零（第六轮 V5）
+    foreign = [x for x in mignored if x[0].endswith('evidence-manifest.json') and any(k in x[1] for k in ('提交', '运行', '重试', '重复清单', '无法解析'))]
+    if problems or bad or foreign:
+        print(f'证据不完整：{len(problems)} 个用例的必需附件有问题，{len(bad)} 个清单文件缺失或校验失败，{len(foreign)} 份清单来源不符', file=sys.stderr)
         sys.exit(3)
 
 

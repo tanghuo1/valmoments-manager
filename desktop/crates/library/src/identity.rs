@@ -373,7 +373,7 @@ mod u3_tests {
         let (d, c) = env("outside");
         let f = d.join("out.mp4");
         write_a(&f);
-        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), false).unwrap();
+        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), None).unwrap();
         let mut p = one_media(&f);
         p.media.iter_mut().for_each(|m| {
             m.clip_id = Some(t.clip_id.clone());
@@ -397,7 +397,7 @@ mod u3_tests {
         p.media.iter_mut().for_each(|m| m.clip_id = Some("clip-from-old-library".into()));
         assert!(plan_ok(&p, &c).unwrap_err().contains("待核对"));
         // 用户明确确认真实源（登记所选文件）→ 身份持久化后可以规划
-        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), false).unwrap();
+        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), None).unwrap();
         p.media.iter_mut().for_each(|m| {
             m.clip_id = Some(t.clip_id.clone());
             m.ident = t.ident.clone();

@@ -58,6 +58,38 @@ pub struct Slot {
     pub saved_current: Option<String>,
     /// 打开或恢复时额外保全的磁盘草稿键（界面提示）
     pub protected: Vec<String>,
+    /// 这个会话可以覆盖的磁盘文件：打开或上次保存时它的规范路径、工程 ID、内容摘要与文件身份。
+    /// 保存到原路径前核对磁盘上仍是这一份；没有可靠基准（恢复的草稿对不上原文件）时为空。
+    pub baseline: Option<Baseline>,
+    /// 恢复的草稿与原路径上的文件对不上（另一个工程、被外部修改、读不了、新格式、路径丢失）：
+    /// 不绑定原路径，草稿保留，只能另存为新工程（或继续编辑、导出）
+    pub conflict: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Baseline {
+    pub path: PathBuf,
+    pub project_id: String,
+    pub sha: String,
+    pub ident: Option<vm_core::SourceIdent>,
+}
+
+/// 读一个工程文件作为覆盖基准：返回工程与基准（同一次读取的字节）。
+fn read_with_baseline(path: &Path) -> Result<(ProjectV1, Baseline), OpenError> {
+    let bytes = std::fs::read(path).map_err(|e| OpenError::Io(format!("无法读取工程：{e}")))?;
+    let text = String::from_utf8(bytes.clone()).map_err(|_| OpenError::Invalid("工程文件不是有效的文本".into()))?;
+    let p = match ProjectV1::from_json(&text) {
+        Ok(p) => p,
+        Err(vm_core::project::ProjectError::NewerVersion(v)) => return Err(OpenError::Newer(v)),
+        Err(e) => return Err(OpenError::Invalid(format!("工程文件无效：{e}"))),
+    };
+    let b = Baseline { path: canon(path), project_id: p.id.clone(), sha: sha(&bytes), ident: crate::identity::capture(path) };
+    Ok((p, b))
+}
+
+/// 规范路径（存在时取真实路径，否则取绝对路径），用于比较「是不是同一个目标」
+pub fn canon(p: &Path) -> PathBuf {
+    std::fs::canonicalize(p).unwrap_or_else(|_| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()))
 }
 
 impl Slot {
@@ -72,6 +104,8 @@ impl Slot {
             autosave_sha: None,
             saved_current: None,
             protected: vec![],
+            baseline: None,
+            conflict: None,
         }
     }
     /// 写入许可：只读时返回原因
@@ -161,6 +195,7 @@ fn apply_guard(store: &DraftStore, slot: &mut Slot, g: Guard, show_as_recovery: 
     }
 }
 
+#[allow(dead_code)]
 fn read_project(path: &Path) -> Result<ProjectV1, OpenError> {
     let text = std::fs::read_to_string(path).map_err(|e| OpenError::Io(format!("无法读取工程：{e}")))?;
     match ProjectV1::from_json(&text) {
@@ -172,9 +207,10 @@ fn read_project(path: &Path) -> Result<ProjectV1, OpenError> {
 
 /// 普通打开工程文件。
 pub fn open_file(store: &DraftStore, path: &Path) -> Result<Slot, OpenError> {
-    let project = read_project(path)?;
+    let (project, base) = read_with_baseline(path)?;
     let id = project.id.clone();
     let mut slot = Slot::new(EditSession::new(project), Some(path.to_path_buf()), false);
+    slot.baseline = Some(base);
     let g = guard_session(store, &id, slot.session.project(), None);
     apply_guard(store, &mut slot, g, true);
     Ok(slot)
@@ -194,7 +230,20 @@ pub fn reopen_pending(store: &DraftStore, conn: &Connection, key: &str) -> Resul
     let pd = store.find_pending(key).ok_or_else(|| OpenError::Io("这份草稿已不存在".into()))?;
     let saved = saved_path(conn, &pd.project_id);
     let mut slot = match &saved {
-        Some(f) => Slot::new(EditSession::new(read_project(f)?), Some(f.clone()), false),
+        Some(f) => {
+            let (p, base) = read_with_baseline(f)?;
+            if p.id != pd.project_id {
+                // 原路径上已是另一个工程：不绑定，以草稿本身为基础打开（未保存）
+                let p = store.load_pending(key).map_err(OpenError::Io)?;
+                let mut s = Slot::new(EditSession::new(p), None, true);
+                s.conflict = Some(format!("原位置上的文件已是另一个工程（{}），草稿仍保留；请另存为新工程", base.project_id));
+                s
+            } else {
+                let mut s = Slot::new(EditSession::new(p), Some(f.clone()), false);
+                s.baseline = Some(base);
+                s
+            }
+        }
         None => {
             let p = store.load_pending(key).map_err(OpenError::Io)?;
             Slot::new(EditSession::new(p), None, true)
@@ -287,6 +336,8 @@ pub fn autosave(store: &DraftStore, slot: &mut Slot) -> Result<(), String> {
         return Ok(());
     }
     let h = store.write_session(slot.session.project()).map_err(|e| format!("自动保存失败：{e}"))?;
+    // 记下这份草稿基于哪一个磁盘文件（崩溃后找回时据此判断原路径是否仍是同一份）
+    store.write_session_base(&slot.session.project().id, &h, slot.baseline.as_ref().map(|b| (b.path.as_path(), b.sha.as_str())));
     slot.autosave_sha = Some(h);
     Ok(())
 }
@@ -304,40 +355,224 @@ pub fn save_as_copy(slot: &Slot, new_id: &str, name: &str) -> Slot {
     Slot::new(EditSession::new(p), None, true)
 }
 
-/// 直接打开会话草稿（崩溃找回）：由本会话接管这份草稿。
+/// 直接打开会话草稿（崩溃找回）：由本会话接管这份草稿。只有在能证明原路径上仍是草稿当初所基于的那份文件
+/// （同一工程 ID、内容摘要与草稿记录的基准一致）时才绑定原路径；否则不绑定，记下冲突原因，草稿保留。
 pub fn open_session_draft(store: &DraftStore, conn: &Connection, id: &str) -> Result<Slot, OpenError> {
     let auto = store.session_path(id);
     let t = std::fs::read_to_string(&auto).map_err(|e| OpenError::Io(format!("草稿不可读：{e}")))?;
     let p = ProjectV1::from_json(&t).map_err(|e| OpenError::Invalid(format!("草稿无效：{e}")))?;
-    let mut slot = Slot::new(EditSession::new(p), saved_path(conn, id), true);
-    slot.autosave_sha = Some(sha(t.as_bytes()));
+    let draft_sha = sha(t.as_bytes());
+    let recorded: Option<String> = conn.query_row("SELECT path FROM projects WHERE id=?1", params![id], |r| r.get::<_, String>(0)).ok();
+    let mut slot = Slot::new(EditSession::new(p), None, true);
+    slot.autosave_sha = Some(draft_sha.clone());
+    let Some(rec) = recorded else { return Ok(slot) }; // 从未保存过：没有原路径，保存时新建
+    let rec = PathBuf::from(rec);
+    let verdict: Result<Baseline, String> = (|| {
+        if !rec.is_file() {
+            return Err("原路径上的工程文件不在了（可能已移动、删除或换了盘）".to_string());
+        }
+        let (fp, base) = match read_with_baseline(&rec) {
+            Ok(x) => x,
+            Err(OpenError::Newer(v)) => return Err(format!("原路径上的工程由更新的程序写入（格式 {v}）")),
+            Err(OpenError::Invalid(m)) | Err(OpenError::Io(m)) => return Err(format!("原路径上的工程读不了（{m}）")),
+        };
+        if fp.id != id {
+            return Err(format!("原路径上的文件已是另一个工程（{}）", fp.id));
+        }
+        match store.read_session_base(id) {
+            Some((bsha, bpath, base_sha)) if bsha == draft_sha && canon(Path::new(&bpath)) == base.path && base_sha == base.sha => Ok(base),
+            Some((bsha, _, _)) if bsha == draft_sha => Err("原路径上的工程在草稿之后被修改或替换过".to_string()),
+            _ => Err("无法确认草稿基于原路径上的哪一份文件".to_string()),
+        }
+    })();
+    match verdict {
+        Ok(base) => {
+            slot.path = Some(rec);
+            slot.baseline = Some(base);
+        }
+        Err(why) => slot.conflict = Some(format!("{why}。为免覆盖，草稿不会保存回原位置；可以另存为新工程，草稿仍保留")),
+    }
     Ok(slot)
 }
 
-/// 写入工程文件并登记到 projects 表。只读、目标由更新的程序写入时拒绝。
+#[derive(Debug)]
+pub enum SaveError {
+    ReadOnly(String),
+    /// 原文件在打开后变了、不是同一个工程、或草稿没有可靠基准
+    Conflict(String),
+    /// 新目标已存在（不覆盖抢先出现的文件）
+    Exists(String),
+    Io(std::io::Error),
+    Db(String),
+}
+
+impl std::fmt::Display for SaveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SaveError::ReadOnly(m) | SaveError::Conflict(m) | SaveError::Exists(m) | SaveError::Db(m) => write!(f, "{m}"),
+            SaveError::Io(e) => write!(f, "保存失败（草稿仍保留）：{e}"),
+        }
+    }
+}
+
+static SAVE_TARGETS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+struct TargetLock(PathBuf);
+impl Drop for TargetLock {
+    fn drop(&mut self) {
+        SAVE_TARGETS.lock().unwrap().retain(|p| p != &self.0);
+    }
+}
+fn lock_target(p: &Path) -> Result<TargetLock, SaveError> {
+    let mut g = SAVE_TARGETS.lock().unwrap();
+    if g.iter().any(|x| x == p) {
+        return Err(SaveError::Conflict("同一个文件正在保存，请稍后再试".into()));
+    }
+    g.push(p.to_path_buf());
+    Ok(TargetLock(p.to_path_buf()))
+}
+
+thread_local! {
+    /// 测试注入（仅当前线程）：在文件写好之后、数据库登记之前失败
+    pub static FAIL_AFTER_WRITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// 写入工程文件并登记到 projects 表（字符串错误，兼容旧调用）。
 pub fn save(store: &DraftStore, conn: &Connection, slot: &mut Slot, target: &Path, now_ms: i64) -> Result<(), String> {
-    check_save(slot)?;
-    if let Ok(t) = std::fs::read_to_string(target) {
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
-            if v["version"].as_u64().unwrap_or(1) > vm_core::project::PROJECT_VERSION as u64 {
-                return Err("目标文件由更新的程序创建，不能覆盖；请另存为新文件".into());
+    save_detailed(store, conn, slot, target, now_ms).map_err(|e| e.to_string())
+}
+
+/// 统一的保存服务（快捷键、按钮、关闭时保存、另存、各种恢复后的保存都走这里）：
+/// 1. 只读拒绝；有冲突（草稿对不上原文件）拒绝保存到任何「同工程」位置以外的覆盖；
+/// 2. 目标是基准文件 → 磁盘上必须仍是基准那一份（内容摘要一致）；目标是新位置 → 目标必须不存在；
+/// 3. 同一目标串行；临时文件写完 fsync，覆盖前把旧文件备份到 `<草稿目录>/replaced/`，再核对一次后替换；
+///    新目标用「不覆盖」的方式落盘；
+/// 4. 登记数据库失败 → 把文件恢复原状（还原备份或删除新建的文件），会话保持未保存；
+/// 5. 全部成功后才标记已保存、更新基准、清理本会话写的草稿。
+pub fn save_detailed(store: &DraftStore, conn: &Connection, slot: &mut Slot, target: &Path, now_ms: i64) -> Result<(), SaveError> {
+    check_save(slot).map_err(SaveError::ReadOnly)?;
+    if let Some(c) = &slot.conflict {
+        return Err(SaveError::Conflict(c.clone()));
+    }
+    let tc = canon(target);
+    let _lock = lock_target(&tc)?;
+    let over = slot.baseline.as_ref().filter(|b| b.path == tc).cloned();
+    match &over {
+        Some(b) => {
+            let cur =
+                std::fs::read(target).map_err(|_| SaveError::Conflict("原工程文件已不在（可能被移动或删除），请另存为新工程".into()))?;
+            if sha(&cur) != b.sha {
+                return Err(SaveError::Conflict("原工程文件在打开后被修改或替换过，为免覆盖未保存；可以另存为新工程".into()));
+            }
+        }
+        None => {
+            if target.exists() {
+                return Err(SaveError::Exists(format!("目标位置已有文件「{}」，不会覆盖；请换一个名字另存", target.display())));
             }
         }
     }
-    let json = slot.session.project().to_json_pretty();
-    crate::drafts::write_atomic(target, json.as_bytes()).map_err(|e| format!("保存失败（草稿仍保留）：{e}"))?;
-    let p = slot.session.project();
-    conn.execute(
+    let p = slot.session.project().clone();
+    let json = p.to_json_pretty();
+    let dir = target.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+    std::fs::create_dir_all(&dir).map_err(SaveError::Io)?;
+    let tmp = dir.join(format!(
+        ".{}.saving-{}-{}",
+        target.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+        std::process::id(),
+        now_ms
+    ));
+    {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(SaveError::Io)?;
+        f.write_all(json.as_bytes()).and_then(|_| f.sync_all()).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            SaveError::Io(e)
+        })?;
+    }
+    let backup = match &over {
+        Some(b) => {
+            let bdir = store.root.join("replaced");
+            std::fs::create_dir_all(&bdir).map_err(SaveError::Io)?;
+            let bk = bdir.join(format!("{}-{}.vmproj", p.id, now_ms));
+            std::fs::copy(target, &bk).map_err(|e| {
+                let _ = std::fs::remove_file(&tmp);
+                SaveError::Io(e)
+            })?;
+            // 替换前最后核对：仍是基准那一份
+            if std::fs::read(target).map(|x| sha(&x)).ok().as_deref() != Some(b.sha.as_str()) {
+                let _ = std::fs::remove_file(&tmp);
+                let _ = std::fs::remove_file(&bk);
+                return Err(SaveError::Conflict("原工程文件在保存过程中被修改，未保存".into()));
+            }
+            std::fs::rename(&tmp, target).map_err(|e| {
+                let _ = std::fs::remove_file(&tmp);
+                let _ = std::fs::remove_file(&bk);
+                SaveError::Io(e)
+            })?;
+            Some(bk)
+        }
+        None => {
+            // 不覆盖：目标若被抢先创建，硬链接失败
+            let r = std::fs::hard_link(&tmp, target);
+            let _ = std::fs::remove_file(&tmp);
+            if let Err(e) = r {
+                return Err(if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    SaveError::Exists(format!("目标位置已有文件「{}」，不会覆盖", target.display()))
+                } else {
+                    SaveError::Io(e)
+                });
+            }
+            None
+        }
+    };
+    let undo_file = |why: SaveError| {
+        match &backup {
+            Some(bk) => {
+                let _ = std::fs::rename(bk, target);
+            }
+            None => {
+                let _ = std::fs::remove_file(target);
+            }
+        }
+        why
+    };
+    if FAIL_AFTER_WRITE.with(|f| f.get()) {
+        return Err(undo_file(SaveError::Db("登记失败（测试注入），工程文件已恢复原状，草稿仍保留".into())));
+    }
+    if let Err(e) = conn.execute(
         "INSERT INTO projects(id, path, name, updated_ms) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET path=excluded.path, name=excluded.name, updated_ms=excluded.updated_ms",
         params![p.id, target.to_string_lossy(), p.name, now_ms],
-    )
-    .map_err(|e| format!("数据库错误：{e}"))?;
+    ) {
+        return Err(undo_file(SaveError::Db(format!("数据库错误：{e}（工程文件已恢复原状，草稿仍保留）"))));
+    }
+    if let Some(bk) = &backup {
+        prune_backups(&store.root.join("replaced"), &p.id, bk);
+    }
     store.clear_session(&p.id, slot.autosave_sha.as_deref());
     slot.path = Some(target.to_path_buf());
+    slot.baseline =
+        Some(Baseline { path: tc, project_id: p.id.clone(), sha: sha(json.as_bytes()), ident: crate::identity::capture(target) });
     slot.dirty = false;
     slot.recovery = None;
     slot.autosave_sha = None;
     Ok(())
+}
+
+/// 被覆盖前的旧文件只保留最近 5 份
+fn prune_backups(dir: &Path, id: &str, keep: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut v: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{id}-"))))
+        .collect();
+    v.sort();
+    while v.len() > 5 {
+        let x = v.remove(0);
+        if x != keep {
+            let _ = std::fs::remove_file(x);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -618,5 +853,283 @@ mod tests {
         edit(&mut s, &store, Edit::Remove { segment_id: "seg-1".into() });
         save(&store, &conn, &mut s, &env.a_path(), 2).unwrap();
         assert!(!store.session_path(&s.session.project().id).exists());
+    }
+
+    // ---------------- 审核包 draft-extra.rs / flow-extra.rs 原样并入（第六轮 V1 与正常闭环对照）
+    // Insert inside crates/library/src/workspace.rs::tests, before its closing brace.
+    // Real temp project + DB + autosave. No UI or production project is accessed.
+    fn review5_saved_path_case(replace_file: bool) {
+        let env = Env::new(if replace_file { "r5-other-id" } else { "r5-control" });
+        let path = env.a_path();
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        let c = {
+            let (store, db) = (env.store(), env.conn());
+            let mut slot = Slot::new(EditSession::new(a.clone()), None, true);
+            save(&store, &db, &mut slot, &path, 1).unwrap();
+            edit(&mut slot, &store, Edit::Remove { segment_id: "seg-3".into() });
+            slot.session.project().clone()
+        }; // crash: C exists on disk, DB still points to A's path
+        if replace_file {
+            let mut b = a.clone();
+            b.id = "review5-independent-b".into();
+            b.name = Some("独立工程 B".into());
+            crate::drafts::write_atomic(&path, b.to_json_pretty().as_bytes()).unwrap();
+            assert_eq!(read_project(&path).unwrap(), b);
+        }
+        // An older file copied with timestamps preserved: C is listed on startup.
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(old).unwrap();
+        let (store, db) = (env.store(), env.conn());
+        assert!(mtime_ms(&store.session_path(&a.id)) > mtime_ms(&path));
+        let before = std::fs::read(&path).unwrap();
+        let before_id = read_project(&path).unwrap().id;
+        let outcome = match open_session_draft(&store, &db, &a.id) {
+            Ok(mut slot) => {
+                assert_eq!(slot.session.project(), &c);
+                match slot.path.clone() {
+                    Some(target) if target == path => save(&store, &db, &mut slot, &target, 2),
+                    _ => Err("恢复未绑定到原路径".to_string()),
+                }
+            }
+            Err(e) => Err(format!("恢复被拒绝: {e:?}")),
+        };
+        let after = read_project(&path).unwrap();
+        if !replace_file {
+            outcome.expect("同 ID 对照应允许保存");
+            assert_eq!(after, c);
+            return;
+        }
+        let intact = std::fs::read(&path).unwrap() == before;
+        let kept = store.read_session(&a.id).is_some_and(|(p, _)| p == c) || !pending_with(&store, &c).is_empty();
+        assert!(intact && kept,
+            "恢复 A 的 C 草稿不可静默覆盖不同 ID 的 B，且 C 必须可找回。保存结果={outcome:?}, 原目标ID={before_id}, 实际ID={}, 目标原字节保留={intact}, 草稿可找回={kept}",
+            after.id);
+    }
+
+    #[test]
+    fn review5_same_id_restored_draft_can_save() {
+        review5_saved_path_case(false);
+    }
+
+    #[test]
+    fn review5_different_id_at_saved_path_must_not_be_overwritten() {
+        review5_saved_path_case(true);
+    }
+
+    #[test]
+    fn review5_replace_undo_redo_save_reopen() {
+        let env = Env::new("r5-replace-roundtrip");
+        let path = env.a_path();
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        let mut new_source = a.media[0].clone();
+        new_source.id = "r5-replacement".to_string();
+        new_source.path = "alternate-source.mp4".to_string();
+        let batch = Edit::Batch {
+            edits: vec![
+                Edit::AddMedia { media: new_source.clone() },
+                Edit::Replace {
+                    segment_id: a.timeline[0].id.clone(),
+                    media_id: new_source.id.clone(),
+                    in_pts: new_source.start_pts,
+                    out_pts: new_source.end_pts(),
+                },
+            ],
+        };
+        let expected = {
+            let store = env.store();
+            let db = env.conn();
+            let mut s = Slot::new(EditSession::new(a.clone()), None, true);
+            save(&store, &db, &mut s, &path, 1).unwrap();
+            edit(&mut s, &store, batch.clone());
+            let replaced = s.session.project().clone();
+            assert_eq!(replaced.timeline.len(), a.timeline.len());
+            assert_eq!(replaced.timeline[0].media_id, new_source.id);
+            s.session.undo(s.session.revision()).unwrap();
+            autosave(&store, &mut s).unwrap();
+            assert_eq!(s.session.project(), &a);
+            s.session.redo(s.session.revision()).unwrap();
+            autosave(&store, &mut s).unwrap();
+            assert_eq!(s.session.project(), &replaced);
+            save(&store, &db, &mut s, &path, 2).unwrap();
+            replaced
+        };
+        let restored = open_file(&env.store(), &path).unwrap();
+        assert_eq!(restored.session.project(), &expected);
+        let mut locked = a.clone();
+        locked.timeline[0].locked = true;
+        let mut s = EditSession::new(locked.clone());
+        assert!(s.apply(s.revision(), &batch).is_err());
+        assert_eq!(s.project(), &locked);
+    }
+
+    // ---------------- 第六轮 V1：保存服务只覆盖「打开或上次保存时的那一份」
+    fn mtime_of(p: &Path) -> std::time::SystemTime {
+        std::fs::metadata(p).unwrap().modified().unwrap()
+    }
+
+    /// 保存 A，编辑成 C（自动保存），崩溃；返回 (A, C)
+    fn crash_with_c(env: &Env) -> (ProjectV1, ProjectV1) {
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        let (store, db) = (env.store(), env.conn());
+        let mut slot = Slot::new(EditSession::new(a.clone()), None, true);
+        save(&store, &db, &mut slot, &env.a_path(), 1).unwrap();
+        edit(&mut slot, &store, Edit::Remove { segment_id: "seg-3".into() });
+        (a, slot.session.project().clone())
+    }
+
+    fn draft_kept(store: &DraftStore, id: &str, c: &ProjectV1) -> bool {
+        store.read_session(id).is_some_and(|(p, _)| &p == c) || !pending_with(store, c).is_empty()
+    }
+
+    #[test]
+    fn v1_restored_draft_never_overwrites_a_changed_target() {
+        // 每例：崩溃后改动原路径上的文件，再找回草稿。原字节、映射、草稿、dirty 与重启结果逐项核对
+        let cases: &[(&str, fn(&Path, &ProjectV1))] = &[
+            ("other_id", |p, a| {
+                let mut b = a.clone();
+                b.id = "v1-other".into();
+                crate::drafts::write_atomic(p, b.to_json_pretty().as_bytes()).unwrap();
+            }),
+            ("same_id_external_edit_same_mtime", |p, a| {
+                let mt = mtime_of(p);
+                let mut b = a.clone();
+                b.name = Some("外部改过".into());
+                crate::drafts::write_atomic(p, b.to_json_pretty().as_bytes()).unwrap();
+                std::fs::File::options().write(true).open(p).unwrap().set_modified(mt).unwrap();
+            }),
+            ("bad_json", |p, _| std::fs::write(p, b"{ not json").unwrap()),
+            ("newer_version", |p, a| {
+                let mut v: serde_json::Value = serde_json::from_str(&a.to_json_pretty()).unwrap();
+                v["version"] = serde_json::json!(99);
+                std::fs::write(p, v.to_string()).unwrap();
+            }),
+            ("missing", |p, _| std::fs::remove_file(p).unwrap()),
+        ];
+        for (name, mutate) in cases {
+            let env = Env::new(&format!("v1-{name}"));
+            let path = env.a_path();
+            let (a, c) = crash_with_c(&env);
+            mutate(&path, &a);
+            let before = std::fs::read(&path).ok();
+            let mapped =
+                || env.conn().query_row("SELECT path FROM projects WHERE id=?1", params![a.id], |r| r.get::<_, String>(0)).unwrap();
+            let map_before = mapped();
+            let (store, db) = (env.store(), env.conn());
+            let mut slot = open_session_draft(&store, &db, &a.id).unwrap();
+            assert_eq!(slot.session.project(), &c, "{name}");
+            assert!(slot.conflict.is_some() && slot.path.is_none(), "{name}：应识别冲突、不绑定原路径");
+            // 任何保存到原路径的尝试都被拒绝
+            let r = save_detailed(&store, &db, &mut slot, &path, 2);
+            assert!(matches!(r, Err(SaveError::Conflict(_))), "{name}: {r:?}");
+            assert_eq!(std::fs::read(&path).ok(), before, "{name}：原字节不变");
+            assert_eq!(mapped(), map_before, "{name}：projects 映射不变");
+            assert!(draft_kept(&store, &a.id, &c), "{name}：草稿可找回");
+            assert!(slot.dirty, "{name}：仍是未保存");
+            // 重启：仍是冲突、草稿仍在
+            let again = open_session_draft(&env.store(), &env.conn(), &a.id).unwrap();
+            assert!(again.conflict.is_some(), "{name}");
+            // 另存为新工程：成功，原文件不变，新工程可重开
+            let mut copy = save_as_copy(&slot, "v1-copy", "副本");
+            let np = env.d.join("副本.vmproj");
+            save(&store, &db, &mut copy, &np, 3).unwrap();
+            assert_eq!(std::fs::read(&path).ok(), before, "{name}");
+            let re = open_file(&env.store(), &np).unwrap();
+            assert_eq!(re.session.project().timeline, c.timeline);
+        }
+    }
+
+    #[test]
+    fn v1_target_replaced_after_restore_and_same_name_save_as() {
+        let env = Env::new("v1-after");
+        let path = env.a_path();
+        let (a, c) = crash_with_c(&env);
+        let (store, db) = (env.store(), env.conn());
+        let mut slot = open_session_draft(&store, &db, &a.id).unwrap();
+        assert!(slot.conflict.is_none() && slot.path.as_deref() == Some(path.as_path()), "同一份文件：正常绑定");
+        // 恢复之后、保存之前原路径被换成另一个工程
+        let mut b = a.clone();
+        b.id = "v1-b".into();
+        crate::drafts::write_atomic(&path, b.to_json_pretty().as_bytes()).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert!(matches!(save_detailed(&store, &db, &mut slot, &path, 2), Err(SaveError::Conflict(_))));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert!(draft_kept(&store, &a.id, &c) && slot.dirty);
+        // 同名另存（目标已有文件）→ 不覆盖
+        let other = env.d.join("已有.vmproj");
+        std::fs::write(&other, b"keep").unwrap();
+        let mut copy = save_as_copy(&slot, "v1-c2", "已有");
+        assert!(matches!(save_detailed(&store, &db, &mut copy, &other, 3), Err(SaveError::Exists(_))));
+        assert_eq!(std::fs::read(&other).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn v1_write_or_register_failure_restores_file_and_retry_succeeds() {
+        let env = Env::new("v1-fail");
+        let path = env.a_path();
+        let (a, c) = crash_with_c(&env);
+        let (store, db) = (env.store(), env.conn());
+        let mut slot = open_session_draft(&store, &db, &a.id).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        // 文件写好后登记失败（注入）
+        FAIL_AFTER_WRITE.with(|f| f.set(true));
+        let r = save_detailed(&store, &db, &mut slot, &path, 2);
+        FAIL_AFTER_WRITE.with(|f| f.set(false));
+        assert!(matches!(r, Err(SaveError::Db(_))), "{r:?}");
+        assert_eq!(std::fs::read(&path).unwrap(), before, "失败后原文件恢复");
+        assert!(slot.dirty && draft_kept(&store, &a.id, &c));
+        // 数据库触发器让登记失败
+        db.execute_batch("CREATE TEMP TRIGGER v1_db BEFORE UPDATE ON projects BEGIN SELECT RAISE(ABORT, 'v1_db'); END;").unwrap();
+        assert!(matches!(save_detailed(&store, &db, &mut slot, &path, 3), Err(SaveError::Db(_))));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        db.execute_batch("DROP TRIGGER v1_db").unwrap();
+        // 解除后重试：成功、草稿清理、重启后读到 C
+        save(&store, &db, &mut slot, &path, 4).unwrap();
+        assert!(!slot.dirty);
+        assert!(env.store().read_session(&a.id).is_none());
+        assert_eq!(open_file(&env.store(), &path).unwrap().session.project(), &c);
+        // 覆盖前的旧文件留有备份
+        assert!(std::fs::read_dir(env.store().root.join("replaced"))
+            .unwrap()
+            .flatten()
+            .any(|e| std::fs::read(e.path()).unwrap() == before));
+    }
+
+    #[test]
+    fn v1_concurrent_saves_only_one_wins() {
+        let env = Env::new("v1-conc");
+        let path = env.a_path();
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        {
+            let mut s = Slot::new(EditSession::new(a.clone()), None, true);
+            save(&env.store(), &env.conn(), &mut s, &path, 1).unwrap();
+        }
+        let mk = |seg: &'static str| {
+            let store = env.store();
+            let mut s = open_file(&store, &path).unwrap();
+            let r = s.session.revision();
+            s.session.apply(r, &Edit::Remove { segment_id: seg.into() }).unwrap();
+            s.dirty = true;
+            s
+        };
+        let (s1, s2) = (mk("seg-2"), mk("seg-3"));
+        let d = env.d.clone();
+        let p2 = path.clone();
+        let hs: Vec<_> = [s1, s2]
+            .into_iter()
+            .enumerate()
+            .map(|(i, mut s)| {
+                let d = d.clone();
+                let p = p2.clone();
+                std::thread::spawn(move || {
+                    let store = DraftStore::new(d.join(".autosave"));
+                    let db = crate::db::open(&d.join("library.db")).unwrap();
+                    save_detailed(&store, &db, &mut s, &p, 10 + i as i64).is_ok()
+                })
+            })
+            .collect();
+        let oks = hs.into_iter().map(|h| h.join().unwrap()).filter(|x| *x).count();
+        assert_eq!(oks, 1, "同一基准的两次保存只能成功一次，另一方得到冲突");
+        let on_disk = open_file(&env.store(), &path).unwrap();
+        assert_eq!(on_disk.session.project().timeline.len(), 2);
     }
 }

@@ -21,7 +21,42 @@ pub struct Sample {
 
 /// 采样窗口的最低要求：样本数、覆盖时长（首末样本间隔）与最大断档
 pub const MIN_WINDOW_SPAN_MS: i64 = 55_000;
-pub const MAX_GAP_MS: i64 = 3_000;
+pub const MAX_GAP_MS: i64 = 2_500;
+/// 1 Hz 采样协议（第六轮 V4）：窗口首个样本距开始、末个样本距结束、相邻样本间隔都不超过 2.5 秒
+pub const EDGE_MS: i64 = 2_500;
+
+/// 窗口覆盖：时刻唯一、首尾贴近边界、无大空洞、每个样本都有内存值。压力窗时长可变，不写死。
+fn coverage(samples: &[Sample], a: i64, b: i64) -> Result<usize, String> {
+    if b <= a {
+        return Err(format!("窗口结束不晚于开始（{a} → {b}）"));
+    }
+    let w: Vec<&Sample> = samples.iter().filter(|s| s.t >= a && s.t <= b).collect();
+    if w.is_empty() {
+        return Err("窗口内没有样本".into());
+    }
+    let distinct: std::collections::BTreeSet<i64> = w.iter().map(|s| s.t).collect();
+    if distinct.len() != w.len() {
+        return Err(format!("{} 个样本时刻重复", w.len() - distinct.len()));
+    }
+    let miss = w.iter().filter(|s| s.ws.is_none()).count();
+    if miss > 0 {
+        return Err(format!("{miss} 个样本缺内存值"));
+    }
+    let ts: Vec<i64> = distinct.into_iter().collect();
+    let head = ts[0] - a;
+    let tail = b - ts[ts.len() - 1];
+    if head > EDGE_MS {
+        return Err(format!("开头 {:.1} 秒没有样本（至多 {:.1} 秒）", head as f64 / 1000.0, EDGE_MS as f64 / 1000.0));
+    }
+    if tail > EDGE_MS {
+        return Err(format!("结尾 {:.1} 秒没有样本（至多 {:.1} 秒）", tail as f64 / 1000.0, EDGE_MS as f64 / 1000.0));
+    }
+    let gap = ts.windows(2).map(|p| p[1] - p[0]).max().unwrap_or(0);
+    if gap > MAX_GAP_MS {
+        return Err(format!("中间断档 {:.1} 秒（至多 {:.1} 秒）", gap as f64 / 1000.0, MAX_GAP_MS as f64 / 1000.0));
+    }
+    Ok(ts.len())
+}
 pub const CLIPS: usize = 10;
 pub const PLAY_ROUNDS: usize = 5;
 
@@ -55,6 +90,7 @@ fn window(samples: &[Sample], a: i64, b: i64, lp: f64) -> Result<(usize, f64, Op
     if miss > 0 {
         return Err(format!("{miss} 个样本缺内存值"));
     }
+    coverage(samples, a, b)?;
     let span = w.last().unwrap().t - w.first().unwrap().t;
     if span < MIN_WINDOW_SPAN_MS {
         return Err(format!("样本只覆盖 {:.1} 秒（至少 {} 秒）", span as f64 / 1000.0, MIN_WINDOW_SPAN_MS / 1000));
@@ -279,6 +315,15 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         }
     }
     problems.extend(marks_problems(p2));
+    // 原始采样必须按时间先后（乱序说明采样或拼接出了问题）
+    if let Some(i) = samples.windows(2).position(|p| p[1].t < p[0].t) {
+        problems.push(format!("进程组样本第 {} 条时间倒退", i + 2));
+    }
+    // 15 次取消必须是 15 个不同的任务实例（各轮复用同一组 ID 不算）
+    let all_jobs: std::collections::BTreeSet<&str> = cc.iter().filter_map(|c| c["job_id"].as_str()).collect();
+    if all_jobs.len() != ROUNDS * CANCELS_PER_ROUND {
+        problems.push(format!("三轮取消只有 {} 个不同任务（要求 {}）", all_jobs.len(), ROUNDS * CANCELS_PER_ROUND));
+    }
     let errs = p2["errors"].as_array().map_or(0, |a| a.len());
     if errs > 0 {
         problems.push(format!("记录到 {errs} 个错误"));
@@ -323,13 +368,13 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         .map(|r| match (mark(&format!("round{r}_start")), mark(&format!("round{r}_end"))) {
             (Some(a), Some(b)) => {
                 let w: Vec<&Sample> = samples.iter().filter(|s| s.t >= a && s.t <= b).collect();
-                let need = (((b - a) / 1000) as usize / 2).max(1);
                 let mut d = window_info(samples, a, b);
                 d["round"] = json!(r);
                 d["kind"] = json!("stress");
-                if w.len() < need || w.iter().any(|s| s.ws.is_none()) {
-                    peak_problems.push(format!("第 {r} 轮压力区间样本不足或缺内存值（{}，至少 {need}）", w.len()));
+                if let Err(e) = coverage(samples, a, b) {
+                    peak_problems.push(format!("第 {r} 轮压力窗口不合格：{e}"));
                     d["valid"] = json!(false);
+                    d["reason"] = json!(e);
                 } else {
                     peak_valid += 1;
                     d["valid"] = json!(true);
@@ -674,6 +719,69 @@ pub fn inject(kind: &str, play: &mut Value, mem: &mut Value) -> bool {
             keep.sort_by_key(|s| s["t"].as_i64().unwrap());
             *mem = Value::Array(keep);
         }
+        // 第六轮 V4：审核包 retest-bench.py 的三种输入 + 首段缺失、内洞、乱序
+        "half_tail_missing" => {
+            let (a, b) = mark_pair(play, "round1_start", "round1_end");
+            let keep: Vec<Value> = mem
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| {
+                    let t = x["t"].as_i64().unwrap();
+                    !(a + (b - a) / 2 < t && t <= b)
+                })
+                .cloned()
+                .collect();
+            *mem = Value::Array(keep);
+        }
+        "repeated_job_ids" => {
+            let c = play["perf02"]["cancels"].as_array_mut().unwrap();
+            let ids: Vec<Value> = c.iter().filter(|x| x["round"] == 1).map(|x| x["job_id"].clone()).collect();
+            for (i, x) in c.iter_mut().enumerate() {
+                x["job_id"] = ids[i % ids.len()].clone();
+            }
+        }
+        "coincident_stress_points" => {
+            let (a, b) = mark_pair(play, "round1_start", "round1_end");
+            for x in mem.as_array_mut().unwrap() {
+                let t = x["t"].as_i64().unwrap();
+                if a < t && t <= b {
+                    x["t"] = json!(a + 1000);
+                }
+            }
+        }
+        "stress_head_missing" => {
+            let (a, _) = mark_pair(play, "round2_start", "round2_end");
+            let keep: Vec<Value> = mem
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| {
+                    let t = x["t"].as_i64().unwrap();
+                    !(a <= t && t < a + 10_000)
+                })
+                .cloned()
+                .collect();
+            *mem = Value::Array(keep);
+        }
+        "recovery_inner_hole" => {
+            let (a, _) = mark_pair(play, "round3_recovery_start", "round3_recovery_end");
+            let keep: Vec<Value> = mem
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|x| {
+                    let t = x["t"].as_i64().unwrap();
+                    !(a + 20_000 < t && t < a + 26_000)
+                })
+                .cloned()
+                .collect();
+            *mem = Value::Array(keep);
+        }
+        "samples_out_of_order" => {
+            let m = mem.as_array_mut().unwrap();
+            m.swap(100, 101);
+        }
         "duplicate_mark" => {
             let marks = play["perf02"]["marks"].as_array_mut().unwrap();
             let m = marks.iter().find(|m| m["name"] == "round2_start").unwrap().clone();
@@ -682,6 +790,12 @@ pub fn inject(kind: &str, play: &mut Value, mem: &mut Value) -> bool {
         _ => return false,
     }
     true
+}
+
+fn mark_pair(play: &Value, a: &str, b: &str) -> (i64, i64) {
+    let marks = play["perf02"]["marks"].as_array().unwrap();
+    let t = |n: &str| marks.iter().find(|m| m["name"] == n).unwrap()["t"].as_i64().unwrap();
+    (t(a), t(b))
 }
 
 /// 全部失败注入名（CI 门禁与单元测试共用）
@@ -721,6 +835,12 @@ pub const INJECTIONS: &[&str] = &[
     "truncate_peak_half",
     "dense_duplicate_times",
     "duplicate_mark",
+    "half_tail_missing",
+    "repeated_job_ids",
+    "coincident_stress_points",
+    "stress_head_missing",
+    "recovery_inner_hole",
+    "samples_out_of_order",
 ];
 
 #[cfg(test)]
@@ -755,6 +875,33 @@ mod tests {
             (mt["received"].as_u64(), mt["failed"].as_u64(), mt["missing"].as_u64(), mt["ok"].as_u64()),
             (Some(49), Some(0), Some(1), Some(49))
         );
+    }
+
+    #[test]
+    fn v4_legal_variants_still_pass() {
+        // 合法短压力窗（20 秒）、轻微抖动（0.6/1.4 秒交替）、本轮真实形态（24 点压力窗）都不能被误杀
+        let (mut p, m) = good_fixture();
+        {
+            let marks = p["perf02"]["marks"].as_array_mut().unwrap();
+            let s0 = marks.iter().find(|x| x["name"] == "round1_start").unwrap()["t"].as_i64().unwrap();
+            // 压力窗缩短到 20 秒，恢复窗随之前移，静置仍 60 秒
+            let shift = 70_000;
+            for x in marks.iter_mut() {
+                let n = x["name"].as_str().unwrap().to_string();
+                if n == "round1_end" {
+                    x["t"] = json!(s0 + 20_000);
+                } else if n.starts_with("round1_recovery") {
+                    x["t"] = json!(x["t"].as_i64().unwrap() - shift);
+                }
+            }
+        }
+        assert!(run(&p, &m, Some(0)).iter().all(|(_, s)| s == "PASS"), "短压力窗：{:?}", run(&p, &m, Some(0)));
+        let (p, mut m) = good_fixture();
+        for (i, x) in m.as_array_mut().unwrap().iter_mut().enumerate() {
+            let t = x["t"].as_i64().unwrap();
+            x["t"] = json!(t + if i % 2 == 1 { 400 } else { 0 });
+        }
+        assert!(run(&p, &m, Some(0)).iter().all(|(_, s)| s == "PASS"), "抖动：{:?}", run(&p, &m, Some(0)));
     }
 
     #[test]

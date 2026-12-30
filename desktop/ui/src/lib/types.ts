@@ -218,6 +218,8 @@ export interface ProjectView {
   read_only: boolean;
   /** 只读原因（后端统一判定） */
   read_only_reason?: string | null;
+  /** 恢复的草稿对不上原路径上的文件：不保存回原位置，可另存为新工程 */
+  conflict?: string | null;
   /** 时间线用到、却没有可信来源的素材 ID：确认来源前不能导出 */
   unverified?: string[];
   /** 打开或恢复时额外保全的磁盘草稿 */

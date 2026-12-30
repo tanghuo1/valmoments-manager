@@ -95,6 +95,11 @@ jobs:
           mkdir -p desktop/artifacts/verify/ledger-selftest
           python3 docs/rewrite/tools/ledger_selftest.py desktop/artifacts/verify/ledger-selftest/ledger-selftest.json
           python3 docs/rewrite/tools/audit_gate_round2.py docs/rewrite/ledger.py desktop/artifacts/verify/ledger-selftest/audit-gate-round2.json
+      - name: 压力判定两端交叉核对（vmtest 与台账用同一组合格与拒绝样本，第六轮 V4/V5）
+        if: ${{ !cancelled() }}
+        run: |
+          VM=$(find desktop/target "${CARGO_TARGET_DIR:-desktop/target}" -path '*release*' -name vmtest -type f 2>/dev/null | head -1)
+          python3 docs/rewrite/tools/bench_crosscheck.py "$VM" desktop/tools/vmtest/src/bench.rs desktop/artifacts/verify/ledger-selftest/bench-crosscheck.json
       - name: 证据清单
         if: always()
         run: python3 docs/rewrite/tools/evidence_manifest.py desktop/artifacts/verify "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" linux gate-selftest || true
@@ -217,6 +222,18 @@ jobs:
           $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
           New-Item -ItemType Directory -Force C:\vmprofile | Out-Null
           ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label new -Out cmp -Runs 3 -IdleSeconds 60 -ProfileDir C:\vmprofile
+      - name: 最小化挂起单变量对照（同一安装包交替 5 对，关闭/开启）
+        run: |
+          $exe = Get-ChildItem C:\vmnew -Filter 'valmoments-studio.exe' -Recurse | Select-Object -First 1
+          New-Item -ItemType Directory -Force cmp/ab, C:\vmprofile-ab | Out-Null
+          for ($i = 1; $i -le 5; $i++) {
+            foreach ($v in '0', '1') {
+              $env:VM_HIDDEN_SUSPEND = $v
+              ./desktop/scripts/perf-sample.ps1 -Exe $exe.FullName -Label "ab$v-$i" -Out cmp/ab -Runs 1 -IdleSeconds 30 -ProfileDir C:\vmprofile-ab
+            }
+          }
+          Remove-Item Env:VM_HIDDEN_SUSPEND
+          python docs/rewrite/tools/ab_summary.py cmp/ab cmp/ab-summary.json
       - name: 证据清单
         if: always()
         run: python docs/rewrite/tools/evidence_manifest.py cmp "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" windows compare
@@ -252,6 +269,11 @@ jobs:
         run: |
           mkdir -p ledger-out
           python3 docs/rewrite/tools/audit_paths4.py docs/rewrite runs ledger-out/attachment-binding.json
+      - name: 性能附件按采样协议重算（第五轮审核四组 + 第六轮扩展，合法对照必须保留达标）
+        if: always()
+        run: |
+          mkdir -p ledger-out
+          python3 docs/rewrite/tools/audit_perf6.py docs/rewrite runs ledger-out/perf-negative.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

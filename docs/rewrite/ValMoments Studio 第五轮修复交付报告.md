@@ -119,7 +119,7 @@ Rust 版前台内存分解（MiB）：主进程 3.8、WebView2 浏览器 24.1、
 
 ## 6. 复跑方法
 
-1. `cargo test -p vm-library workspace identity drafts`。修前对照：把 `evidence/round5/before/u1u2_before.rs` 放进 d0b977a8 的 `crates/library/tests/` 运行，三项应失败。
+1. `cargo test --locked -p vm-library`（第六轮更正：原写法 `cargo test -p vm-library workspace identity drafts` 会因多余参数退出 1）。修前对照：把 `evidence/round5/before/u1u2_before.rs` 放进 d0b977a8 的 `crates/library/tests/` 运行，三项应失败。
 2. 在 `desktop/ui` 下：`node e2e/run.cjs out`（42/42）、`node e2e/independent-r4.cjs out4`（4/4）、`node e2e/independent-r3.cjs out3`（2/3，空 ID 按设计为 false）、`node e2e/audit-offline.cjs ao`。
 3. `python docs/rewrite/tools/audit_paths4.py docs/rewrite <产物目录> binding.json`（5/5），以及 audit-ledger3 / check_audit_ledger3、`ledger_selftest.py`（45/45）、audit-gate。
 4. `vmtest bench-fixture <目录> <注入名>` 加 `vmtest analyze-bench`，10 种新注入都应判失败。

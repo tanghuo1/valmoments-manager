@@ -115,12 +115,15 @@
 
   async function save() {
     if (!pv || blockedByRo()) return;
+    // 草稿对不上原文件：不保存回原位置（后端同样拒绝），只提供另存为新工程
+    if (pv.conflict) { app.toast(pv.conflict, 'error'); return; }
     const rev = pv.revision;
     try {
       app.project = await api.saveProject(pv.id, undefined, rev);
       if (!app.project.dirty) app.toast('已保存', 'ok');
     } catch (e: any) {
       app.toast(hint(e), 'error');
+      if (e?.code === 'SAVE_CONFLICT') app.project = await api.getProject(pv.id).catch(() => pv);
       if (e?.code === 'STALE_REVISION') app.project = await api.getProject(pv.id).catch(() => pv);
     }
   }
@@ -320,10 +323,11 @@
     if (!pv || blockedByRo()) return;
     const f = knownPath ?? (await openDialog({ title: '重新连接素材', filters: [{ name: '视频', extensions: ['mp4', 'mov', 'mkv'] }] }));
     if (typeof f !== 'string') return;
-    let force = false, replace = false;
+    let force = false;
+    let token: string | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const v = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, force, replace);
+        const v = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, force, token);
         app.project = v;
         const m = v.project.media.find((x) => x.id === mediaId);
         if (!m?.clip_id) { app.toast('素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择', 'error'); return; }
@@ -333,7 +337,8 @@
         return;
       } catch (e: any) {
         if (e?.code === 'RECONNECT_MISMATCH' && !force && (await app.confirm({ title: '素材不一致', body: e.message + '。仍要使用这个文件吗？', ok: '仍然使用' }))) { force = true; continue; }
-        if (e?.code === 'RECONNECT_STALE' && !replace && (await app.confirm({ title: '素材库记录不一致', body: e.message, ok: '使用磁盘上的文件' }))) { replace = true; continue; }
+        // 每次都按后端最新给出的差异确认；凭据只对这一次展示的候选文件有效（文件再变会重新询问）
+        if (e?.code === 'RECONNECT_STALE' && e?.details?.confirm_token && (await app.confirm({ title: '素材库记录不一致', body: e.message, ok: '使用磁盘上的文件' }))) { token = e.details.confirm_token; continue; }
         if (!['RECONNECT_MISMATCH', 'RECONNECT_STALE'].includes(e?.code)) app.toast(hint(e), 'error');
         return;
       }
@@ -411,13 +416,16 @@
         <div class="row">
           <button class="quiet" aria-label="撤销（Ctrl+Z）" title="撤销（Ctrl+Z）" disabled={!pv.can_undo || ro} onclick={undo}><Icon name="undo" /></button>
           <button class="quiet" aria-label="重做（Ctrl+Y）" title="重做（Ctrl+Y）" disabled={!pv.can_redo || ro} onclick={redo}><Icon name="redo" /></button>
-          <button disabled={ro} title={ro ? roMsg : '保存（Ctrl+S）'} onclick={save}><Icon name="save" />保存</button>
+          <button disabled={ro || !!pv.conflict} title={ro ? roMsg : pv.conflict ?? '保存（Ctrl+S）'} onclick={save}><Icon name="save" />保存</button>
           <button onclick={saveAs}>另存为</button>
           <button class="primary" disabled={!!pv.plan_error || pv.offline.length > 0 || pv.changed.length > 0 || unverified.length > 0} title={pv.offline.length || pv.changed.length ? '有离线或已被替换的素材，先重新连接' : unverified.length ? '有素材来源还没核对，先确认来源' : pv.plan_error ?? ''} onclick={() => onexport({ project_id: pv.id })}><Icon name="out" />导出</button>
         </div>
       </div>
       {#if ro}
         <div class="err small row wrap" role="alert">{roMsg}<button onclick={() => recovery('retry_archive')}>重试归档</button><button onclick={saveAs}>另存为新工程</button></div>
+      {/if}
+      {#if pv.conflict && !ro}
+        <div class="err small row wrap" role="alert" data-testid="conflict">{pv.conflict}<button onclick={saveAs}>另存为新工程</button></div>
       {/if}
       {#if pv.recovery && !ro}
         {#if pv.recovery.error}

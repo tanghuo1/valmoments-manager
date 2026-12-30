@@ -57,6 +57,8 @@ pub struct AppState {
     pub paths: Paths,
     pub thumb_sem: Arc<(Mutex<usize>, std::sync::Condvar)>,
     pub playing: std::sync::atomic::AtomicBool,
+    /// 重连换片的一次性确认凭据（只在内存，用后即删）
+    pub confirms: Mutex<HashMap<String, crate::commands::PendingConfirm>>,
 }
 
 pub type St<'a> = tauri::State<'a, Arc<AppState>>;

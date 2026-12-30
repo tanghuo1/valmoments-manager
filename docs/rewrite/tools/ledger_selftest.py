@@ -13,6 +13,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('ledger', os.path.join(HERE, '..', 'ledger.py'))
 L = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(L)
+import bench_protocol as BP  # noqa: E402  （ledger 已把 tools 加进 sys.path）
+BPF = BP.good_fixture()
+
 MAN = os.path.join(HERE, 'evidence_manifest.py')
 C = 'a' * 40
 results = []
@@ -178,9 +181,12 @@ with tempfile.TemporaryDirectory() as td:
         ('u4_summary_pass_attachment_fail', 'media', med, 'media-cases.json', json.dumps({'suite': 'media', 'cases': [{'id': 'MED-05.y', 'status': 'FAIL'}]}), None, None, False),
         ('u4_ui_ok', 'ui', {'id': 'E2E.R1.x', 'status': 'PASS', 'evidence': 'e2e/e2e-results.json'}, 'e2e/e2e-results.json', json.dumps({'cases': [{'id': 'R1.x', 'status': 'PASS'}]}), None, None, True),
         ('u4_ui_flat_name_wrong_place', 'ui', {'id': 'E2E.R1.x', 'status': 'PASS', 'evidence': 'e2e-results.json'}, 'e2e-results.json', json.dumps({'cases': [{'id': 'R1.x', 'status': 'PASS'}]}), 'old/e2e-results.json', None, False),
-        ('u4_perf_ok', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', json.dumps([{'t': '1', 'ws': '1'}]))], True),
+        # 第六轮 V5：性能附件按采样协议重算，合格对照用与 bench.rs 同形的样本（旧对照只给 1 个点，已不足以支持通过）
+        ('u4_perf_ok', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', json.dumps(BPF[1])), ('play01-diag.json', json.dumps(BPF[0]))], True),
+        ('u4_perf_one_point', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', json.dumps(BPF[1][:1])), ('play01-diag.json', json.dumps(BPF[0]))], False),
         ('u4_perf_empty_samples', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', '[]')], False),
-        ('u4_pkg_ok', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps({'samples': [1, 2], 'avg_mib': 60}), None, None, True),
+        ('u4_pkg_ok', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps(BP.idle_fixture()), None, None, True),
+        ('u4_pkg_two_points', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps(BP.idle_fixture(2)), None, None, False),
         ('u4_pkg_empty', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps({'samples': [], 'avg_mib': 60}), None, None, False),
         ('u4_log_test_missing', 'core', {'id': 'TEST.vm-core.a::b', 'status': 'PASS', 'evidence': 'core.test.log'}, 'core.test.log', 'test a::c ... ok\n', None, None, False),
         ('u4_empty_log_no_command', 'core', {'id': 'CORE.fmt', 'status': 'PASS', 'evidence': 'core.fmt.log'}, 'core.fmt.log', '', None, None, False),
@@ -199,7 +205,8 @@ with tempfile.TemporaryDirectory() as td:
         'cancels': {'unit': '次', 'planned': 15, 'received': 15, 'valid': 15, 'failed': 0, 'missing': 0},
         'recovery': {'unit': '轮', 'planned': 3, 'received': 2, 'valid': 2, 'failed': 0, 'missing': 1},
         'stress': {'unit': '轮', 'planned': 3, 'valid': 3, 'missing': 0}, 'windows': wins}}
-    q = {'id': 'BENCH.query_10k', 'status': 'PASS', 'actual': '共 50 次（描述文字）', 'evidence': 'search10k.json',
+    # 第六轮：48/50 是实测未达标（FAIL）；旧版本条为 PASS + 空附件，新规则下空附件不能支持通过
+    q = {'id': 'BENCH.query_10k', 'status': 'FAIL', 'actual': '共 50 次（描述文字）', 'evidence': 'search10k.json',
          'metrics': {'unit': '次', 'planned': 50, 'received': 48, 'valid': 48, 'failed': 0, 'missing': 2}}
     summary(d, [perf, q], commit=C, dirty=False)
     for f in ('perf02-memory.json', 'search10k.json'):

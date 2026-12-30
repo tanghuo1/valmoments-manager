@@ -21,6 +21,11 @@ tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 notify = { version = "7", default-features = false }
 
+[target.'cfg(windows)'.dependencies]
+# 与 tauri/wry 使用的版本一致（Cargo.lock 已有，不增加新依赖树）
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

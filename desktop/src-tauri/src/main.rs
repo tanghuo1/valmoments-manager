@@ -4,6 +4,7 @@
 mod background;
 mod commands;
 mod media_proto;
+mod memtrim;
 mod state;
 
 use serde_json::json;
@@ -132,6 +133,7 @@ fn main() {
                 paths,
                 thumb_sem: Arc::new((Mutex::new(0), Condvar::new())),
                 playing: AtomicBool::new(false),
+                confirms: Mutex::new(Default::default()),
             });
             queue.register("scan", vm_jobs::Lane::Background, Arc::new(background::ScanHandler(handle.clone())));
             queue.register("probe", vm_jobs::Lane::Background, Arc::new(background::ProbeHandler(handle.clone())));
@@ -170,6 +172,14 @@ fn main() {
             });
             background::start_periodic(handle.clone(), stop2.clone());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_)) {
+                use tauri::Manager;
+                if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+                    memtrim::on_window_change(&w);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,

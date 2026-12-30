@@ -1,0 +1,87 @@
+   Compiling version_check v0.9.5
+   Compiling proc-macro2 v1.0.109
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.1
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling crypto-common v0.1.7
+   Compiling ahash v0.8.17
+   Compiling libc v0.2.192
+   Compiling serde_core v1.0.230
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cc v1.16.0
+   Compiling block-padding v0.3.3
+   Compiling once_cell v1.21.4
+   Compiling pkg-config v0.3.34
+   Compiling vcpkg v0.2.15
+   Compiling zmij v1.0.23
+   Compiling libsqlite3-sys v0.30.1
+   Compiling inout v0.1.4
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling thiserror v1.0.69
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling thiserror-impl v1.0.69
+   Compiling serde_derive v1.0.230
+   Compiling cpufeatures v0.2.17
+   Compiling cipher v0.4.4
+   Compiling hashbrown v0.14.5
+   Compiling block-buffer v0.10.4
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling digest v0.10.7
+   Compiling hashlink v0.9.1
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling bitflags v2.13.2
+   Compiling smallvec v1.16.7
+   Compiling fallible-iterator v0.3.0
+   Compiling rusqlite v0.32.1
+   Compiling sha2 v0.10.9
+   Compiling aes v0.8.4
+   Compiling cbc v0.1.2
+   Compiling hex v0.4.3
+   Compiling vm-core v0.1.0 (<沙箱路径>
+   Compiling vm-library v0.1.0 (<沙箱路径>
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 10s
+     Running unittests src/lib.rs (<沙箱路径>
+
+running 5 tests
+test reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file ... FAILED
+test reconnect::tests::review5_reconnect_register_failure_must_roll_back ... FAILED
+test workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten ... FAILED
+test workspace::tests::review5_replace_undo_redo_save_reopen ... ok
+test workspace::tests::review5_same_id_restored_draft_can_save ... ok
+
+failures:
+
+---- reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file stdout ----
+
+thread 'reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file' (5797) panicked at crates/library/src/reconnect.rs:304:9:
+B 的确认不能授权 C，实际 C 已登记=true，原记录(status, superseded_by, 总行数)=("offline", Some("c1a2c7114e0116a41"), 2)，返回=Ok(Target { clip_id: "c1a2c7114e0116a41", media_version: 1, ident: Some(SourceIdent { size: 300000, mtime_ms: 1798636129776, volume_id: Some("1a"), file_id: Some("2de5c"), content_sig: Some("74613265a4c778f7a7b6b02f") }), registered: true, superseded: Some("c1a2c7114dd516a40") })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- reconnect::tests::review5_reconnect_register_failure_must_roll_back stdout ----
+
+thread 'reconnect::tests::review5_reconnect_register_failure_must_roll_back' (5798) panicked at crates/library/src/reconnect.rs:280:9:
+assertion `left == right` failed: 新记录插入失败后原记录必须不变。字段依次为 path_key/status/superseded_by/总行数，实际返回 Err(Db("review5_insert_failure"))
+  left: ("\\tmp\\vmrecon-review5-rollback-5796\\lib\\a.mp4#superseded:c1a2c7114e2116a42", "offline", None, 1)
+ right: ("\\tmp\\vmrecon-review5-rollback-5796\\lib\\a.mp4", "ok", None, 1)
+
+---- workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten stdout ----
+
+thread 'workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten' (5799) panicked at crates/library/src/workspace.rs:669:9:
+恢复 A 的 C 草稿不可静默覆盖不同 ID 的 B，且 C 必须可找回。保存结果=Ok(()), 原目标ID=review5-independent-b, 实际ID=example-hardcut-30s, 目标原字节保留=false, 草稿可找回=false
+
+
+failures:
+    reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file
+    reconnect::tests::review5_reconnect_register_failure_must_roll_back
+    workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 36 filtered out; finished in 0.15s
+
+error: test failed, to rerun pass `-p vm-library --lib`

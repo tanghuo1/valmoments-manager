@@ -174,21 +174,25 @@ pub fn scan_source(c: &Connection, source_id: &str, cancel: &AtomicBool) -> rusq
                     || (changed && status != "recording" && osize >= 131_072 && matches!((&osig, &sig), (Some(a), Some(b)) if a != b));
                 if replaced {
                     st.replaced += 1;
-                    supersede(c, &id, &key)?;
-                    let nid = matchsync::register_file(c, &path, Some(source_id), size, mt)?;
-                    c.execute(
-                        "UPDATE clips SET volume_id=?2, file_id=?3, seen_gen=?4, status=?5, name_kills=?6, content_sig=?7 WHERE id=?1",
-                        params![
-                            nid,
-                            ident.as_ref().map(|x| &x.0),
-                            ident.as_ref().map(|x| &x.1),
-                            gen,
-                            if recording { "recording" } else { "ok" },
-                            kills_from_name(&name),
-                            sig
-                        ],
-                    )?;
-                    c.execute("UPDATE clips SET superseded_by=?2 WHERE id=?1", params![id, nid])?;
+                    // 让位、登记新行、回填关联整体成功或整体撤销（与重连共用同一做法）
+                    crate::db::with_savepoint(c, "vm_scan_replace", || -> rusqlite::Result<()> {
+                        supersede(c, &id, &key)?;
+                        let nid = matchsync::register_file(c, &path, Some(source_id), size, mt)?;
+                        c.execute(
+                            "UPDATE clips SET volume_id=?2, file_id=?3, seen_gen=?4, status=?5, name_kills=?6, content_sig=?7 WHERE id=?1",
+                            params![
+                                nid,
+                                ident.as_ref().map(|x| &x.0),
+                                ident.as_ref().map(|x| &x.1),
+                                gen,
+                                if recording { "recording" } else { "ok" },
+                                kills_from_name(&name),
+                                sig
+                            ],
+                        )?;
+                        c.execute("UPDATE clips SET superseded_by=?2 WHERE id=?1", params![id, nid])?;
+                        Ok(())
+                    })?;
                 } else if changed {
                     // 同一文件内容变化（续录、写入完成）：保留 ID 与人工标记，媒体版本 +1，探测与缓存作废
                     st.updated += 1;

@@ -181,9 +181,19 @@ function Suite-Core {
       $r = Run-Step 'core.test' 'cargo' @('test', '-p', 'vm-core', '-p', 'vm-library', '-p', 'vm-media', '-p', 'vm-jobs', '-p', 'vmtest', '--', '--test-threads=2') $Desktop @{ VM_ALLOW_PATH_FFMPEG = '' }
     }
     $n = Parse-CargoTests $r.log
+    $code = $r.code
+    if (-not $Inject) {
+      # 第六轮：桌面命令层实测（不起窗口，调用 save_project_inner / open_autosave_inner / reconnect_media_inner）
+      $cmdTests = @('TEST.valmoments-studio.commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project',
+        'TEST.valmoments-studio.commands::tests::cmd_v2_v3_reconnect_token_and_rollback')
+      Expect $cmdTests
+      $r2 = Run-Step 'core.cmd_test' 'cargo' @('test', '-p', 'valmoments-studio', '--bin', 'valmoments-studio', '--', 'commands::tests', '--test-threads=1')
+      $n += Parse-CargoTests $r2.log
+      if ($r2.code -ne 0) { $code = $r2.code }
+    }
     $failed = @($Cases | Where-Object { $_.id -like 'TEST.*' -and $_.status -eq 'FAIL' }).Count
-    $ok = ($r.code -eq 0) -and ($n -gt 0) -and ($failed -eq 0)
-    Add-Case 'CORE.cargo_test' ($(if ($ok) { 'PASS' } else { 'FAIL' })) 'Rust 单元与集成测试全部通过（逐条见 TEST.*）' "exit=$($r.code)，解析到 $n 条，失败 $failed 条" (Split-Path $r.log -Leaf)
+    $ok = ($code -eq 0) -and ($n -gt 0) -and ($failed -eq 0)
+    Add-Case 'CORE.cargo_test' ($(if ($ok) { 'PASS' } else { 'FAIL' })) 'Rust 单元与集成测试全部通过（逐条见 TEST.*）' "exit=$code，解析到 $n 条，失败 $failed 条" (Split-Path $r.log -Leaf)
   }
   if ($Inject) { Add-Case 'CORE.ui_typecheck' 'NOT_RUN' '前端类型检查' '失败注入模式跳过' '' '' 'automated'; Add-Case 'CORE.ui_tests' 'NOT_RUN' '前端单测' '失败注入模式跳过' '' '' 'automated'; return }
   if (-not (Has-Tool 'pnpm')) { Block-All @('CORE.ui_typecheck', 'CORE.ui_tests') '缺少 pnpm/Node'; return }
@@ -298,7 +308,7 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
   'R7.autosave_error_visible', 'R7.recovery_choices',
   'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
-  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export')
+  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export', 'V1.conflict_blocks_overwrite', 'V3.confirm_token_bound_to_candidate')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))

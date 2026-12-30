@@ -110,6 +110,21 @@ U12=[L('workspace::tests::u1_restart_pick_older_directly_keeps_newer_session'),L
 U3T=[L('identity::u3_tests::u3_six_source_groups')]+E('U3.unverified_blocks_export')
 more('VM-25', U12)
 for i in ('VM-19','VM-23'): more(i, U3T)
+# 第六轮 V1～V5
+V1T=[L('workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten'),L('workspace::tests::review5_same_id_restored_draft_can_save'),
+     L('workspace::tests::v1_restored_draft_never_overwrites_a_changed_target'),L('workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as'),
+     L('workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds'),L('workspace::tests::v1_concurrent_saves_only_one_wins'),
+     'TEST.valmoments-studio.commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project']+E('V1.conflict_blocks_overwrite')
+V23T=[L('reconnect::tests::review5_reconnect_register_failure_must_roll_back'),L('reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file'),
+      L('reconnect::tests::v2_every_failure_point_rolls_back_and_retry_is_clean'),L('reconnect::tests::v2_scan_replace_rolls_back_as_a_unit'),
+      L('reconnect::tests::v3_confirmation_is_bound_to_one_candidate'),'TEST.valmoments-studio.commands::tests::cmd_v2_v3_reconnect_token_and_rollback']+E('V3.confirm_token_bound_to_candidate')
+V4T=[T('vmtest','bench::tests::v4_legal_variants_still_pass'),T('vmtest','bench::tests::every_injection_blocks_release')]
+BFT=[L('workspace::tests::review5_replace_undo_redo_save_reopen')]
+more('VM-25', V1T)
+for i in ('DATA-03','DATA-06'): more(i, V1T+V23T)
+for i in ('VM-19','VM-23'): more(i, V23T)
+for i in ('PERF-02','VM-33'): more(i, V4T)
+more('VM-25', BFT)
 assert len(M)==72, len(M)
 import os
 json.dump(M, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ledger-map.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

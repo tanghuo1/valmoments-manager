@@ -570,7 +570,7 @@ pub struct NewProjectReq {
     pub name: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub struct ProjectView {
     pub id: String,
     pub revision: u64,
@@ -580,6 +580,8 @@ pub struct ProjectView {
     pub read_only: bool,
     /// 只读原因（后端统一判定，界面原样显示）
     pub read_only_reason: Option<String>,
+    /// 恢复的草稿对不上原路径上的文件：不会保存回原位置，可另存为新工程（草稿保留）
+    pub conflict: Option<String>,
     /// 时间线用到、却没有可信来源（引用身份或素材库记录）的素材：不能预览以外的导出，需先确认来源
     pub unverified: Vec<String>,
     /// 打开或恢复时额外保全的磁盘草稿（待恢复列表里的键）
@@ -663,6 +665,7 @@ fn view(st: &AppState, id: &str, slot: &ProjectSlot) -> ProjectView {
         dirty: slot.dirty,
         read_only: slot.read_only.is_some(),
         read_only_reason: slot.read_only.as_ref().map(|r| r.message()),
+        conflict: slot.conflict.clone(),
         protected: slot.protected.clone(),
         can_undo: slot.session.can_undo(),
         can_redo: slot.session.can_redo(),
@@ -948,40 +951,23 @@ fn save_project_inner(st: &AppState, id: String, path: Option<String>, expected_
             fileops::unique_target(&st.paths.projects, &format!("{name}.vmproj"))
         }
     };
-    // 不覆盖更高版本程序写的工程文件
-    if let Ok(t) = std::fs::read_to_string(&target) {
-        if let Ok(v) = serde_json::from_str::<Value>(&t) {
-            if v["version"].as_u64().unwrap_or(1) > vm_core::project::PROJECT_VERSION as u64 {
-                return Err(AppError::new(codes::INVALID, "目标文件由更新的程序创建，不能覆盖；请另存为新文件"));
-            }
-        }
-    }
-    let json = slot.session.project().to_json_pretty();
-    write_atomic(&target, json.as_bytes()).map_err(|e| {
-        let code = if e.raw_os_error() == Some(112) || e.raw_os_error() == Some(28) { codes::DISK_FULL } else { codes::IO };
-        AppError::new(code, format!("保存失败（草稿仍保留）：{e}")).retryable()
-    })?;
-    slot.path = Some(target.clone());
-    slot.dirty = false;
-    slot.recovery = None;
-    let p = slot.session.project().clone();
-    let v = view(st, &id, slot);
-    drop(g);
+    // 统一保存服务：只覆盖打开或上次保存时的那一份，新目标不覆盖已有文件，登记失败还原文件
     let c = st.db.lock().unwrap();
-    c.execute(
-        "INSERT INTO projects(id, path, name, updated_ms) VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET path=excluded.path, name=excluded.name, updated_ms=excluded.updated_ms",
-        params![p.id, target.to_string_lossy(), p.name, now_ms()],
-    )
-    .map_err(db_err)?;
-    // 只清理本会话写过的会话草稿；待处理的恢复副本保留到用户明确恢复或放弃
-    {
-        let mut g = st.projects.lock().unwrap();
-        if let Some(slot) = g.get_mut(&id) {
-            drafts(st).clear_session(&p.id, slot.autosave_sha.as_deref());
-            slot.autosave_sha = None;
+    vm_library::workspace::save_detailed(&drafts(st), &c, slot, &target, now_ms()).map_err(|e| {
+        use vm_library::workspace::SaveError;
+        match e {
+            SaveError::ReadOnly(m) => AppError::new("READ_ONLY", m).entity(id.clone()),
+            SaveError::Conflict(m) => AppError::new("SAVE_CONFLICT", m).entity(id.clone()),
+            SaveError::Exists(m) => AppError::new("SAVE_EXISTS", m).entity(id.clone()),
+            SaveError::Io(e) => {
+                let code = if e.raw_os_error() == Some(112) || e.raw_os_error() == Some(28) { codes::DISK_FULL } else { codes::IO };
+                AppError::new(code, format!("保存失败（草稿仍保留）：{e}")).retryable()
+            }
+            SaveError::Db(m) => AppError::new("DB", m).retryable(),
         }
-    }
-    Ok(v)
+    })?;
+    drop(c);
+    Ok(view(st, &id, slot))
 }
 
 /// 另存：生成新 ID 的副本，原工程不变。
@@ -1118,14 +1104,18 @@ pub fn list_recoverable(st: St) -> R<Vec<Value>> {
 /// 打开一份自动保存草稿（崩溃找回）：作为未保存工程打开，保存时写回原工程路径（若有）。
 #[tauri::command]
 pub fn open_autosave(st: St, id: String) -> R<ProjectView> {
+    open_autosave_inner(&st, id)
+}
+
+pub fn open_autosave_inner(st: &AppState, id: String) -> R<ProjectView> {
     if st.projects.lock().unwrap().get(&id).is_some_and(|o| o.dirty) {
         return Err(AppError::new("UNSAVED", "同一个工程已经打开且有未保存的修改，请先保存或关闭"));
     }
     let slot = {
         let c = st.db.lock().unwrap();
-        vm_library::workspace::open_session_draft(&drafts(&st), &c, &id).map_err(open_err)?
+        vm_library::workspace::open_session_draft(&drafts(st), &c, &id).map_err(open_err)?
     };
-    let v = view(&st, &id, &slot);
+    let v = view(st, &id, &slot);
     st.projects.lock().unwrap().insert(id, slot);
     Ok(v)
 }
@@ -1162,6 +1152,7 @@ pub fn close_project(st: St, id: String, discard: bool) -> R<()> {
 
 /// 重连离线素材：核对流、时长和时间基，冲突交用户确认（返回差异，不自动替换）。
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn reconnect_media(
     st: St,
     id: String,
@@ -1170,16 +1161,73 @@ pub fn reconnect_media(
     new_path: String,
     force: bool,
     confirm_replace: Option<bool>,
+    confirm_token: Option<String>,
+) -> R<ProjectView> {
+    // 旧入口的裸 confirm_replace=true 不再越过核对：没有确认凭据就重新返回差异与新凭据
+    let _ = confirm_replace;
+    let tools = st.tools()?;
+    reconnect_media_inner(&st, id, expected_revision, media_id, new_path, force, confirm_token, &|p: &Path| {
+        vm_media::probe(tools, p).map_err(|e| AppError::new(e.code(), e.to_string()))
+    })
+}
+
+/// 用户确认换片时后端保存的一次性上下文：绑定工程、版本、素材、路径与「当时看到的候选文件」。
+/// 用一次即失效；超时 10 分钟失效；重启后自然失效（只在内存）。
+pub struct PendingConfirm {
+    pub project_id: String,
+    pub revision: u64,
+    pub media_id: String,
+    pub path: String,
+    pub confirm: vm_library::reconnect::Confirm,
+    pub created: std::time::Instant,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn reconnect_media_inner(
+    st: &AppState,
+    id: String,
+    expected_revision: u64,
+    media_id: String,
+    new_path: String,
+    force: bool,
+    confirm_token: Option<String>,
+    probe: &dyn Fn(&Path) -> Result<Probe, AppError>,
 ) -> R<ProjectView> {
     {
         let g = st.projects.lock().unwrap();
         let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
         writable(slot, &id)?;
     }
-    let tools = st.tools()?;
-    let pr = vm_media::probe(tools, Path::new(&new_path)).map_err(|e| AppError::new(e.code(), e.to_string()))?;
+    // 探测前后同一个候选：探测期间文件被换 → 不用这次探测结果
+    let before = vm_library::identity::capture(Path::new(&new_path));
+    let pr = probe(Path::new(&new_path))?;
+    let after = vm_library::identity::capture(Path::new(&new_path));
+    if before.is_none() || before != after {
+        return Err(AppError::new(codes::IO, "文件在核对期间发生了变化，未做任何修改，请重试").entity(media_id).retryable());
+    }
+    // 凭据：取出即作废（无论之后成功与否）
+    let confirm = match &confirm_token {
+        Some(tok) => {
+            let pc = st.confirms.lock().unwrap().remove(tok);
+            match pc {
+                Some(pc)
+                    if pc.project_id == id
+                        && pc.revision == expected_revision
+                        && pc.media_id == media_id
+                        && pc.path == new_path
+                        && pc.created.elapsed() < std::time::Duration::from_secs(600) =>
+                {
+                    Some(pc.confirm)
+                }
+                // 过期、跨工程、跨素材、换路径、重放 → 当作没有确认，下面会重新给出差异与新凭据
+                _ => None,
+            }
+        }
+        None => None,
+    };
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+    writable(slot, &id)?;
     let old = slot.session.project().media(&media_id).cloned().ok_or_else(|| invalid("素材不在工程里"))?;
     let mut diffs = Vec::new();
     if pr.video.time_base != old.time_base {
@@ -1191,7 +1239,6 @@ pub fn reconnect_media(
     if (pr.video.width, pr.video.height) != (old.width, old.height) {
         diffs.push("分辨率不同");
     }
-    let _ = &old;
     if !diffs.is_empty() && !force {
         return Err(AppError {
             code: "RECONNECT_MISMATCH".into(),
@@ -1219,35 +1266,64 @@ pub fn reconnect_media(
             AppError::new(codes::INVALID, format!("新文件的时间范围覆盖不了工程里的 {} 个片段，未做任何修改", bad.len())).entity(media_id)
         );
     }
-    // 与素材库对齐：只登记选中的这一个文件（不扫描目录）；库里同路径记录的是另一个文件 → 先让用户确认。
-    // 返回的一定是可播放的素材 ID，不会出现「重连成功但没有 ID」。
+    // 与素材库对齐并在同一保存点里应用工程编辑：编辑失败 → 库写入整体撤销；库写入失败 → 工程不变
+    let edit_err: std::cell::RefCell<Option<AppError>> = std::cell::RefCell::new(None);
     let target = {
         let c = st.db.lock().unwrap();
-        vm_library::reconnect::resolve_target(&c, &new_path, confirm_replace.unwrap_or(false))
+        vm_library::reconnect::resolve_target_with(&c, &new_path, confirm.as_ref(), |t| {
+            if t.ident.is_some() && vm_library::identity::capture(Path::new(&new_path)) != before {
+                return Err(vm_library::reconnect::TargetError::Unreadable("文件在登记过程中发生变化".into()));
+            }
+            let mut mm = m.clone();
+            mm.clip_id = Some(t.clip_id.clone());
+            mm.media_version = Some(t.media_version);
+            mm.ident = t.ident.clone();
+            match slot.session.apply(expected_revision, &Edit::Reconnect { media: mm, ranges: ranges.clone() }) {
+                Ok(_) => Ok(()),
+                Err(e) => {
+                    *edit_err.borrow_mut() = Some(AppError::new(e.code(), e.to_string()));
+                    Err(vm_library::reconnect::TargetError::Db("工程编辑未能应用".into()))
+                }
+            }
+        })
     };
     let t = match target {
         Ok(t) => t,
-        Err(vm_library::reconnect::TargetError::Stale { clip_id, reason }) => {
+        Err(_) if edit_err.borrow().is_some() => return Err(edit_err.into_inner().unwrap()),
+        Err(vm_library::reconnect::TargetError::Stale { clip_id, reason, confirm }) => {
+            let token = format!("rc{:x}{:x}", now_ms(), st.confirms.lock().unwrap().len() as u64 ^ std::process::id() as u64);
+            let token =
+                format!("{token}-{}", vm_library::drafts::sha(format!("{token}{new_path}{}", confirm.candidate.mtime_ms).as_bytes()));
+            st.confirms.lock().unwrap().insert(
+                token.clone(),
+                PendingConfirm {
+                    project_id: id.clone(),
+                    revision: expected_revision,
+                    media_id: media_id.clone(),
+                    path: new_path.clone(),
+                    confirm: (*confirm).clone(),
+                    created: std::time::Instant::now(),
+                },
+            );
             return Err(AppError {
                 code: "RECONNECT_STALE".into(),
                 message: reason,
                 entity_id: Some(media_id),
                 retryable: true,
-                details: json!({ "clip_id": clip_id }),
-            })
+                details: json!({ "clip_id": clip_id, "confirm_token": token, "candidate": confirm.candidate }),
+            });
         }
         Err(vm_library::reconnect::TargetError::Unreadable(e)) => {
             return Err(AppError::new(codes::IO, format!("读不到这个文件（{e}），未做任何修改")).entity(media_id).retryable())
         }
         Err(vm_library::reconnect::TargetError::Db(e)) => return Err(AppError::new(codes::IO, format!("素材库写入失败：{e}")).retryable()),
     };
-    m.clip_id = Some(t.clip_id);
-    m.media_version = Some(t.media_version);
-    m.ident = t.ident;
-    slot.session.apply(expected_revision, &Edit::Reconnect { media: m, ranges }).map_err(|e| AppError::new(e.code(), e.to_string()))?;
+    let _ = (&t, &mut m);
     slot.dirty = true;
-    slot.autosave_error = autosave(&st, slot).err();
-    Ok(view(&st, &id, slot))
+    slot.autosave_error = autosave(st, slot).err();
+    // 库已变化：检索索引在提交成功后刷新
+    st.index_dirty.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(view(st, &id, slot))
 }
 
 // ------------------------------------------------------------------ 模板
@@ -1597,4 +1673,231 @@ pub fn save_bench(st: St, report: Value) -> R<String> {
 #[tauri::command]
 pub fn exit_app(app: tauri::AppHandle) {
     app.exit(0);
+}
+
+// ------------------------------------------------------------------ 命令层实测（第六轮 V1～V3）
+// 不起窗口：直接构造应用状态，调用桌面命令实际执行的同一函数（save_project_inner、open_autosave_inner、
+// reconnect_media_inner）。真实临时目录、真实 SQLite；探测用固定结果代替 ffprobe（核对的是登记与确认）。
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Paths;
+    use std::sync::atomic::{AtomicBool, AtomicU64};
+    use std::sync::{Mutex, RwLock};
+
+    fn state(dir: &Path) -> AppState {
+        let conn = vm_library::db::open(&dir.join("library.db")).unwrap();
+        AppState {
+            db: Mutex::new(conn),
+            index: RwLock::new((0, Arc::new(Vec::new()))),
+            index_dirty: AtomicU64::new(0),
+            media: RwLock::new(Default::default()),
+            media_stats: Mutex::new(Default::default()),
+            projects: Mutex::new(Default::default()),
+            imports: Mutex::new(Default::default()),
+            plans: Mutex::new(Default::default()),
+            queue: vm_jobs::Queue::new(None, None),
+            tools: None,
+            tools_error: None,
+            encoders: Mutex::new(None),
+            paths: Paths {
+                data: dir.join("data"),
+                cache: dir.join("cache"),
+                projects: dir.join("工程"),
+                exports: dir.join("exports"),
+                shots: dir.join("shots"),
+                logs: dir.join("logs"),
+            },
+            thumb_sem: Arc::new((Mutex::new(0), std::sync::Condvar::new())),
+            playing: AtomicBool::new(false),
+            confirms: Mutex::new(Default::default()),
+        }
+    }
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("vmcmd-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    const SAMPLE: &str = include_str!("../../tests/fixtures/valmoments/three-clips.vmproj.json");
+
+    #[test]
+    fn cmd_v1_restored_draft_does_not_overwrite_other_project() {
+        let d = tmp("v1");
+        let a = ProjectV1::from_json(SAMPLE).unwrap();
+        let path = d.join("工程 A.vmproj");
+        // 会话一：保存 A，编辑成 C（自动保存），崩溃
+        let c = {
+            let st = state(&d);
+            st.projects.lock().unwrap().insert(a.id.clone(), ProjectSlot::new(EditSession::new(a.clone()), None, true));
+            save_project_inner(&st, a.id.clone(), Some(path.to_string_lossy().to_string()), None).unwrap();
+            let mut g = st.projects.lock().unwrap();
+            let slot = g.get_mut(&a.id).unwrap();
+            let r = slot.session.revision();
+            slot.session.apply(r, &Edit::Remove { segment_id: "seg-3".into() }).unwrap();
+            slot.dirty = true;
+            autosave(&st, slot).unwrap();
+            slot.session.project().clone()
+        };
+        // 原路径换成另一个工程 B
+        let mut b = a.clone();
+        b.id = "cmd-v1-b".into();
+        std::fs::write(&path, b.to_json_pretty()).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        // 重启：找回草稿 → 冲突，不绑定原路径；保存（按钮/快捷键 = 不带路径）与指定原路径都被拒绝
+        let st = state(&d);
+        let v = open_autosave_inner(&st, a.id.clone()).unwrap();
+        assert!(v.conflict.is_some() && v.path.is_none(), "{:?}", v.conflict);
+        assert_eq!(v.project, c);
+        let e1 = save_project_inner(&st, a.id.clone(), None, Some(v.revision)).unwrap_err();
+        let e2 = save_project_inner(&st, a.id.clone(), Some(path.to_string_lossy().to_string()), None).unwrap_err();
+        assert_eq!((e1.code.as_str(), e2.code.as_str()), ("SAVE_CONFLICT", "SAVE_CONFLICT"));
+        assert_eq!(std::fs::read(&path).unwrap(), before, "B 原字节不变");
+        // 另存为新工程：成功，B 不变
+        let copy = {
+            let g = st.projects.lock().unwrap();
+            vm_library::workspace::save_as_copy(g.get(&a.id).unwrap(), "cmd-v1-copy", "副本")
+        };
+        st.projects.lock().unwrap().insert("cmd-v1-copy".into(), copy);
+        let nv = save_project_inner(&st, "cmd-v1-copy".into(), None, None).unwrap();
+        assert!(!nv.dirty && nv.path.is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        // 同 ID、未被改动的对照：正常保存
+        let d2 = tmp("v1ok");
+        let p2 = d2.join("A.vmproj");
+        {
+            let st = state(&d2);
+            st.projects.lock().unwrap().insert(a.id.clone(), ProjectSlot::new(EditSession::new(a.clone()), None, true));
+            save_project_inner(&st, a.id.clone(), Some(p2.to_string_lossy().to_string()), None).unwrap();
+            let mut g = st.projects.lock().unwrap();
+            let slot = g.get_mut(&a.id).unwrap();
+            let r = slot.session.revision();
+            slot.session.apply(r, &Edit::Remove { segment_id: "seg-3".into() }).unwrap();
+            slot.dirty = true;
+            autosave(&st, slot).unwrap();
+        }
+        let st = state(&d2);
+        let v = open_autosave_inner(&st, a.id.clone()).unwrap();
+        assert!(v.conflict.is_none() && v.path.is_some());
+        let s = save_project_inner(&st, a.id.clone(), None, Some(v.revision)).unwrap();
+        assert!(!s.dirty);
+        assert_eq!(ProjectV1::from_json(&std::fs::read_to_string(&p2).unwrap()).unwrap(), c);
+    }
+
+    fn probe_for(m: &vm_core::project::MediaRef, size: u64) -> Probe {
+        Probe {
+            container: "mov,mp4".into(),
+            duration_sec: None,
+            size,
+            video: vm_media::probe::VideoInfo {
+                index: 0,
+                codec: "h264".into(),
+                profile: "High".into(),
+                width: m.width,
+                height: m.height,
+                sar: m.sar,
+                rotation: 0,
+                time_base: m.time_base,
+                start_pts: m.start_pts,
+                duration_pts: m.duration_pts,
+                avg_fps: m.fps,
+                r_fps: m.fps,
+                pix_fmt: "yuv420p".into(),
+                color_transfer: String::new(),
+                nb_frames: None,
+            },
+            audio: None,
+            audio_offset_sec: None,
+        }
+    }
+
+    fn body(seed: u8) -> Vec<u8> {
+        (0..300_000u32).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)).collect()
+    }
+
+    fn clips_dump(st: &AppState) -> Vec<String> {
+        let c = st.db.lock().unwrap();
+        let mut q = c.prepare("SELECT id, path_key, status, IFNULL(superseded_by,'') FROM clips ORDER BY id").unwrap();
+        let v = q
+            .query_map([], |r| {
+                Ok(format!("{}|{}|{}|{}", r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?))
+            })
+            .unwrap()
+            .flatten()
+            .collect();
+        v
+    }
+
+    #[test]
+    fn cmd_v2_v3_reconnect_token_and_rollback() {
+        let d = tmp("v3");
+        let st = state(&d);
+        let f = d.join("lib").join("a.mp4");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, body(1)).unwrap();
+        let fp = f.to_string_lossy().to_string();
+        // 库里先有 A
+        let old = {
+            let c = st.db.lock().unwrap();
+            vm_library::reconnect::resolve_target(&c, &fp, None).unwrap().clip_id
+        };
+        let mut p = ProjectV1::from_json(SAMPLE).unwrap();
+        p.media.iter_mut().for_each(|m| m.clip_id = None);
+        let m0 = p.media("a").unwrap().clone();
+        let pid = p.id.clone();
+        st.projects.lock().unwrap().insert(pid.clone(), ProjectSlot::new(EditSession::new(p), None, true));
+        let rev = || st.projects.lock().unwrap().get(&pid).unwrap().session.revision();
+        let pr = probe_for(&m0, 300_000);
+        let probe = |_: &Path| Ok(pr.clone());
+        // 路径换成 B：不带凭据 → STALE，给出凭据；库与工程不变
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, body(9)).unwrap();
+        let before = clips_dump(&st);
+        let r0 = rev();
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, None, &probe).unwrap_err();
+        assert_eq!(e.code, "RECONNECT_STALE");
+        let t_b = e.details["confirm_token"].as_str().unwrap().to_string();
+        assert_eq!((clips_dump(&st), rev()), (before.clone(), r0));
+        // 确认 B 期间换成 C：带 B 的凭据 → 再次 STALE（新凭据），库不变；B 的凭据已作废
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, body(33)).unwrap();
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, Some(t_b.clone()), &probe).unwrap_err();
+        assert_eq!(e.code, "RECONNECT_STALE");
+        let t_c = e.details["confirm_token"].as_str().unwrap().to_string();
+        assert_ne!(t_b, t_c);
+        assert_eq!((clips_dump(&st), rev()), (before.clone(), r0));
+        // 跨工程、跨素材使用凭据 → 作废并重新询问
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "b".into(), fp.clone(), false, Some(t_c.clone()), &probe).unwrap_err();
+        assert!(["RECONNECT_STALE", "INVALID", "RECONNECT_MISMATCH"].contains(&e.code.as_str()), "{}", e.code);
+        assert_eq!(clips_dump(&st), before);
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, None, &probe).unwrap_err();
+        let t_c = e.details["confirm_token"].as_str().unwrap().to_string();
+        // 登记失败（数据库触发器）→ 库与工程都不变（同一保存点）
+        st.db
+            .lock()
+            .unwrap()
+            .execute_batch("CREATE TEMP TRIGGER cmd_v2 BEFORE INSERT ON clips BEGIN SELECT RAISE(ABORT, 'cmd_v2'); END;")
+            .unwrap();
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, Some(t_c), &probe).unwrap_err();
+        assert!(e.message.contains("cmd_v2"), "{}", e.message);
+        assert_eq!((clips_dump(&st), rev()), (before.clone(), r0));
+        assert!(st.projects.lock().unwrap().get(&pid).unwrap().session.project().media("a").unwrap().clip_id.is_none());
+        st.db.lock().unwrap().execute_batch("DROP TRIGGER cmd_v2").unwrap();
+        // 合法确认一次成功：原记录让位并指向新记录，工程指向 C 的新记录，一次撤销步骤
+        let e = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, None, &probe).unwrap_err();
+        let tok = e.details["confirm_token"].as_str().unwrap().to_string();
+        let v = reconnect_media_inner(&st, pid.clone(), r0, "a".into(), fp.clone(), false, Some(tok.clone()), &probe).unwrap();
+        assert_eq!(v.revision, r0 + 1);
+        let nid = v.project.media("a").unwrap().clip_id.clone().unwrap();
+        assert_ne!(nid, old);
+        let sup: Option<String> =
+            st.db.lock().unwrap().query_row("SELECT superseded_by FROM clips WHERE id=?1", params![old], |r| r.get(0)).unwrap();
+        assert_eq!(sup.as_deref(), Some(nid.as_str()));
+        // 凭据重放：已用过 → 不再适用（此刻库已一致，不新增记录）
+        let n0 = clips_dump(&st).len();
+        let _ = reconnect_media_inner(&st, pid.clone(), v.revision, "a".into(), fp.clone(), false, Some(tok), &probe);
+        assert_eq!(clips_dump(&st).len(), n0);
+    }
 }

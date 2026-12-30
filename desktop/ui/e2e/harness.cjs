@@ -50,7 +50,7 @@ function mockInit(fmt) {
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
     offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, saved_current: p.saved_current ?? null,
-    can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: !!p.ro, read_only_reason: p.ro ?? null,
+    can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: !!p.ro, read_only_reason: p.ro ?? null, conflict: p.conflict ?? null,
     unverified: p.project.media.filter((m) => !m.clip_id && !m.ident && p.project.timeline.some((x) => x.media_id === m.id)).map((m) => m.id) });
   // 模拟后端的撤销栈：每次成功编辑记录一份快照（与 Rust EditSession 一致：一次编辑 = 一条记录）
   const snap = (p) => JSON.parse(JSON.stringify(p.project));
@@ -97,6 +97,7 @@ function mockInit(fmt) {
         if (M.recovery) { p.recovery = M.recovery; p.dirty = false; p.path = 'D:/工程/测试.vmproj'; }
         if (M.nullClipIdx) M.nullClipIdx.forEach((i) => { media[i].clip_id = null; media[i].media_version = null; });
         // 只读：草稿未能归档（后端统一判定，原因原样显示）
+        if (M.conflict) { p.conflict = M.conflict; p.dirty = true; }
         if (M.readOnly) { p.ro = M.readOnly; p.dirty = false; p.path = 'D:/工程/测试.vmproj'; p.recovery = { key: '', error: '无法把草稿移到安全位置（测试），工程以只读打开以免覆盖它', autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 2 }; }
         if (M.offlineIdx) p.offline = M.offlineIdx.map((i) => media[i].id);
         if (M.changedIdx) p.changed = M.changedIdx.map((i) => media[i].id);
@@ -154,6 +155,11 @@ function mockInit(fmt) {
       }
       if (cmd === 'reconnect_media') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        // V3：后端按脚本依次给出差异与一次性凭据；只有带着最后一次给出的凭据才登记（文件再变 → 新凭据）
+        if (M.staleScript) {
+          if (M.staleScript.length) { const t = M.staleScript.shift(); M.lastIssued = t.token; throw { code: 'RECONNECT_STALE', message: t.msg, details: { clip_id: 'old', confirm_token: t.token } }; }
+          if (args.confirmToken !== M.lastIssued) throw { code: 'RECONNECT_STALE', message: '需要重新确认', details: { clip_id: 'old', confirm_token: 'tz' } };
+        }
         commit(p);
         p.offline = (p.offline ?? []).filter((x) => x !== args.mediaId); p.changed = (p.changed ?? []).filter((x) => x !== args.mediaId);
         const m = p.project.media.find((x) => x.id === args.mediaId); m.path = args.newPath;
@@ -166,6 +172,7 @@ function mockInit(fmt) {
       if (cmd === 'save_project') {
         const p = projects[args.id];
         if (p.ro) throw { code: 'READ_ONLY', message: p.ro };
+        if (p.conflict) throw { code: 'SAVE_CONFLICT', message: p.conflict };
         if (M.saveFail) throw M.saveFail;
         if (args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '保存期间又有修改' };
         p.dirty = false; p.path = 'D:/工程/测试.vmproj'; return view(p);

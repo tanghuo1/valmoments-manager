@@ -94,9 +94,32 @@ impl DraftStore {
         let p = self.session_path(project_id);
         let Some(owned) = owned_sha else { return false };
         match std::fs::read(&p) {
-            Ok(b) if sha(&b) == owned => std::fs::remove_file(&p).is_ok(),
+            Ok(b) if sha(&b) == owned => {
+                let ok = std::fs::remove_file(&p).is_ok();
+                if ok {
+                    let _ = std::fs::remove_file(self.base_path(project_id));
+                }
+                ok
+            }
             _ => false,
         }
+    }
+
+    fn base_path(&self, project_id: &str) -> PathBuf {
+        self.root.join(format!("{project_id}.base.json"))
+    }
+
+    /// 记录会话草稿（摘要 `draft_sha`）基于哪一个磁盘文件（规范路径与内容摘要）。没有基准时写空。
+    pub fn write_session_base(&self, project_id: &str, draft_sha: &str, base: Option<(&Path, &str)>) {
+        let v =
+            serde_json::json!({"draft_sha": draft_sha, "path": base.map(|b| b.0.to_string_lossy().to_string()), "sha": base.map(|b| b.1)});
+        let _ = write_atomic(&self.base_path(project_id), v.to_string().as_bytes());
+    }
+
+    /// (草稿摘要, 基准路径, 基准摘要)；没有记录或记录无基准时为 None
+    pub fn read_session_base(&self, project_id: &str) -> Option<(String, String, String)> {
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(self.base_path(project_id)).ok()?).ok()?;
+        Some((v["draft_sha"].as_str()?.to_string(), v["path"].as_str()?.to_string(), v["sha"].as_str()?.to_string()))
     }
 
     /// 读会话草稿（若存在且有效）。

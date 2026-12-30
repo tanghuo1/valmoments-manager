@@ -677,6 +677,46 @@ async function u3(browser, fmt) {
   await page.close();
 }
 
+
+// ---------------- V1：恢复的草稿对不上原文件 → 保存禁用、Ctrl+S 不发保存，显示原因与「另存为新工程」
+async function v1(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => { window.__mock.conflict = '原路径上的文件已是另一个工程（v1-b）。为免覆盖，草稿不会保存回原位置；可以另存为新工程，草稿仍保留'; });
+  await openProject(page, [0, 1]);
+  await page.evaluate(() => (window.__trace.length = 0));
+  const saveBtn = page.getByRole('button', { name: '保存', exact: true }).first();
+  const st = { saveDisabled: await saveBtn.isDisabled(), banner: await page.locator('[data-testid="conflict"]').innerText().catch(() => '') };
+  await page.keyboard.press('Control+s'); await sleep(300);
+  st.saves = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'save_project').length);
+  st.toast = await page.locator('.toasts').innerText().catch(() => '');
+  // 冲突时仍可继续编辑（自动保存的草稿保留），导出不受影响
+  st.exportEnabled = await page.getByRole('button', { name: '导出', exact: true }).last().isEnabled();
+  add('V1.conflict_blocks_overwrite', st.saveDisabled && /另一个工程/.test(st.banner) && /另存为新工程/.test(st.banner) && st.saves === 0 && /另一个工程/.test(st.toast) && st.exportEnabled,
+    '草稿对不上原路径上的文件：保存按钮禁用、Ctrl+S 不发保存，提示原因并提供另存为新工程；导出仍可用', st);
+  await page.close();
+}
+
+// ---------------- V3：确认只对当时展示的候选文件有效：前端只回传后端给出的凭据，文件再变就再确认
+async function v3(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => {
+    window.__mock.nullClipIdx = [1];
+    window.__mock.staleScript = [{ token: 't1', msg: '素材库里「B」记录的是另一个文件' }, { token: 't2', msg: '「C」在确认之后又变了' }];
+  });
+  await openProject(page, [0, 1]);
+  await page.evaluate(() => (window.__trace.length = 0));
+  await page.getByRole('button', { name: '确认来源' }).first().click(); await sleep(400);
+  const st = { dlg1: await page.getByText('记录的是另一个文件').count() };
+  await page.getByRole('button', { name: '使用磁盘上的文件' }).click(); await sleep(400);
+  st.dlg2 = await page.getByText('在确认之后又变了').count();
+  await page.getByRole('button', { name: '使用磁盘上的文件' }).click(); await sleep(500);
+  st.calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'reconnect_media').map((t) => ({ token: t.args.confirmToken ?? null, bare: 'confirmReplace' in t.args })));
+  st.listAfter = await page.getByText('来源还没核对').count();
+  add('V3.confirm_token_bound_to_candidate', st.dlg1 >= 1 && st.dlg2 >= 1 && st.calls.length === 3 && st.calls[0].token === null && st.calls[1].token === 't1' && st.calls[2].token === 't2' && st.calls.every((c) => !c.bare) && st.listAfter === 0,
+    '确认换片只回传后端给出的一次性凭据；文件在确认后又变 → 后端给出新差异，再确认一次才登记；不发裸 true', st);
+  await page.close();
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -688,7 +728,7 @@ async function u3(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3], ['v1', v1], ['v3', v3]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

@@ -309,3 +309,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+/// 在保存点里执行 `f`：成功 RELEASE，失败 ROLLBACK TO + RELEASE（可嵌在外层事务或保存点里）。
+/// 用于需要整体成功或整体撤销的多条写入（换片让位 + 登记新行 + 回填关联 + 缓存作废）。
+pub fn with_savepoint<T, E: From<rusqlite::Error>>(c: &Connection, name: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    c.execute_batch(&format!("SAVEPOINT {name}"))?;
+    match f() {
+        Ok(v) => {
+            c.execute_batch(&format!("RELEASE {name}"))?;
+            Ok(v)
+        }
+        Err(e) => {
+            let _ = c.execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}"));
+            Err(e)
+        }
+    }
+}

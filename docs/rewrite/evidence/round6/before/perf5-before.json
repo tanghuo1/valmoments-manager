@@ -1,0 +1,60 @@
+[
+ {
+  "case": "normal",
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "50",
+    "judgement": "诊断达标"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "one_frame_only",
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "50",
+    "judgement": "诊断达标"
+   }
+  ],
+  "ok": false
+ },
+ {
+  "case": "one_query_only",
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "50",
+    "judgement": "检索层达标"
+   }
+  ],
+  "ok": false
+ },
+ {
+  "case": "one_memory_point",
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "私有工作集峰值",
+    "received": "3",
+    "judgement": "达标"
+   },
+   {
+    "metric": "恢复后私有工作集均值",
+    "received": "3",
+    "judgement": "达标"
+   },
+   {
+    "metric": "恢复后 CPU 均值",
+    "received": "3",
+    "judgement": "达标"
+   }
+  ],
+  "ok": false
+ }
+]
