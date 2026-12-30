@@ -234,6 +234,8 @@ pub struct Restored {
     pub saved_current: Option<Pending>,
     /// 新会话草稿的摘要（由本会话接管）
     pub session_sha: String,
+    /// 写入前从磁盘移走保全的会话草稿（不是本会话写的、尚未归档的那份）
+    pub protected_disk: Option<Pending>,
 }
 
 impl DraftStore {
@@ -297,40 +299,84 @@ impl DraftStore {
         expected_revision: u64,
         protect: bool,
         key: &str,
+        owned_sha: Option<&str>,
     ) -> Result<Restored, RestoreError> {
         if current.revision() != expected_revision {
             return Err(RestoreError::Stale);
         }
+        let id = current.project().id.clone();
         let meta = self.find_pending(key).ok_or_else(|| RestoreError::Io("找不到这份草稿（可能已经恢复或放弃）".into()))?;
-        if meta.project_id != current.project().id {
+        if meta.project_id != id {
             return Err(RestoreError::Io("这份草稿属于另一个工程".into()));
         }
         let b = self.load_pending(key).map_err(RestoreError::Io)?;
-        let saved_current = if protect {
+        // 1) 磁盘上的会话草稿：不是本会话写的、和内存与 B 都不同、也还没有同内容的待恢复副本 → 先原样移走保全
+        let need_disk = match self.probe_session(&id) {
+            DraftProbe::None => false,
+            DraftProbe::Readable { project, sha: h, .. } => {
+                owned_sha != Some(h.as_str()) && &project != current.project() && project != b && !self.has_pending_sha(&id, &h)
+            }
+            DraftProbe::Unreadable { .. } => {
+                return Err(RestoreError::Io("磁盘上的草稿读不了，未恢复（避免覆盖它）".into()));
+            }
+            DraftProbe::Corrupt { sha: h, .. } | DraftProbe::Newer { sha: h, .. } => !self.has_pending_sha(&id, &h),
+        };
+        let protected_disk = if need_disk {
             Some(
-                self.archive_project(current.project(), "before-restore")
-                    .map_err(|e| RestoreError::Io(format!("无法先保存当前编辑（{e}），未恢复")))?,
+                self.archive_session(&id, "disk-before-restore")
+                    .map_err(|e| RestoreError::Io(format!("无法先保全磁盘上的草稿（{e}），未恢复")))?
+                    .ok_or_else(|| RestoreError::Io("磁盘草稿在保全时消失，未恢复".into()))?,
             )
         } else {
             None
         };
-        if self.fail_session_write {
+        // 2) 内存里的当前编辑：有未保存内容或撤销记录 → 另存（同内容已有副本则不重复）
+        let mem_sha = sha(current.project().to_json_pretty().as_bytes());
+        let saved_current = if protect && !self.has_pending_sha(&id, &mem_sha) {
+            match self.archive_project(current.project(), "before-restore") {
+                Ok(p) => Some(p),
+                Err(e) => {
+                    if let Some(d) = &protected_disk {
+                        self.unarchive(d);
+                    }
+                    return Err(RestoreError::Io(format!("无法先保存当前编辑（{e}），未恢复")));
+                }
+            }
+        } else {
+            None
+        };
+        // 3) 写入 B；失败 → 撤回 1、2，文件与内存保持原样
+        let rollback = |reason: String| {
             if let Some(c) = &saved_current {
                 self.remove_pending(&c.key);
             }
-            return Err(RestoreError::Io("写入草稿失败（测试注入），当前编辑保持不变".into()));
+            if let Some(d) = &protected_disk {
+                self.unarchive(d);
+            }
+            RestoreError::Io(reason)
+        };
+        if self.fail_session_write {
+            return Err(rollback("写入草稿失败（测试注入），当前编辑保持不变".into()));
         }
         let session_sha = match self.write_session(&b) {
             Ok(h) => h,
-            Err(e) => {
-                if let Some(c) = &saved_current {
-                    self.remove_pending(&c.key);
-                }
-                return Err(RestoreError::Io(format!("写入草稿失败（{e}），当前编辑保持不变")));
-            }
+            Err(e) => return Err(rollback(format!("写入草稿失败（{e}），当前编辑保持不变"))),
         };
         self.remove_pending(key);
-        Ok(Restored { project: b, saved_current, session_sha })
+        Ok(Restored { project: b, saved_current, session_sha, protected_disk })
+    }
+
+    /// 同一工程是否已有内容相同的待恢复副本（按内容去重，不看时间）
+    pub fn has_pending_sha(&self, project_id: &str, h: &str) -> bool {
+        self.list_pending().iter().any(|p| p.project_id == project_id && p.sha256 == h)
+    }
+
+    /// 把刚归档的会话草稿放回原处（恢复失败时回滚）
+    fn unarchive(&self, p: &Pending) {
+        let dst = self.session_path(&p.project_id);
+        if !dst.exists() && std::fs::rename(&p.path, &dst).is_ok() {
+            let _ = std::fs::remove_file(self.pending_dir().join(format!("{}.json", p.key)));
+        }
     }
 }
 
@@ -477,10 +523,10 @@ mod tests {
         let c_sha = store.write_session(c.project()).unwrap();
         // 版本号不对（界面看到的是旧版本）→ 拒绝且不写任何文件
         let before = files(&d);
-        assert_eq!(store.restore_pending(&c, c.revision() - 1, true, &pb.key).unwrap_err(), RestoreError::Stale);
+        assert_eq!(store.restore_pending(&c, c.revision() - 1, true, &pb.key, None).unwrap_err(), RestoreError::Stale);
         assert_eq!(files(&d), before);
         // 恢复 B：先把 C 另存为独立待处理副本，再写 B
-        let r = store.restore_pending(&c, c.revision(), true, &pb.key).unwrap();
+        let r = store.restore_pending(&c, c.revision(), true, &pb.key, None).unwrap();
         assert_eq!(r.project, b);
         let saved_c = r.saved_current.clone().expect("C 必须先另存");
         assert_eq!(saved_c.source, "before-restore");
@@ -498,11 +544,11 @@ mod tests {
         assert_ne!(c_sha, r.session_sha);
         // 两次连点：第二次找不到 B，不改任何文件
         let before = files(&d);
-        assert!(store.restore_pending(&c, c.revision(), true, &pb.key).is_err());
+        assert!(store.restore_pending(&c, c.revision(), true, &pb.key, None).is_err());
         assert_eq!(files(&d), before);
         // 反向选择：再从 C 的副本恢复回 C（当前是 B 的新会话，无撤销记录 → 不需另存）
         let sess_b = EditSession::new(b.clone());
-        let back = store.restore_pending(&sess_b, sess_b.revision(), false, &saved_c.key).unwrap();
+        let back = store.restore_pending(&sess_b, sess_b.revision(), false, &saved_c.key, None).unwrap();
         assert_eq!(back.project, *c.project());
         assert!(back.saved_current.is_none());
         let _ = &mut c;
@@ -524,7 +570,7 @@ mod tests {
         assert_eq!(s2.list_pending().len(), 2);
         // 选 B（当前是刚打开的 A，无修改）
         let sa = EditSession::new(a.clone());
-        let r = s2.restore_pending(&sa, 1, false, &pb.key).unwrap();
+        let r = s2.restore_pending(&sa, 1, false, &pb.key, None).unwrap();
         assert_eq!(r.project, b);
         // C 仍在恢复列表且一致
         assert_eq!(s2.load_pending(&pc.key).unwrap(), *c.project());
@@ -572,12 +618,12 @@ mod tests {
         let before = files(&d);
         // 另存当前失败 → 不恢复，文件不变
         store.fail_archive = true;
-        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key), Err(RestoreError::Io(_))));
+        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key, None), Err(RestoreError::Io(_))));
         assert_eq!(files(&d), before);
         // 写会话草稿失败（磁盘满等）→ 刚另存的 C 副本撤回，B 仍在，会话草稿仍是 C
         store.fail_archive = false;
         store.fail_session_write = true;
-        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key), Err(RestoreError::Io(_))));
+        assert!(matches!(store.restore_pending(&c, c.revision(), true, &pb.key, None), Err(RestoreError::Io(_))));
         assert_eq!(files(&d), before);
         assert_eq!(store.load_pending(&pb.key).unwrap(), b);
         match store.probe_session(&a.id) {

@@ -102,6 +102,21 @@ pub fn check_all(guards: &[Guard]) -> Result<(), (String, Mismatch)> {
     Ok(())
 }
 
+/// 时间线实际用到的每份素材的可信来源：工程引用里记录的身份（便携工程），或素材库记录。
+/// 两者都没有 → 列入待核对（返回第二项），不拿此刻磁盘上的同名文件当作原件。
+pub fn trusted_guards(p: &vm_core::ProjectV1, c: &Connection) -> (Vec<Guard>, Vec<String>) {
+    let used = p.used_media_ids();
+    let mut ok = Vec::new();
+    let mut unverified = Vec::new();
+    for m in p.media.iter().filter(|m| used.contains(&m.id)) {
+        match m.ident.clone().or_else(|| m.clip_id.as_deref().and_then(|cid| from_db(c, cid))) {
+            Some(ident) => ok.push(Guard { media_id: m.id.clone(), path: m.path.clone(), ident }),
+            None => unverified.push(m.id.clone()),
+        }
+    }
+    (ok, unverified)
+}
+
 /// 导出期间固定来源：Windows 上以「只允许别人读」的共享方式打开，替换、改写、删除都会失败；
 /// 其他平台无法强制，只靠前后核对。返回的句柄在导出结束后释放。
 pub struct Pin(#[allow(dead_code)] Vec<std::fs::File>);
@@ -293,5 +308,113 @@ mod tests {
             assert!(ok(&e), "{name}: {e:?}");
             assert!(e.message().contains("不能直接重试"), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod u3_tests {
+    use super::*;
+    use vm_core::ProjectV1;
+    const SAMPLE: &str = include_str!("../../../tests/fixtures/valmoments/three-clips.vmproj.json");
+
+    fn bytes(tag: u8, n: usize) -> Vec<u8> {
+        (0..n).map(|i| (i as u8).wrapping_mul(31).wrapping_add(tag)).collect()
+    }
+    /// 同路径、同大小（同编码参数）、内容不同（画面条码不同）的 A 与 B
+    fn write_a(p: &Path) {
+        std::fs::write(p, bytes(0xA0, 300_000)).unwrap();
+    }
+    fn write_b(p: &Path) {
+        std::fs::write(p, bytes(0xB0, 300_000)).unwrap();
+    }
+    fn one_media(path: &Path) -> ProjectV1 {
+        let mut p = ProjectV1::from_json(SAMPLE).unwrap();
+        let mid = p.timeline[0].media_id.clone();
+        p.timeline.retain(|s| s.media_id == mid);
+        for m in p.media.iter_mut() {
+            m.path = path.to_string_lossy().to_string();
+            m.clip_id = None;
+            m.ident = None;
+        }
+        p
+    }
+    fn env(tag: &str) -> (std::path::PathBuf, Connection) {
+        let d = std::env::temp_dir().join(format!("vmu3-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("lib")).unwrap();
+        let c = crate::db::open(&d.join("t.sqlite")).unwrap();
+        (d, c)
+    }
+    fn plan_ok(p: &ProjectV1, c: &Connection) -> Result<(), String> {
+        let (g, un) = trusted_guards(p, c);
+        if !un.is_empty() {
+            return Err(format!("待核对 {un:?}"));
+        }
+        check_all(&g).map_err(|(m, e)| format!("{m}: {e:?}"))
+    }
+
+    #[test]
+    fn u3_six_source_groups() {
+        // 1 库内正常
+        let (d, c) = env("lib");
+        let f = d.join("lib").join("a.mp4");
+        write_a(&f);
+        let src = crate::scan::add_source(&c, &d.join("lib").to_string_lossy(), "game", "user").unwrap();
+        crate::scan::scan_source(&c, &src, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        let cid: String = c.query_row("SELECT id FROM clips", [], |r| r.get(0)).unwrap();
+        let mut p = one_media(&f);
+        p.media.iter_mut().for_each(|m| m.clip_id = Some(cid.clone()));
+        assert!(plan_ok(&p, &c).is_ok(), "库内正常");
+        // 4 同名未扫描换片：库记录是 A，磁盘已是 B → 拒绝
+        write_b(&f);
+        assert!(plan_ok(&p, &c).unwrap_err().contains("Replaced"), "同名换片");
+
+        // 2 库外正确登记（用户选中文件 → 只登记这一份）
+        let (d, c) = env("outside");
+        let f = d.join("out.mp4");
+        write_a(&f);
+        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), false).unwrap();
+        let mut p = one_media(&f);
+        p.media.iter_mut().for_each(|m| {
+            m.clip_id = Some(t.clip_id.clone());
+            m.ident = t.ident.clone();
+        });
+        assert!(plan_ok(&p, &c).is_ok(), "库外登记后可导出");
+
+        // 3 空 ID：没有身份也没有库记录 → 待核对，不生成计划
+        let (d, c) = env("noid");
+        let f = d.join("b.mp4");
+        write_b(&f);
+        let p = one_media(&f);
+        let (g, un) = trusted_guards(&p, &c);
+        assert!(g.is_empty() && un.len() == 1, "空 ID 列入待核对");
+
+        // 5 空库迁移的旧工程：引用 clip_id 在库里不存在、没有身份；磁盘上是 B → 待核对（修前会把 B 当原件）
+        let (d, c) = env("legacy");
+        let f = d.join("old.mp4");
+        write_b(&f);
+        let mut p = one_media(&f);
+        p.media.iter_mut().for_each(|m| m.clip_id = Some("clip-from-old-library".into()));
+        assert!(plan_ok(&p, &c).unwrap_err().contains("待核对"));
+        // 用户明确确认真实源（登记所选文件）→ 身份持久化后可以规划
+        let t = crate::reconnect::resolve_target(&c, &f.to_string_lossy(), false).unwrap();
+        p.media.iter_mut().for_each(|m| {
+            m.clip_id = Some(t.clip_id.clone());
+            m.ident = t.ident.clone();
+        });
+        assert!(plan_ok(&p, &c).is_ok());
+        let back = ProjectV1::from_json(&p.to_json_pretty()).unwrap();
+        assert!(plan_ok(&back, &c).is_ok(), "保存重开后身份仍在");
+
+        // 6 旧引用带有效身份（便携工程，库里没有）：兼容，文件一致可导出；换片后拒绝
+        let (d, c) = env("portable");
+        let f = d.join("p.mp4");
+        write_a(&f);
+        let mut p = one_media(&f);
+        let id = capture(&f).unwrap();
+        p.media.iter_mut().for_each(|m| m.ident = Some(id.clone()));
+        assert!(plan_ok(&p, &c).is_ok(), "便携工程来源可验证");
+        write_b(&f);
+        assert!(plan_ok(&p, &c).is_err());
     }
 }

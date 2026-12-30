@@ -92,8 +92,14 @@
     });
   });
 
+  /** 只读（草稿未能移到安全位置）：一切原位写入都由后端拒绝；界面同样禁用并显示同一原因 */
+  const ro = $derived(!!pv?.read_only);
+  const roMsg = $derived(pv?.read_only_reason ?? '工程只读：磁盘上的草稿没能移到安全位置，原位保存会覆盖它。可以重试归档，或另存为新工程');
+  /** 时间线用到、来源未核对的素材 */
+  const unverified = $derived(pv ? (pv.unverified ?? []).concat(pv.project.media.filter((m) => !m.clip_id && !m.ident && pv!.project.timeline.some((s) => s.media_id === m.id)).map((m) => m.id)).filter((x, i, a) => a.indexOf(x) === i) : []);
+  function blockedByRo(): boolean { if (ro) { app.toast(roMsg, 'error'); return true; } return false; }
   async function edit(e: Record<string, unknown>) {
-    if (!pv) return;
+    if (!pv || blockedByRo()) return;
     busy = true;
     try {
       app.project = await api.applyEdit(pv.id, pv.revision, e);
@@ -104,11 +110,11 @@
       busy = false;
     }
   }
-  async function undo() { if (pv?.can_undo) app.project = await api.undo(pv.id, pv.revision).catch((e) => (app.toast(hint(e), 'error'), pv)); }
-  async function redo() { if (pv?.can_redo) app.project = await api.redo(pv.id, pv.revision).catch((e) => (app.toast(hint(e), 'error'), pv)); }
+  async function undo() { if (blockedByRo()) return; if (pv?.can_undo) app.project = await api.undo(pv.id, pv.revision).catch((e) => (app.toast(hint(e), 'error'), pv)); }
+  async function redo() { if (blockedByRo()) return; if (pv?.can_redo) app.project = await api.redo(pv.id, pv.revision).catch((e) => (app.toast(hint(e), 'error'), pv)); }
 
   async function save() {
-    if (!pv) return;
+    if (!pv || blockedByRo()) return;
     const rev = pv.revision;
     try {
       app.project = await api.saveProject(pv.id, undefined, rev);
@@ -131,7 +137,7 @@
     const v = await api.openProject(f).catch((e) => (app.toast(hint(e), 'error'), null));
     if (v) { app.project = v; selectedId = null; shownId = null; selGen++; player?.suspend(); }
   }
-  async function recovery(action: 'restore' | 'discard' | 'later') {
+  async function recovery(action: 'restore' | 'discard' | 'later' | 'retry_archive') {
     if (!pv) return;
     if (action === 'discard' && !(await app.confirm({ title: '保留原版', body: '将删除这份较新的草稿，工程文件保持不变。此操作不能撤销。', ok: '删除草稿' }))) return;
     // 当前有未保存内容或撤销记录：恢复前先确认；后端会先把当前编辑另存为一份待恢复的草稿，再恢复（只打开列表或取消都不写文件）
@@ -141,6 +147,7 @@
     if (v) {
       app.project = v;
       if (action === 'restore' && v.saved_current) app.toast('已恢复草稿；恢复前的编辑已另存在「待恢复的草稿」里');
+      else if (action === 'retry_archive') app.toast(v.read_only ? roMsg : '草稿已移到安全位置，可以继续编辑', v.read_only ? 'error' : 'ok');
     }
     void loadPending();
   }
@@ -310,7 +317,7 @@
   /** 重连：只登记选中的这一个文件（不扫描它所在的目录）。素材库里同路径记录的是另一个文件 → 先确认再用磁盘上的文件。
    *  后端没返回可播放的素材 ID 时不算成功：不提示成功，按钮保留，可以再试或重新选择。 */
   async function reconnect(mediaId: string, knownPath?: string) {
-    if (!pv) return;
+    if (!pv || blockedByRo()) return;
     const f = knownPath ?? (await openDialog({ title: '重新连接素材', filters: [{ name: '视频', extensions: ['mp4', 'mov', 'mkv'] }] }));
     if (typeof f !== 'string') return;
     let force = false, replace = false;
@@ -402,14 +409,17 @@
       <div class="row spread">
         <h2 class="ellipsis">{proj.name ?? '集锦'}{pv.dirty ? ' *' : ''}</h2>
         <div class="row">
-          <button class="quiet" aria-label="撤销（Ctrl+Z）" title="撤销（Ctrl+Z）" disabled={!pv.can_undo} onclick={undo}><Icon name="undo" /></button>
-          <button class="quiet" aria-label="重做（Ctrl+Y）" title="重做（Ctrl+Y）" disabled={!pv.can_redo} onclick={redo}><Icon name="redo" /></button>
-          <button onclick={save}><Icon name="save" />保存</button>
+          <button class="quiet" aria-label="撤销（Ctrl+Z）" title="撤销（Ctrl+Z）" disabled={!pv.can_undo || ro} onclick={undo}><Icon name="undo" /></button>
+          <button class="quiet" aria-label="重做（Ctrl+Y）" title="重做（Ctrl+Y）" disabled={!pv.can_redo || ro} onclick={redo}><Icon name="redo" /></button>
+          <button disabled={ro} title={ro ? roMsg : '保存（Ctrl+S）'} onclick={save}><Icon name="save" />保存</button>
           <button onclick={saveAs}>另存为</button>
-          <button class="primary" disabled={!!pv.plan_error || pv.offline.length > 0 || pv.changed.length > 0} title={pv.offline.length || pv.changed.length ? '有离线或已被替换的素材，先重新连接' : pv.plan_error ?? ''} onclick={() => onexport({ project_id: pv.id })}><Icon name="out" />导出</button>
+          <button class="primary" disabled={!!pv.plan_error || pv.offline.length > 0 || pv.changed.length > 0 || unverified.length > 0} title={pv.offline.length || pv.changed.length ? '有离线或已被替换的素材，先重新连接' : unverified.length ? '有素材来源还没核对，先确认来源' : pv.plan_error ?? ''} onclick={() => onexport({ project_id: pv.id })}><Icon name="out" />导出</button>
         </div>
       </div>
-      {#if pv.recovery}
+      {#if ro}
+        <div class="err small row wrap" role="alert">{roMsg}<button onclick={() => recovery('retry_archive')}>重试归档</button><button onclick={saveAs}>另存为新工程</button></div>
+      {/if}
+      {#if pv.recovery && !ro}
         {#if pv.recovery.error}
           <div class="err small row wrap">{pv.recovery.error}<button class="quiet" onclick={() => recovery('later')}>知道了</button></div>
         {:else}
@@ -428,6 +438,14 @@
       {#if pv.plan_error}<div class="err small">{pv.plan_error}</div>{/if}
       {#if pv.offline.length}<div class="warn small">有 {pv.offline.length} 段素材离线，位置和时长已保留，重新连接后才能导出。</div>{/if}
       {#if pv.changed.length}<div class="warn small">有 {pv.changed.length} 段素材在库里已被替换或内容已更新，重新连接核对后才能导出。</div>{/if}
+      {#if unverified.length}
+        <div class="warn small col">有 {unverified.length} 份素材的来源还没核对，确认是原来那份文件后才能导出：
+          {#each unverified as mid (mid)}
+            {const um = $derived(pv.project.media.find((x) => x.id === mid))}
+            {#if um}<div class="row"><span class="grow ellipsis" title={um.path}>{um.path.split(/[\\/]/).pop()}</span><button disabled={ro} onclick={() => reconnect(um.id, um.path)}>确认来源</button><button disabled={ro} onclick={() => reconnect(um.id)}>重新选择…</button></div>{/if}
+          {/each}
+        </div>
+      {/if}
     </section>
     <section class="props panel col" aria-label="属性">
       <h3>片段属性</h3>
@@ -436,23 +454,23 @@
         <div class="dim small ellipsis" title={m.path}>{m.path.split(/[\\/]/).pop()}</div>
         <div class="mono">{fmtTime(ptsToSec(selSeg.in_pts, m.time_base, m.start_pts), true)} – {fmtTime(ptsToSec(selSeg.out_pts, m.time_base, m.start_pts), true)}（{segSec(selSeg).toFixed(2)} 秒）</div>
         <div class="row wrap">
-          <button disabled={selSeg.locked || !inSync} onclick={() => markIO('in')}>I 设首帧</button>
-          <button disabled={selSeg.locked || !inSync} onclick={() => markIO('out')}>O 设末帧</button>
+          <button disabled={selSeg.locked || !inSync || ro} onclick={() => markIO('in')}>I 设首帧</button>
+          <button disabled={selSeg.locked || !inSync || ro} onclick={() => markIO('out')}>O 设末帧</button>
         </div>
         {#if selBlocked}<p class="warn small">{selBlocked}：位置和时长已保留，重新连接后才能预览、调整和导出。</p>
         {:else if !inSync}<p class="dim small">正在把画面切到这一段…</p>{/if}
         <label class="col">画幅
-          <select disabled={selSeg.locked} value={selSeg.fit} onchange={(e) => edit({ op: 'set_fit', segment_id: selSeg!.id, fit: (e.target as HTMLSelectElement).value })}>
+          <select disabled={selSeg.locked || ro} value={selSeg.fit} onchange={(e) => edit({ op: 'set_fit', segment_id: selSeg!.id, fit: (e.target as HTMLSelectElement).value })}>
             <option value="stretch">游戏拉伸（填满）</option><option value="contain">等比（补黑边）</option><option value="cover">等比裁切</option>
           </select>
         </label>
         <div class="row wrap">
-          <button onclick={() => edit({ op: 'set_locked', segment_id: selSeg!.id, locked: !selSeg!.locked })}><Icon name={selSeg.locked ? 'unlock' : 'lock'} />{selSeg.locked ? '解锁' : '锁定'}</button>
-          <button disabled={selSeg.locked || !inSync} onclick={split}><Icon name="split" />在播放头拆分</button>
-          <button disabled={selSeg.locked || busy} onclick={replaceWithPreview}>替换为预览片段</button>
-          <button disabled={selSeg.locked} onclick={removeSelected}><Icon name="trash" />从时间线移除</button>
-          {#if pv.offline.includes(m.id) || pv.changed.includes(m.id)}<button class="primary" onclick={() => reconnect(m.id)}>重新连接…</button>
-          {:else if !m.clip_id}<button class="primary" onclick={() => reconnect(m.id, m.path)}>登记并重连</button><button onclick={() => reconnect(m.id)}>重新选择…</button>{/if}
+          <button disabled={ro} onclick={() => edit({ op: 'set_locked', segment_id: selSeg!.id, locked: !selSeg!.locked })}><Icon name={selSeg.locked ? 'unlock' : 'lock'} />{selSeg.locked ? '解锁' : '锁定'}</button>
+          <button disabled={selSeg.locked || !inSync || ro} onclick={split}><Icon name="split" />在播放头拆分</button>
+          <button disabled={selSeg.locked || busy || ro} onclick={replaceWithPreview}>替换为预览片段</button>
+          <button disabled={selSeg.locked || ro} onclick={removeSelected}><Icon name="trash" />从时间线移除</button>
+          {#if pv.offline.includes(m.id) || pv.changed.includes(m.id)}<button class="primary" disabled={ro} onclick={() => reconnect(m.id)}>重新连接…</button>
+          {:else if !m.clip_id}<button class="primary" disabled={ro} onclick={() => reconnect(m.id, m.path)}>登记并重连</button><button disabled={ro} onclick={() => reconnect(m.id)}>重新选择…</button>{/if}
         </div>
         <p class="dim small">从时间线移除只影响这份工程，不删除本地文件。</p>
       {:else}

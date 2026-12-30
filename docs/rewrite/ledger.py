@@ -98,39 +98,147 @@ def bad_files(root, mignored):
     return out
 
 
-# 每个用例的必需附件（相对其 summary.json 所在目录，按文件名在该目录树下查找）。
-# 默认：用例自己的 evidence 字段是一个文件名（.json/.log/.txt）时即为必需附件；另按用例前缀补充。
+# 每个用例的必需附件：相对其 summary.json 所在目录的**精确路径**（不按文件名在子目录或兄弟目录里查找）。
+# 默认：用例自己的 evidence 字段是 .json/.log/.txt 时即为必需附件（verify.ps1 写入相对运行目录的路径）；
+# 另按用例前缀补充。合法的嵌套路径在这里显式列出。
 EXTRA_DEPS = [
     ('PLAY-01.diag', ['play01-diag.json']),
     ('PERF-02.', ['perf02-memory.json']),
     ('PERF-03.ci', ['perf02-memory.json']),
-    ('E2E.', ['e2e-results.json']),
-    ('T1.', ['core.test.log']),
 ]
+# 旧版 verify.ps1 只写文件名、而文件实际在子目录里的：显式映射（不做模糊查找）
+LEGACY_NESTED = {('E2E.', 'e2e-results.json'): 'e2e/e2e-results.json'}
 PROBLEM_REASONS = ('清单列出但文件缺失', '校验值与清单不符', '清单内重复列出', '路径越出清单目录')
+
+
+def _safe_rel(rel):
+    rel = rel.replace('\\', '/').strip()
+    n = os.path.normpath(rel)
+    if os.path.isabs(rel) or n.startswith('..') or n == '.':
+        return None
+    return n
 
 
 def case_deps(c):
     deps = []
     e = (c.get('evidence') or '').strip()
     if e and os.path.splitext(e)[1].lower() in ('.json', '.log', '.txt'):
-        deps.append(os.path.basename(e))
+        for (pre, name), nested in LEGACY_NESTED.items():
+            if c['id'].startswith(pre) and e == name:
+                e = nested
+        deps.append((e, True))
     for pre, extra in EXTRA_DEPS:
         if c['id'].startswith(pre):
-            deps += [x for x in extra if x not in deps]
+            deps += [(x, False) for x in extra if x not in [d for d, _ in deps]]
     return deps
 
 
-def dep_status(run_dir, name, verified, bad):
-    """必需附件状态：ok / missing（清单列出但缺失）/ mismatch（校验失败）/ unlisted（不在已验证清单）"""
-    hits = [p for p in verified if os.path.dirname(p).startswith(run_dir) and os.path.basename(p) == name]
-    badhits = [(p, why) for p, why in bad.items() if os.path.dirname(p).startswith(run_dir) and os.path.basename(p) == name]
-    if badhits:
-        p, why = badhits[0]
-        return 'missing' if '缺失' in why else 'mismatch', p
-    if hits:
-        return 'ok', hits[0]
-    return 'unlisted', os.path.join(run_dir, name)
+def raw_id(cid, dep):
+    """附件里对应这条用例的原始编号"""
+    if os.path.basename(dep) == 'e2e-results.json' and cid.startswith('E2E.'):
+        return cid[4:]
+    return cid
+
+
+_VERIFIED_REF = {}
+
+
+def commands_ok(run_dir, step):
+    f = os.path.join(run_dir, 'commands.txt')
+    if os.path.abspath(f) not in _VERIFIED_REF.get('v', {}):
+        return False
+    try:
+        lines = open(f, encoding='utf-8-sig', errors='replace').read().splitlines()
+    except OSError:
+        return False
+    hits = [ln.split('\t') for ln in lines if ln.split('\t')[0].replace('.', '_') == step.replace('.', '_')]
+    return len(hits) == 1 and len(hits[0]) >= 3 and hits[0][2].strip() == 'exit=0'
+
+
+def validate_attachment(path, cid, dep, summary, case, own=True):
+    """附件内容结构与本用例的一致性。返回问题描述或 None。"""
+    try:
+        raw = open(path, 'rb').read()
+    except OSError as e:
+        return f'读不了：{e}'
+    name = os.path.basename(dep)
+    if not raw.strip():
+        # 没有输出的成功命令（例如 cargo fmt --check）：只认同一运行、已验证的 commands.txt 里这一步 exit=0 的记录
+        if name.endswith('.log') and commands_ok(os.path.dirname(path), name[:-4]):
+            return None
+        return '内容为空'
+    if name.endswith('.log') or name.endswith('.txt'):
+        if cid.startswith('TEST.') and name == 'core.test.log':
+            test = cid.split('.', 2)[2] if cid.count('.') >= 2 else ''
+            text = raw.decode('utf-8', 'replace')
+            ok = f'test {test} ... ok' in text
+            bad = f'test {test} ... FAILED' in text
+            if case.get('status') == 'PASS' and (bad or not ok):
+                return f'日志里没有 {test} 通过的记录' if not bad else f'日志记录 {test} 失败，与摘要矛盾'
+        return None
+    try:
+        d = json.loads(raw.decode('utf-8-sig'))
+    except Exception as e:  # noqa: BLE001
+        return f'无法解析：{e}'
+    if isinstance(d, dict) and 'cases' in d:
+        cs = d.get('cases')
+        if not isinstance(cs, list) or not cs:
+            return '用例列表为空'
+        suite = d.get('suite')
+        if suite and summary.get('suite') and str(suite).lower() != str(summary['suite']).lower():
+            return f"附件属于 {suite} 套件，不是 {summary['suite']}"
+        rid = raw_id(cid, dep)
+        hits = [x for x in cs if isinstance(x, dict) and x.get('id') == rid]
+        if own:
+            if not hits:
+                return f'附件里没有用例 {rid}'
+            if len(hits) > 1:
+                return f'附件里 {rid} 重复 {len(hits)} 次'
+            if case.get('status') == 'PASS' and hits[0].get('status') != 'PASS':
+                return f"附件记录 {rid} 为 {hits[0].get('status')}，与摘要 PASS 矛盾"
+        return None
+    if name == 'play01-diag.json':
+        if not isinstance(d, dict) or not isinstance(d.get('samples'), list) or not d['samples'] or not d.get('planned'):
+            return '缺少逐次样本'
+        return None
+    if name == 'perf02-memory.json':
+        if not isinstance(d, list) or not d:
+            return '缺少内存采样'
+        return None
+    if name == 'search10k.json':
+        if not isinstance(d, dict) or not isinstance(d.get('samples_ms'), list) or not d['samples_ms']:
+            return '缺少逐次耗时'
+        return None
+    if name == 'perf01-idle.json':
+        if not isinstance(d, dict) or not d.get('samples'):
+            return '缺少空闲采样'
+        return None
+    if isinstance(d, (list, dict)) and not d:
+        return '内容为空'
+    return None
+
+
+def dep_status(run_dir, rel, verified, bad, summary_path=None):
+    """必需附件状态（按精确相对路径）：ok / missing / mismatch / unlisted / foreign（不是同一份清单、同一运行）/ badpath"""
+    n = _safe_rel(rel)
+    if n is None:
+        return 'badpath', os.path.join(run_dir, rel)
+    p = os.path.abspath(os.path.join(run_dir, n))
+    if p in bad:
+        return ('missing' if '缺失' in bad[p] else 'mismatch'), p
+    if p not in verified:
+        return 'unlisted', p
+    if summary_path is not None:
+        sv = verified.get(os.path.abspath(summary_path))
+        a = verified[p]
+        if sv and (a.get('manifest') != sv.get('manifest') or a.get('run_id') != sv.get('run_id')
+                   or a.get('run_attempt') != sv.get('run_attempt') or a.get('job') != sv.get('job')):
+            return 'foreign', p
+    return 'ok', p
+
+
+DEP_WHY = {'missing': '附件缺失', 'mismatch': '附件校验值与清单不符', 'unlisted': '附件不在已验证的证据清单（按精确路径）',
+           'foreign': '附件来自另一份清单或另一次运行', 'badpath': '附件路径无效'}
 
 
 def load_summaries(root, commit, run_id=None, attempt=None, verified=None, bad=None):
@@ -141,6 +249,7 @@ def load_summaries(root, commit, run_id=None, attempt=None, verified=None, bad=N
     if bad is None:
         bad = bad_files(root, mignored)
     cases, used, ignored = {}, [], list(mignored)
+    _VERIFIED_REF['v'] = verified
     for p in sorted(glob.glob(os.path.join(root, '**', 'summary.json'), recursive=True)):
         rel = os.path.relpath(p, root)
         if os.path.abspath(p) not in verified:
@@ -173,11 +282,14 @@ def load_summaries(root, commit, run_id=None, attempt=None, verified=None, bad=N
             c = dict(c)
             # 证据依赖：必需附件缺失、校验失败或不在已验证清单 → 该用例失去通过资格（记为 NOT_RUN 并写明原因）
             probs = []
-            for d in case_deps(c):
-                stt, path = dep_status(run_dir, d, verified, bad)
+            for d, own in case_deps(c):
+                stt, path = dep_status(run_dir, d, verified, bad, p)
                 if stt != 'ok':
-                    why = {'missing': '附件缺失', 'mismatch': '附件校验值与清单不符', 'unlisted': '附件不在已验证的证据清单'}[stt]
-                    probs.append(f'{os.path.relpath(path, root)}：{why}')
+                    probs.append(f'{os.path.relpath(path, root)}：{DEP_WHY[stt]}')
+                    continue
+                vp = validate_attachment(path, c['id'], d, s, c, own)
+                if vp:
+                    probs.append(f'{os.path.relpath(path, root)}：{vp}')
             if probs and c.get('status') == 'PASS':
                 c['status'] = 'NOT_RUN'
                 c['evidence_problem'] = '；'.join(probs)

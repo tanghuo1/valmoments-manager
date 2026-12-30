@@ -1,0 +1,359 @@
+[
+ {
+  "case": "positive_control",
+  "status": "PASS",
+  "actual": [
+   "v/summary.json"
+  ]
+ },
+ {
+  "case": "no_commit",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "缺少提交号"
+   ]
+  ]
+ },
+ {
+  "case": "no_dirty",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区状态未知（缺 dirty）"
+   ]
+  ]
+ },
+ {
+  "case": "dirty_null",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区状态未知（缺 dirty）"
+   ]
+  ]
+ },
+ {
+  "case": "dirty_true",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "工作区有未提交改动"
+   ]
+  ]
+ },
+ {
+  "case": "other_commit_summary",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "提交 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 与构建提交不符"
+   ]
+  ]
+ },
+ {
+  "case": "inject_dir",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "失败注入运行（fail_assert），不作为验收证据"
+   ]
+  ]
+ },
+ {
+  "case": "synthetic_dir",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/summary.json",
+    "合成输入（判定自检），不作为验收证据"
+   ]
+  ]
+ },
+ {
+  "case": "no_manifest",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "wrong_run",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "old_attempt",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "manifest_other_commit",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "tampered_after_manifest",
+  "status": "PASS",
+  "actual": []
+ },
+ {
+  "case": "missing_attachment_reported",
+  "status": "PASS",
+  "actual": [
+   [
+    "v/media-cases.json",
+    "清单列出但文件缺失"
+   ]
+  ]
+ },
+ {
+  "case": "duplicate_manifest",
+  "status": "PASS",
+  "actual": {
+   "used": [
+    "a/summary.json"
+   ]
+  }
+ },
+ {
+  "case": "stale_media_timing_excluded",
+  "status": "PASS",
+  "actual": "               收到 49/50              中位数 1234 ms（libx264，含成片校验）                    "
+ },
+ {
+  "case": "49_success_1_missing",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "49",
+   "失败次数": "0",
+   "缺失次数": "1",
+   "判定": "诊断未达标"
+  }
+ },
+ {
+  "case": "text_only_counts_unknown",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "未知",
+   "失败次数": "未知",
+   "缺失次数": "未知"
+  }
+ },
+ {
+  "case": "t4_complete_keeps_pass",
+  "status": "PASS",
+  "actual": {
+   "TEST.core.x": "PASS",
+   "MED-03.x": "PASS"
+  }
+ },
+ {
+  "case": "t4_required_missing_not_pass",
+  "status": "PASS",
+  "actual": {
+   "media": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件缺失",
+   "core": "PASS"
+  }
+ },
+ {
+  "case": "t4_required_damaged_not_pass",
+  "status": "PASS",
+  "actual": {
+   "media": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件校验值与清单不符"
+  }
+ },
+ {
+  "case": "t4_unrelated_missing_keeps_others",
+  "status": "PASS",
+  "actual": {
+   "TEST.core.x": "PASS",
+   "MED-03.x": "PASS"
+  }
+ },
+ {
+  "case": "t4_unlisted_attachment_not_pass",
+  "status": "PASS",
+  "actual": "v/media-cases.json：附件不在已验证的证据清单（按精确路径）"
+ },
+ {
+  "case": "t4_exit_complete",
+  "status": "PASS",
+  "actual": {
+   "code": 0
+  }
+ },
+ {
+  "case": "t4_exit_missing",
+  "status": "PASS",
+  "actual": {
+   "code": 3
+  }
+ },
+ {
+  "case": "u4_media_ok",
+  "status": "PASS",
+  "actual": {
+   "status": "PASS",
+   "why": null
+  }
+ },
+ {
+  "case": "u4_other_subdir",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件不在已验证的证据清单（按精确路径）"
+  }
+ },
+ {
+  "case": "u4_empty_cases",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：用例列表为空"
+  }
+ },
+ {
+  "case": "u4_wrong_suite",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件属于 bench 套件，不是 Media"
+  }
+ },
+ {
+  "case": "u4_missing_id",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件里没有用例 MED-05.y"
+  }
+ },
+ {
+  "case": "u4_duplicate_id",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件里 MED-05.y 重复 2 次"
+  }
+ },
+ {
+  "case": "u4_summary_pass_attachment_fail",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/media/media-cases.json：附件记录 MED-05.y 为 FAIL，与摘要 PASS 矛盾"
+  }
+ },
+ {
+  "case": "u4_ui_ok",
+  "status": "PASS",
+  "actual": {
+   "status": "PASS",
+   "why": null
+  }
+ },
+ {
+  "case": "u4_ui_flat_name_wrong_place",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/ui/e2e/e2e-results.json：附件不在已验证的证据清单（按精确路径）"
+  }
+ },
+ {
+  "case": "u4_perf_ok",
+  "status": "PASS",
+  "actual": {
+   "status": "PASS",
+   "why": null
+  }
+ },
+ {
+  "case": "u4_perf_empty_samples",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/bench/perf02-memory.json：缺少内存采样"
+  }
+ },
+ {
+  "case": "u4_pkg_ok",
+  "status": "PASS",
+  "actual": {
+   "status": "PASS",
+   "why": null
+  }
+ },
+ {
+  "case": "u4_pkg_empty",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/package/perf01-idle.json：缺少空闲采样"
+  }
+ },
+ {
+  "case": "u4_log_test_missing",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/core/core.test.log：日志里没有 a::b 通过的记录"
+  }
+ },
+ {
+  "case": "u4_empty_log_no_command",
+  "status": "PASS",
+  "actual": {
+   "status": "NOT_RUN",
+   "why": "v/core/core.fmt.log：内容为空"
+  }
+ },
+ {
+  "case": "u4_empty_log_command_ok",
+  "status": "PASS",
+  "actual": {
+   "status": "PASS",
+   "why": null
+  }
+ },
+ {
+  "case": "t5_recovery_counts_in_rounds",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "2",
+   "缺失次数": "1",
+   "计数单位": "轮",
+   "中位数或汇总值": "恢复均值 第1轮 61.0 / 第2轮 缺 / 第3轮 63.0 MiB"
+  }
+ },
+ {
+  "case": "t5_peak_counts_in_rounds",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "3",
+   "计数单位": "轮"
+  }
+ },
+ {
+  "case": "t5_no_315",
+  "status": "PASS",
+  "actual": "切换 300/300 次有效，取消 15/15 次有效（单位不同，不相加）"
+ },
+ {
+  "case": "t5_query_from_structured",
+  "status": "PASS",
+  "actual": {
+   "实测总次数": "48",
+   "缺失次数": "2",
+   "计数来源": "BENCH.query_10k.metrics"
+  }
+ }
+]

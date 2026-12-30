@@ -121,6 +121,8 @@ export interface MediaRef {
   id: string;
   path: string;
   clip_id?: string;
+  /** 引用里记录的源文件身份（便携工程可据此核对来源） */
+  ident?: unknown | null;
   media_version?: number;
   width: number;
   height: number;
@@ -214,6 +216,12 @@ export interface ProjectView {
   path: string | null;
   dirty: boolean;
   read_only: boolean;
+  /** 只读原因（后端统一判定） */
+  read_only_reason?: string | null;
+  /** 时间线用到、却没有可信来源的素材 ID：确认来源前不能导出 */
+  unverified?: string[];
+  /** 打开或恢复时额外保全的磁盘草稿 */
+  protected?: string[];
   can_undo: boolean;
   can_redo: boolean;
   total_sec: number;

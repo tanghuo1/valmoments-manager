@@ -1,0 +1,16 @@
+test u2_before_save_clears_read_only ... FAILED
+test u1_before_reopen_pending_overwrites_c ... FAILED
+test u3_before_legacy_project_takes_current_file_as_original ... FAILED
+
+--
+thread 'u2_before_save_clears_read_only' (23585) panicked at crates/library/tests/u1u2_before.rs:83:5:
+只读工程不应被原位保存（修前：保存成功且只读被清除）
+--
+thread 'u1_before_reopen_pending_overwrites_c' (23584) panicked at crates/library/tests/u1u2_before.rs:60:5:
+C 应仍可恢复（修前：C 被 B 覆盖，恢复列表里也没有）
+--
+thread 'u3_before_legacy_project_takes_current_file_as_original' (23586) panicked at crates/library/tests/u1u2_before.rs:100:5:
+没有可信来源的旧工程不应生成导出计划（修前：把此刻的 B 当作原件，核对通过）
+--
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

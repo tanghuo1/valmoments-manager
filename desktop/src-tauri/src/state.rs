@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use vm_core::{AppError, EditSession, RenderPlan};
+use vm_core::{AppError, RenderPlan};
 use vm_library::search::ClipSummary;
 use vm_media::{EncoderReport, MediaTools};
 
@@ -38,47 +38,7 @@ pub struct MediaStats {
     pub max_chunk: u64,
 }
 
-pub struct ProjectSlot {
-    pub session: EditSession,
-    pub path: Option<PathBuf>,
-    pub dirty: bool,
-    pub read_only: bool,
-    /// 最近一次自动保存失败的原因（界面必须可见）
-    pub autosave_error: Option<String>,
-    /// 打开时发现比工程文件新的自动保存草稿，等用户选择
-    pub recovery: Option<Recovery>,
-    /// 本会话最后写入的会话草稿摘要：手动保存后只清理这一份（防止旧会话清掉别人写的新草稿）
-    pub autosave_sha: Option<String>,
-    /// 最近一次「恢复草稿」前把当前编辑另存成的待处理副本键（界面提示可找回）
-    pub saved_current: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct Recovery {
-    /// 待处理副本的键（已归档到 pending，之后的保存不会动它）；空表示归档失败
-    pub key: String,
-    /// 归档失败的原因（此时工程以只读打开，原草稿留在原处）
-    pub error: Option<String>,
-    pub autosave_path: String,
-    pub autosave_ms: i64,
-    pub file_ms: Option<i64>,
-    pub segments: usize,
-}
-
-impl ProjectSlot {
-    pub fn new(session: EditSession, path: Option<PathBuf>, dirty: bool) -> Self {
-        ProjectSlot {
-            session,
-            path,
-            dirty,
-            read_only: false,
-            autosave_error: None,
-            recovery: None,
-            autosave_sha: None,
-            saved_current: None,
-        }
-    }
-}
+pub use vm_library::workspace::{Recovery, Slot as ProjectSlot};
 
 pub struct AppState {
     pub db: Mutex<Connection>,

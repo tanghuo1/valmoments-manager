@@ -50,7 +50,8 @@ function mockInit(fmt) {
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
     offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, saved_current: p.saved_current ?? null,
-    can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: false });
+    can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: !!p.ro, read_only_reason: p.ro ?? null,
+    unverified: p.project.media.filter((m) => !m.clip_id && !m.ident && p.project.timeline.some((x) => x.media_id === m.id)).map((m) => m.id) });
   // 模拟后端的撤销栈：每次成功编辑记录一份快照（与 Rust EditSession 一致：一次编辑 = 一条记录）
   const snap = (p) => JSON.parse(JSON.stringify(p.project));
   const commit = (p) => { p.hist = p.hist ?? []; p.fut = []; p.hist.push(snap(p)); };
@@ -95,6 +96,8 @@ function mockInit(fmt) {
         // 恢复提示只会出现在刚从磁盘打开的已保存工程上（无修改、无撤销记录）
         if (M.recovery) { p.recovery = M.recovery; p.dirty = false; p.path = 'D:/工程/测试.vmproj'; }
         if (M.nullClipIdx) M.nullClipIdx.forEach((i) => { media[i].clip_id = null; media[i].media_version = null; });
+        // 只读：草稿未能归档（后端统一判定，原因原样显示）
+        if (M.readOnly) { p.ro = M.readOnly; p.dirty = false; p.path = 'D:/工程/测试.vmproj'; p.recovery = { key: '', error: '无法把草稿移到安全位置（测试），工程以只读打开以免覆盖它', autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 2 }; }
         if (M.offlineIdx) p.offline = M.offlineIdx.map((i) => media[i].id);
         if (M.changedIdx) p.changed = M.changedIdx.map((i) => media[i].id);
         projects[pid] = p; return view(p);
@@ -102,10 +105,13 @@ function mockInit(fmt) {
       if (cmd === 'resolve_recovery') {
         const p = projects[args.id];
         if (args.action === 'restore' && args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
+        if (args.action === 'retry_archive') { if (M.archiveStillFails) throw { code: 'IO', message: '无法把草稿移到安全位置（仍然失败）' }; p.ro = null; p.recovery = { key: 'k-arch', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 2 }; return view(p); }
+        if (p.ro && args.action === 'restore') throw { code: 'READ_ONLY', message: p.ro };
         p.recovery = null;
         if (args.action === 'restore') { p.saved_current = (p.dirty || p.hist.length) ? 'saved-' + p.id : null; p.hist = []; p.fut = []; p.dirty = true; p.revision++; }
         return view(p);
       }
+      if (['apply_edit', 'undo_project', 'redo_project', 'reconnect_media', 'replace_segment', 'add_to_project'].includes(cmd) && projects[args.id]?.ro) throw { code: 'READ_ONLY', message: projects[args.id].ro };
       if (cmd === 'apply_edit') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         const e = args.edit; const s = p.project.timeline.find((x) => x.id === e.segment_id);
@@ -159,6 +165,7 @@ function mockInit(fmt) {
       if (cmd === 'get_project') return view(projects[args.id]);
       if (cmd === 'save_project') {
         const p = projects[args.id];
+        if (p.ro) throw { code: 'READ_ONLY', message: p.ro };
         if (M.saveFail) throw M.saveFail;
         if (args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '保存期间又有修改' };
         p.dirty = false; p.path = 'D:/工程/测试.vmproj'; return view(p);

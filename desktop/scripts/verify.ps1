@@ -21,7 +21,9 @@
   missing_switch | missing_mem_window | wrong_frame | one_clip_50 | duplicate_fill | negative_ms |
   duplicate_cancel | missing_ws | missing_peak_window | short_dense_window | switch_missing_ms | switch_string_ms |
   switch_zero_ms | switch_negative_ms | switch_huge_ms | switch_wrong_frame_ok | switch_dup_seq | switch_seq_out_of_range |
-  play_missing_ms | play_string_ms | play_zero_ms。
+  play_missing_ms | play_string_ms | play_zero_ms | play_frame_8 | play_clip_swapped | switch_opened_wrong |
+  switch_mapping_shift | switch_missing_opened | switch_missing_clip_id | reuse_recovery_window | truncate_peak_half |
+  dense_duplicate_times | duplicate_mark。
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -105,6 +107,8 @@ function Run-Step([string]$id, [string]$cmd, [string[]]$argv, [string]$cwd = $De
   if ($null -eq $code) { $code = 0 }
   if (-not (Test-Path $log)) { New-Item -ItemType File -Path $log | Out-Null }
   $sec = [int]((Get-Date) - $t0).TotalSeconds
+  # 日志末尾固定写命令与退出码：没有输出的成功命令（例如 cargo fmt --check）也有可核对的内容
+  Add-Content -Encoding utf8 $log ("[verify] {0} {1} exit={2} {3}s" -f $cmd, ($argv -join ' '), $code, $sec)
   Add-Content (Join-Path $Out 'commands.txt') ("{0}`t{1} {2}`texit={3}`t{4}s" -f $id, $cmd, ($argv -join ' '), $code, $sec)
   return @{ code = $code; log = $log; sec = $sec }
 }
@@ -114,7 +118,9 @@ function Import-Cases([string]$json, [string]$prefix = '') {
   $m = Get-Content $json -Raw -Encoding UTF8 | ConvertFrom-Json
   foreach ($c in @($m.cases)) {
     $kind = if ($c.kind) { $c.kind } else { 'automated' }
-    Add-Case ($prefix + $c.id) $c.status $c.expected $c.actual (Split-Path $json -Leaf) $c.reason $kind $c.metrics
+    # 证据写成相对本次运行目录的精确路径（台账按这个路径绑定附件，不按文件名查找）
+    $rel = [System.IO.Path]::GetRelativePath((Resolve-Path $Out).Path, (Resolve-Path $json).Path) -replace '\\', '/'
+    Add-Case ($prefix + $c.id) $c.status $c.expected $c.actual $rel $c.reason $kind $c.metrics
   }
   return $true
 }
@@ -292,7 +298,7 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
   'R7.autosave_error_visible', 'R7.recovery_choices',
   'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
-  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback')
+  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -324,6 +330,11 @@ function Suite-UI {
     $ok = $k -and $k.ok -and $d -and $d.ok -and $n -and (-not $n.ok) -and (-not ($n.commands -contains 'open_clip'))
     Add-Case 'E2E.audit_independent_r3' ($(if ($ok) { 'PASS' } else { 'FAIL' })) 'independent-r3：库内重连对照通过；同 ID 有修改时不经确认不恢复；注入空 ID 时不打开视频（该条按设计为 false）' ("known_target={0} dirty_guard={1} new_path_no_id={2}（open_clip 调用：{3}）" -f $k.ok, $d.ok, $n.ok, ($n.commands -contains 'open_clip')) 'independent-r3/observed.json'
   }
+  # 第四轮审核随包脚本 independent-r4.cjs（原样保留）：可写对照、只读禁保存、空 ID 禁导出、离线禁导出四项都必须通过
+  Expect @('E2E.audit_independent_r4')
+  $i4 = Join-Path $Out 'independent-r4'
+  $r = Run-Step 'ui.independent_r4' 'node' @('e2e/independent-r4.cjs', $i4) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
+  Add-Case 'E2E.audit_independent_r4' ($(if ($r.code -eq 0) { 'PASS' } elseif ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) 'independent-r4：normal / archive_failed / no_clip_id / offline 四项通过' "exit=$($r.code)" ((Split-Path $r.log -Leaf))
   if ($OnWindows) {
     Expect @('UI.smoke_window', 'UI.exit_no_residue')
     $exe = Find-AppExe
@@ -518,7 +529,9 @@ function Suite-GateSelfTest {
   foreach ($k in 'zero_videos', 'missing_sample', 'missing_cancel', 'missing_switch', 'missing_mem_window', 'wrong_frame',
     'one_clip_50', 'duplicate_fill', 'negative_ms', 'duplicate_cancel', 'missing_ws', 'missing_peak_window', 'short_dense_window',
     'switch_missing_ms', 'switch_string_ms', 'switch_zero_ms', 'switch_negative_ms', 'switch_huge_ms', 'switch_wrong_frame_ok',
-    'switch_dup_seq', 'switch_seq_out_of_range', 'play_missing_ms', 'play_string_ms', 'play_zero_ms') {
+    'switch_dup_seq', 'switch_seq_out_of_range', 'play_missing_ms', 'play_string_ms', 'play_zero_ms',
+    'play_frame_8', 'play_clip_swapped', 'switch_opened_wrong', 'switch_mapping_shift', 'switch_missing_opened', 'switch_missing_clip_id',
+    'reuse_recovery_window', 'truncate_peak_half', 'dense_duplicate_times', 'duplicate_mark') {
     $checks += @{ id = "GATE.inject_$k"; argv = @('-Suite', 'BenchAnalyze'); env = @{ VM_VERIFY_INJECT = $k }; want = 1; desc = "注入 $k 后判定失败（退出 1）" }
   }
   $checks += @{ id = 'GATE.inject_missing_dep'; argv = @('-Suite', 'Core'); env = @{ VM_VERIFY_INJECT = 'missing_dep' }; want = 2; desc = '缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）' }

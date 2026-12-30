@@ -44,6 +44,10 @@ fn pct(v: &[f64], p: f64) -> f64 {
 /// 窗口内样本：均值 MiB、CPU%（按逻辑处理器归一）、样本数；不合格时返回原因（缺 ws、覆盖不足、断档、CPU 计数倒退）
 fn window(samples: &[Sample], a: i64, b: i64, lp: f64) -> Result<(usize, f64, Option<f64>), String> {
     let w: Vec<&Sample> = samples.iter().filter(|s| s.t >= a && s.t <= b).collect();
+    let distinct: std::collections::BTreeSet<i64> = w.iter().map(|s| s.t).collect();
+    if distinct.len() != w.len() {
+        return Err(format!("{} 个样本时刻重复", w.len() - distinct.len()));
+    }
     if w.len() < MIN_WINDOW_SAMPLES {
         return Err(format!("只有 {} 个样本（至少 {MIN_WINDOW_SAMPLES}）", w.len()));
     }
@@ -84,11 +88,58 @@ fn window_info(samples: &[Sample], a: i64, b: i64) -> Value {
 
 /// 单条切换记录是否有效：ok 为真、画面独立核对（got == expect，且都存在）、耗时是有限数值且在 (0, 5000) ms、序号在 0..100。
 /// 缺 ms、非数值、0、负值、异常值、错画面却标 ok、序号越界都算失败（不再因缺字段而放过）。
-fn switch_valid(s: &Value) -> bool {
+/// U5：另核对实际打开的素材（opened == clip_id，都存在），以及素材 ID 与预期画面码的对应关系（取自 PLAY 逐次记录）。
+fn switch_valid(s: &Value, map: &std::collections::BTreeMap<String, String>) -> bool {
     let ms_ok = s["ms"].as_f64().is_some_and(|m| m.is_finite() && m > 0.0 && m < 5000.0);
     let frame_ok = matches!((s["got"].as_str(), s["expect"].as_str()), (Some(g), Some(e)) if g == e);
     let seq_ok = s["i"].as_u64().is_some_and(|i| (i as usize) < SWITCHES_PER_ROUND);
-    s["ok"].as_bool() == Some(true) && ms_ok && frame_ok && seq_ok
+    let opened_ok = matches!((s["clip_id"].as_str(), s["opened"].as_str()), (Some(c), Some(o)) if !c.is_empty() && c == o);
+    let map_ok = match (s["clip_id"].as_str(), s["expect"].as_str()) {
+        (Some(c), Some(e)) => map.get(c).is_some_and(|x| x == e),
+        _ => false,
+    };
+    s["ok"].as_bool() == Some(true) && ms_ok && frame_ok && seq_ok && opened_ok && map_ok
+}
+
+/// U5：阶段时刻唯一、顺序正确、窗口不重叠；每轮压力结束到恢复采样开始的静置间隔符合协议（60 秒，容差 55～75 秒）。
+fn marks_problems(p2: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let ms: Vec<(String, i64)> =
+        p2["marks"].as_array().into_iter().flatten().filter_map(|m| Some((m["name"].as_str()?.to_string(), m["t"].as_i64()?))).collect();
+    let mut names: Vec<&str> = ms.iter().map(|x| x.0.as_str()).collect();
+    names.sort();
+    let n0 = names.len();
+    names.dedup();
+    if names.len() != n0 {
+        out.push(format!("阶段时刻重复 {} 个", n0 - names.len()));
+    }
+    let get = |n: &str| ms.iter().find(|x| x.0 == n).map(|x| x.1);
+    let mut order = vec!["baseline_start".to_string(), "baseline_end".to_string()];
+    for r in 1..=ROUNDS {
+        for k in ["start", "end", "recovery_start", "recovery_end"] {
+            order.push(format!("round{r}_{k}"));
+        }
+    }
+    let mut prev: Option<(String, i64)> = None;
+    for n in &order {
+        let Some(t) = get(n) else { continue };
+        if let Some((pn, pt)) = &prev {
+            // 相邻阶段可以首尾相接（上一段结束 = 下一段开始），但不能倒退或重叠
+            if t < *pt || (t == *pt && !(pn.ends_with("_end") && n.ends_with("_start"))) {
+                out.push(format!("阶段时刻顺序错误：{pn} → {n}"));
+            }
+        }
+        prev = Some((n.clone(), t));
+    }
+    for r in 1..=ROUNDS {
+        if let (Some(e), Some(rs)) = (get(&format!("round{r}_end")), get(&format!("round{r}_recovery_start"))) {
+            let idle = rs - e;
+            if !(55_000..=75_000).contains(&idle) {
+                out.push(format!("第 {r} 轮压力结束到恢复采样的静置 {:.1} 秒（协议 60 秒）", idle as f64 / 1000.0));
+            }
+        }
+    }
+    out
 }
 
 /// `residue`：退出 10 秒后遗留的本应用进程数（None = 未检查）。
@@ -104,6 +155,19 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         problems.push(format!("配置为 {clips_cfg} 段 × {rounds_cfg} 轮，要求 {CLIPS} × {PLAY_ROUNDS}"));
     }
     let key = |s: &Value| s["expect"].as_str().map(String::from).or_else(|| s["clip"].as_str().map(String::from));
+    // 素材 ID → 预期画面码：所有 PLAY 记录必须一致（同一 ID 不能对应两个画面码，反之亦然）
+    let mut map: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let mut rev: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let target_frame = play["config"]["target_frame"].as_u64().unwrap_or(0);
+    for s in &list {
+        if let (Some(c), Some(e)) = (s["clip_id"].as_str(), s["expect"].as_str()) {
+            if map.insert(c.to_string(), e.to_string()).is_some_and(|x| x != e)
+                || rev.insert(e.to_string(), c.to_string()).is_some_and(|x| x != c)
+            {
+                problems.push(format!("素材 {c} 与画面码 {e} 的对应关系不一致"));
+            }
+        }
+    }
     let mut first_set: Option<std::collections::BTreeSet<String>> = None;
     let mut ok_ms: Vec<f64> = Vec::new();
     let (mut received, mut failed) = (0usize, 0usize);
@@ -121,9 +185,17 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         for s in rs {
             received += 1;
             let ms = s["ms"].as_f64().filter(|m| m.is_finite() && *m > 0.0 && *m < 5000.0);
+            let want_frame = s["expect_frame"].as_u64().unwrap_or(target_frame);
+            let name_ok = match (s["clip"].as_str(), s["expect"].as_str()) {
+                (Some(n), Some(e)) => n.trim_end_matches(".mp4").ends_with(e),
+                _ => false,
+            };
             let code_ok = s["correct"].as_bool() == Some(true)
                 && s["code"]["id"].as_str().is_some()
-                && s["code"]["id"].as_str() == s["expect"].as_str();
+                && s["code"]["id"].as_str() == s["expect"].as_str()
+                && s["code"]["frame"].as_u64() == Some(want_frame)
+                && s["clip_id"].as_str().is_some_and(|c| !c.is_empty())
+                && name_ok;
             match (ms, code_ok) {
                 (Some(m), true) => ok_ms.push(m),
                 _ => failed += 1,
@@ -167,13 +239,14 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
     let (mut sw_ok, mut sw_failed, mut cc_ok, mut cc_failed) = (0usize, 0usize, 0usize, 0usize);
     for r in 1..=ROUNDS {
         let rs: Vec<&Value> = sw.iter().filter(|s| s["round"].as_u64() == Some(r as u64)).collect();
-        let bad = rs.iter().filter(|s| !switch_valid(s)).count();
+        let bad = rs.iter().filter(|s| !switch_valid(s, &map)).count();
         let seq_list: Vec<u64> = rs.iter().filter_map(|s| s["i"].as_u64()).collect();
         let seqs: std::collections::BTreeSet<u64> = seq_list.iter().cloned().collect();
         let dup = seq_list.len() - seqs.len();
         let out_of_range = seqs.iter().filter(|i| **i as usize >= SWITCHES_PER_ROUND).count();
         // 重复序号只算一次有效（其余记为失败）
-        let valid_unique: std::collections::BTreeSet<u64> = rs.iter().filter(|s| switch_valid(s)).filter_map(|s| s["i"].as_u64()).collect();
+        let valid_unique: std::collections::BTreeSet<u64> =
+            rs.iter().filter(|s| switch_valid(s, &map)).filter_map(|s| s["i"].as_u64()).collect();
         sw_ok += valid_unique.len();
         sw_failed += rs.len() - valid_unique.len();
         if rs.len() != SWITCHES_PER_ROUND || seqs.len() != SWITCHES_PER_ROUND || bad > 0 || dup > 0 || out_of_range > 0 {
@@ -205,6 +278,7 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
             ));
         }
     }
+    problems.extend(marks_problems(p2));
     let errs = p2["errors"].as_array().map_or(0, |a| a.len());
     if errs > 0 {
         problems.push(format!("记录到 {errs} 个错误"));
@@ -353,7 +427,7 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
 /// 生成一份「各项都合格」的合成输入，供判定逻辑与 CI 失败注入自检使用（不是性能证据）。
 pub fn good_fixture() -> (Value, Value) {
     let samples_play: Vec<Value> = (0..50)
-        .map(|i| json!({"round": i / 10, "clip": format!("bench-{}.mp4", (b'd' + (i % 10) as u8) as char), "expect": ((b'd' + (i % 10) as u8) as char).to_string(),
+        .map(|i| json!({"round": i / 10, "clip": format!("bench-{}.mp4", (b'd' + (i % 10) as u8) as char), "clip_id": format!("c-{}", (b'd' + (i % 10) as u8) as char), "expect": ((b'd' + (i % 10) as u8) as char).to_string(),
             "ms": 40.0 + (i % 7) as f64, "correct": true, "code": {"id": ((b'd' + (i % 10) as u8) as char).to_string(), "frame": 0}}))
         .collect();
     let t0: i64 = 1_700_000_000_000;
@@ -373,7 +447,8 @@ pub fn good_fixture() -> (Value, Value) {
         t += 60_000;
         marks.push(json!({"name": format!("round{r}_recovery_end"), "t": t}));
         for i in 0..SWITCHES_PER_ROUND {
-            switches.push(json!({"round": r, "i": i, "expect": "d", "got": "d", "ok": true, "ms": 50.0}));
+            let l = ((b'd' + (i % 10) as u8) as char).to_string();
+            switches.push(json!({"round": r, "i": i, "clip_id": format!("c-{l}"), "opened": format!("c-{l}"), "expect": l, "got": l, "ok": true, "ms": 50.0}));
         }
         for k in 0..CANCELS_PER_ROUND {
             cancels.push(json!({"round": r, "k": k, "job_id": format!("j{r}{k}"), "started": true, "progress_at_cancel": 0.1, "terminal": "cancelled", "error": null}));
@@ -527,6 +602,83 @@ pub fn inject(kind: &str, play: &mut Value, mem: &mut Value) -> bool {
         "play_zero_ms" => {
             play["samples"][6]["ms"] = json!(0.0);
         }
+        // U5：保留 correct/ok 为真，只改原始字段
+        "play_frame_8" => {
+            play["samples"][0]["code"]["frame"] = json!(8);
+        }
+        "play_clip_swapped" => {
+            // 第 2 条记录的素材 ID 换成第 3 条的（画面码与名称不变）
+            let c = play["samples"][2]["clip_id"].clone();
+            play["samples"][1]["clip_id"] = c;
+        }
+        "switch_opened_wrong" => {
+            play["perf02"]["switches"][13]["opened"] = json!("c-e");
+        }
+        "switch_mapping_shift" => {
+            // 素材 ID 与实际打开同时错位到另一段，画面码仍按原预期
+            play["perf02"]["switches"][14]["clip_id"] = json!("c-f");
+            play["perf02"]["switches"][14]["opened"] = json!("c-f");
+        }
+        "switch_missing_opened" => {
+            play["perf02"]["switches"][15].as_object_mut().unwrap().remove("opened");
+        }
+        "switch_missing_clip_id" => {
+            play["perf02"]["switches"][16].as_object_mut().unwrap().remove("clip_id");
+        }
+        "reuse_recovery_window" => {
+            // 第 2、3 轮恢复区间复用第 1 轮的时刻
+            let marks = play["perf02"]["marks"].as_array_mut().unwrap();
+            let t = |ms: &Vec<Value>, n: &str| ms.iter().find(|m| m["name"] == n).unwrap()["t"].clone();
+            let (a, b) = (t(marks, "round1_recovery_start"), t(marks, "round1_recovery_end"));
+            for m in marks.iter_mut() {
+                let n = m["name"].as_str().unwrap().to_string();
+                if n == "round2_recovery_start" || n == "round3_recovery_start" {
+                    m["t"] = a.clone();
+                }
+                if n == "round2_recovery_end" || n == "round3_recovery_end" {
+                    m["t"] = b.clone();
+                }
+            }
+        }
+        "truncate_peak_half" => {
+            // 第 1 轮压力区间结束时刻提前一半（峰值窗被截去一半）
+            let marks = play["perf02"]["marks"].as_array_mut().unwrap();
+            let s0 = marks.iter().find(|m| m["name"] == "round1_start").unwrap()["t"].as_i64().unwrap();
+            let e0 = marks.iter().find(|m| m["name"] == "round1_end").unwrap()["t"].as_i64().unwrap();
+            for m in marks.iter_mut() {
+                if m["name"] == "round1_end" {
+                    m["t"] = json!(s0 + (e0 - s0) / 2);
+                }
+            }
+        }
+        "dense_duplicate_times" => {
+            // 第 2 轮恢复窗：每个时刻出现两次（样本数够，但真实覆盖只有一半）
+            let marks = play["perf02"]["marks"].as_array().unwrap().clone();
+            let t = |n: &str| marks.iter().find(|m| m["name"] == n).unwrap()["t"].as_i64().unwrap();
+            let (a, b) = (t("round2_recovery_start"), t("round2_recovery_end"));
+            let mut keep: Vec<Value> = mem
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| {
+                    let x = s["t"].as_i64().unwrap();
+                    x < a || x > b
+                })
+                .cloned()
+                .collect();
+            for k in 0..31 {
+                for _ in 0..2 {
+                    keep.push(json!({"t": a + k * 2000, "ws": 70.0 * 1048576.0, "cpu_seconds": 1.0 + k as f64 * 0.0001, "procs": 7}));
+                }
+            }
+            keep.sort_by_key(|s| s["t"].as_i64().unwrap());
+            *mem = Value::Array(keep);
+        }
+        "duplicate_mark" => {
+            let marks = play["perf02"]["marks"].as_array_mut().unwrap();
+            let m = marks.iter().find(|m| m["name"] == "round2_start").unwrap().clone();
+            marks.push(m);
+        }
         _ => return false,
     }
     true
@@ -559,6 +711,16 @@ pub const INJECTIONS: &[&str] = &[
     "play_missing_ms",
     "play_string_ms",
     "play_zero_ms",
+    "play_frame_8",
+    "play_clip_swapped",
+    "switch_opened_wrong",
+    "switch_mapping_shift",
+    "switch_missing_opened",
+    "switch_missing_clip_id",
+    "reuse_recovery_window",
+    "truncate_peak_half",
+    "dense_duplicate_times",
+    "duplicate_mark",
 ];
 
 #[cfg(test)]

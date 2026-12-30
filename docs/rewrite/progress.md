@@ -32,3 +32,4 @@
 - 2026-12-29 第三轮收尾：受测提交 fb021a0d，CI 52522159292 全绿；台账 PASS 13/NOT_RUN 46/BLOCKED 5/DEFERRED 8/FAIL 0；报告 docs/rewrite/ValMoments Studio 第三轮修复交付报告.md；HOLD。
 - 2026-12-30 第四轮（审核包 review-52522159292）：T1 恢复旧草稿前先另存当前编辑（drafts::restore_pending、probe_session 区分读不了/损坏/新格式）；T2 导出请求 schema=2 + validate_export_request，旧任务与来源不全的任务禁止直接重试；T3 重连只登记所选文件（reconnect::resolve_target），同路径换片需确认；T4 台账按用例必需附件判定，缺件或校验失败不能 PASS 且生成器退出 3；T5 切换/取消/恢复窗口分单位统计，新增 11 种字段异常注入。前端 24 条语法弃用清零。证据 evidence/round4/。
 - 2026-12-30 第四轮收尾：受测提交 d0b977a8，CI 52662786556 全绿（6 作业），台账 PASS 13/NOT_RUN 46/BLOCKED 5/DEFERRED 8/FAIL 0；报告 docs/rewrite/「ValMoments Studio 第四轮修复交付报告.md」；HOLD。
+- 2026-12-30 第五轮（审核包 review-52662786556）：U1 统一打开前检查与恢复前保全磁盘草稿（vm_library::workspace，命令层只调用这里）；U2 后端写入许可 READ_ONLY（编辑、撤销重做、保存、重连、替换、恢复），只读可重试归档或另存新工程；U3 来源未核对（无引用身份且无库记录）拒绝规划，界面列出待核对素材；U4 附件按精确相对路径、同一清单与内容结构绑定；U5 PLAY 帧号与素材 ID、切换 opened/映射、阶段时刻顺序与静置间隔、重复时刻样本。证据 evidence/round5/。

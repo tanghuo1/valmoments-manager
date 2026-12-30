@@ -14,6 +14,7 @@ pub mod paths;
 pub mod reconnect;
 pub mod scan;
 pub mod search;
+pub mod workspace;
 
 /// 本应用生成的临时/缓存文件名，永不作为游戏录像入库。
 pub fn is_internal_name(name: &str) -> bool {

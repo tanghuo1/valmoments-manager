@@ -631,6 +631,52 @@ async function t3(browser, fmt) {
   }
 }
 
+// ---------------- U2：只读（草稿未能归档）时一切原位写入都被拦下，原因一致；可重试归档或另存为新工程
+async function u2(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => { window.__mock.readOnly = '工程只读：测试原因。可以重试归档，或另存为新工程'; window.__mock.archiveStillFails = true; });
+  await openProject(page, [0, 1]);
+  await page.locator('.seg').nth(1).click(); await sleep(400);
+  await page.evaluate(() => (window.__trace.length = 0));
+  const saveBtn = page.getByRole('button', { name: '保存', exact: true }).first();
+  const st = { saveDisabled: await saveBtn.isDisabled(), banner: await page.locator('[role="alert"]').innerText().catch(() => '') };
+  await page.keyboard.press('Control+s'); await sleep(300);
+  await page.keyboard.press('Delete'); await sleep(300);
+  await page.keyboard.press('Control+z'); await sleep(300);
+  st.toast = await page.locator('.toasts').innerText().catch(() => '');
+  st.propsDisabled = await page.evaluate(() => [...document.querySelectorAll('section[aria-label="属性"] button')].filter((b) => /移除|拆分|替换|锁定|首帧|末帧/.test(b.innerText)).every((b) => b.disabled));
+  st.writes = await page.evaluate(() => window.__trace.filter((t) => ['save_project', 'apply_edit', 'undo_project', 'redo_project', 'reconnect_media', 'replace_segment'].includes(t.cmd)).map((t) => t.cmd));
+  // 重试归档：仍失败 → 保持只读；修好后 → 解除只读，保存可用
+  await page.getByRole('button', { name: '重试归档' }).click(); await sleep(350);
+  st.stillRo = await saveBtn.isDisabled();
+  await page.evaluate(() => { window.__mock.archiveStillFails = false; });
+  await page.getByRole('button', { name: '重试归档' }).click(); await sleep(350);
+  st.afterFix = await saveBtn.isEnabled();
+  st.retries = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery' && t.args.action === 'retry_archive').length);
+  add('U2.read_only_blocks_writes', st.saveDisabled && /测试原因/.test(st.banner) && /重试归档/.test(st.banner) && /另存为新工程/.test(st.banner) && /只读/.test(st.toast) && st.propsDisabled && st.writes.length === 0 && st.stillRo && st.afterFix && st.retries === 2,
+    '只读时保存按钮、Ctrl+S、Delete、撤销、属性操作都不发写入命令，原因与后端一致；重试归档失败保持只读，成功后才可保存', st);
+  await page.close();
+}
+
+// ---------------- U3：来源未核对的素材 → 导出禁用、不发 plan_export；确认来源（登记所选文件）后才可导出
+async function u3(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => { window.__mock.nullClipIdx = [1]; });
+  await openProject(page, [0, 1]);
+  await page.evaluate(() => (window.__trace.length = 0));
+  const exp = page.getByRole('button', { name: '导出', exact: true }).last();
+  const st = { exportDisabled: await exp.isDisabled(), list: await page.getByText('来源还没核对').count() };
+  await exp.click({ force: true }).catch(() => {}); await sleep(300);
+  st.planBefore = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'plan_export').length);
+  await page.getByRole('button', { name: '确认来源' }).first().click(); await sleep(700);
+  st.cmds = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'reconnect_media').map((t) => t.args.newPath));
+  st.exportAfter = await exp.isEnabled();
+  st.listAfter = await page.getByText('来源还没核对').count();
+  add('U3.unverified_blocks_export', st.exportDisabled && st.list === 1 && st.planBefore === 0 && st.cmds.length === 1 && st.exportAfter && st.listAfter === 0,
+    '来源未核对：导出禁用、不发 plan_export，列出待核对素材；确认来源（登记所选文件）后才能导出', st);
+  await page.close();
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -642,7 +688,7 @@ async function t3(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

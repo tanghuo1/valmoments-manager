@@ -258,7 +258,9 @@
    "TEST.vm-library.reconnect::tests::t3_same_path_stale_library",
    "TEST.vm-library.reconnect::tests::t3_reconnect_persist_undo",
    "E2E.T3.null_id_fallback",
-   "E2E.T3.register_and_reconnect"
+   "E2E.T3.register_and_reconnect",
+   "TEST.vm-library.identity::u3_tests::u3_six_source_groups",
+   "E2E.U3.unverified_blocks_export"
   ],
   "manual": "PLAY-03 真机跨 GOP 逐帧与代理回切",
   "blocked": null,
@@ -323,7 +325,9 @@
    "T2.partial_multi_source_guards",
    "T2.malformed_guards",
    "T2.current_retry_control",
-   "TEST.vm-library.identity::tests::t2_request_validation_variants"
+   "TEST.vm-library.identity::tests::t2_request_validation_variants",
+   "TEST.vm-library.identity::u3_tests::u3_six_source_groups",
+   "E2E.U3.unverified_blocks_export"
   ],
   "manual": "强制关闭后识别未完成任务（真机）",
   "blocked": null,
@@ -386,7 +390,15 @@
    "TEST.vm-library.reconnect::tests::t3_same_path_stale_library",
    "TEST.vm-library.reconnect::tests::t3_reconnect_persist_undo",
    "E2E.T3.null_id_fallback",
-   "E2E.T3.register_and_reconnect"
+   "E2E.T3.register_and_reconnect",
+   "TEST.vm-library.workspace::tests::u1_restart_pick_older_directly_keeps_newer_session",
+   "TEST.vm-library.workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first",
+   "TEST.vm-library.workspace::tests::u1_unsaved_project_same_mtime_and_write_failure",
+   "TEST.vm-library.workspace::tests::u1_memory_edit_d_and_disk_c_both_kept",
+   "TEST.vm-library.workspace::tests::u2_archive_failure_blocks_every_write_path",
+   "TEST.vm-library.workspace::tests::u2_newer_version_and_writable_control",
+   "E2E.U2.read_only_blocks_writes",
+   "E2E.audit_independent_r4"
   ],
   "manual": "重启恢复草稿、另存、单素材重连（真实窗口）",
   "blocked": null,

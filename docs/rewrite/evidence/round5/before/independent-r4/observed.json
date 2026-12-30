@@ -1,0 +1,45 @@
+[
+  {
+    "id": "normal",
+    "ok": true,
+    "enabled": true,
+    "warning": false,
+    "calls": [
+      {
+        "id": "p1",
+        "expectedRevision": 1
+      }
+    ]
+  },
+  {
+    "id": "archive_failed",
+    "ok": false,
+    "enabled": true,
+    "warning": true,
+    "calls": [
+      {
+        "id": "p1",
+        "expectedRevision": 1
+      }
+    ]
+  },
+  {
+    "id": "no_clip_id",
+    "ok": false,
+    "warning": true,
+    "retry": true,
+    "exportPossible": true,
+    "trace": [
+      "reconnect_media",
+      "plan_export"
+    ]
+  },
+  {
+    "id": "offline",
+    "ok": true,
+    "warning": false,
+    "retry": true,
+    "exportPossible": false,
+    "trace": []
+  }
+]

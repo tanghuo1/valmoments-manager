@@ -112,8 +112,9 @@ with tempfile.TemporaryDirectory() as td:
         for sub, cases, att in [('media', [{'id': 'MED-03.x', 'status': 'PASS', 'evidence': 'media-cases.json'}], 'media-cases.json'),
                                 ('core', [{'id': 'TEST.core.x', 'status': 'PASS', 'evidence': 'core.test.log'}], 'core.test.log')]:
             d = os.path.join(r, 'v', sub)
-            summary(d, cases, commit=C, dirty=False)
-            open(os.path.join(d, att), 'w').write('{}')
+            summary(d, cases, commit=C, dirty=False, suite=sub.capitalize())
+            body = json.dumps({'suite': sub, 'cases': [{'id': 'MED-03.x', 'status': 'PASS'}]}) if att.endswith('.json') else 'test x ... ok\n'
+            open(os.path.join(d, att), 'w').write(body)
             open(os.path.join(d, 'commands.txt'), 'w').write('x')
         manifest(os.path.join(r, 'v'))
         if drop:
@@ -150,6 +151,44 @@ with tempfile.TemporaryDirectory() as td:
         o = os.path.join(td, name + '-out')
         p = subprocess.run([sys.executable, os.path.join(HERE, '..', 'ledger.py'), r, o, C, '100', '1'], capture_output=True)
         check(name, p.returncode == want and os.path.isfile(os.path.join(o, 'ledger.json')), {'code': p.returncode})
+
+    # ---------------- U4：附件按精确路径与内容绑定（媒体、界面、性能、安装各有正反对照）
+    def bound(r, sub, case, rel, body, place=None, also=None):
+        d = os.path.join(r, 'v', sub)
+        summary(d, [case], commit=C, dirty=False, suite=sub.capitalize())
+        target = os.path.join(d, place or rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        open(target, 'w', encoding='utf-8').write(body)
+        if also:
+            for rp, b in also:
+                os.makedirs(os.path.dirname(os.path.join(d, rp)), exist_ok=True)
+                open(os.path.join(d, rp), 'w', encoding='utf-8').write(b)
+        manifest(os.path.join(r, 'v'))
+        cs, _, _ = L.load_summaries(r, C, '100', '1')
+        return cs[case['id']]
+    med = {'id': 'MED-05.y', 'status': 'PASS', 'evidence': 'media-cases.json'}
+    good = json.dumps({'suite': 'media', 'cases': [{'id': 'MED-05.y', 'status': 'PASS'}]})
+    scen = [
+        ('u4_media_ok', 'media', med, 'media-cases.json', good, None, None, True),
+        ('u4_other_subdir', 'media', med, 'media-cases.json', good, 'archived/media-cases.json', None, False),
+        ('u4_empty_cases', 'media', med, 'media-cases.json', json.dumps({'suite': 'media', 'cases': []}), None, None, False),
+        ('u4_wrong_suite', 'media', med, 'media-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'MED-05.y', 'status': 'PASS'}]}), None, None, False),
+        ('u4_missing_id', 'media', med, 'media-cases.json', json.dumps({'suite': 'media', 'cases': [{'id': 'MED-05.z', 'status': 'PASS'}]}), None, None, False),
+        ('u4_duplicate_id', 'media', med, 'media-cases.json', json.dumps({'suite': 'media', 'cases': [{'id': 'MED-05.y', 'status': 'PASS'}] * 2}), None, None, False),
+        ('u4_summary_pass_attachment_fail', 'media', med, 'media-cases.json', json.dumps({'suite': 'media', 'cases': [{'id': 'MED-05.y', 'status': 'FAIL'}]}), None, None, False),
+        ('u4_ui_ok', 'ui', {'id': 'E2E.R1.x', 'status': 'PASS', 'evidence': 'e2e/e2e-results.json'}, 'e2e/e2e-results.json', json.dumps({'cases': [{'id': 'R1.x', 'status': 'PASS'}]}), None, None, True),
+        ('u4_ui_flat_name_wrong_place', 'ui', {'id': 'E2E.R1.x', 'status': 'PASS', 'evidence': 'e2e-results.json'}, 'e2e-results.json', json.dumps({'cases': [{'id': 'R1.x', 'status': 'PASS'}]}), 'old/e2e-results.json', None, False),
+        ('u4_perf_ok', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', json.dumps([{'t': '1', 'ws': '1'}]))], True),
+        ('u4_perf_empty_samples', 'bench', {'id': 'PERF-03.ci', 'status': 'PASS', 'evidence': 'bench-cases.json'}, 'bench-cases.json', json.dumps({'suite': 'bench', 'cases': [{'id': 'PERF-03.ci', 'status': 'PASS'}]}), None, [('perf02-memory.json', '[]')], False),
+        ('u4_pkg_ok', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps({'samples': [1, 2], 'avg_mib': 60}), None, None, True),
+        ('u4_pkg_empty', 'package', {'id': 'PERF-01.idle', 'status': 'PASS', 'evidence': 'perf01-idle.json'}, 'perf01-idle.json', json.dumps({'samples': [], 'avg_mib': 60}), None, None, False),
+        ('u4_log_test_missing', 'core', {'id': 'TEST.vm-core.a::b', 'status': 'PASS', 'evidence': 'core.test.log'}, 'core.test.log', 'test a::c ... ok\n', None, None, False),
+        ('u4_empty_log_no_command', 'core', {'id': 'CORE.fmt', 'status': 'PASS', 'evidence': 'core.fmt.log'}, 'core.fmt.log', '', None, None, False),
+        ('u4_empty_log_command_ok', 'core', {'id': 'CORE.fmt', 'status': 'PASS', 'evidence': 'core.fmt.log'}, 'core.fmt.log', '', None, [('commands.txt', 'core.fmt\tcargo fmt --check\texit=0\t1s\n')], True),
+    ]
+    for name, sub, case, rel, body, place, also, want in scen:
+        c = bound(os.path.join(td, name), sub, case, rel, body, place, also)
+        check(name, (c['status'] == 'PASS') == want, {'status': c['status'], 'why': c.get('evidence_problem')})
 
     # ---------------- T5：次数按单位分开、从结构化记录取
     r = os.path.join(td, 't5'); d = os.path.join(r, 'v')

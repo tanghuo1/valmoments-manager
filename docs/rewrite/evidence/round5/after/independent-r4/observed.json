@@ -1,0 +1,39 @@
+[
+  {
+    "id": "normal",
+    "ok": true,
+    "enabled": true,
+    "warning": false,
+    "calls": [
+      {
+        "id": "p1",
+        "expectedRevision": 1
+      }
+    ]
+  },
+  {
+    "id": "archive_failed",
+    "ok": true,
+    "enabled": false,
+    "warning": true,
+    "calls": []
+  },
+  {
+    "id": "no_clip_id",
+    "ok": true,
+    "warning": true,
+    "retry": true,
+    "exportPossible": false,
+    "trace": [
+      "reconnect_media"
+    ]
+  },
+  {
+    "id": "offline",
+    "ok": true,
+    "warning": false,
+    "retry": true,
+    "exportPossible": false,
+    "trace": []
+  }
+]

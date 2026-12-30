@@ -578,6 +578,12 @@ pub struct ProjectView {
     pub path: Option<String>,
     pub dirty: bool,
     pub read_only: bool,
+    /// 只读原因（后端统一判定，界面原样显示）
+    pub read_only_reason: Option<String>,
+    /// 时间线用到、却没有可信来源（引用身份或素材库记录）的素材：不能预览以外的导出，需先确认来源
+    pub unverified: Vec<String>,
+    /// 打开或恢复时额外保全的磁盘草稿（待恢复列表里的键）
+    pub protected: Vec<String>,
     pub can_undo: bool,
     pub can_redo: bool,
     pub total_sec: f64,
@@ -608,22 +614,21 @@ fn used_media(p: &ProjectV1) -> std::collections::BTreeSet<String> {
     p.used_media_ids()
 }
 
-/// 导出依赖的源文件身份：引用里记录的 → 素材库记录（同媒体版本）→ 此刻磁盘（旧工程，较弱，只能发现之后的替换）。
-fn export_guards(st: &AppState, p: &ProjectV1) -> Vec<vm_library::identity::Guard> {
-    let used = used_media(p);
-    let c = st.db.lock().unwrap();
-    p.media
-        .iter()
-        .filter(|m| used.contains(&m.id))
-        .filter_map(|m| {
-            let ident = m
-                .ident
-                .clone()
-                .or_else(|| m.clip_id.as_deref().and_then(|cid| vm_library::identity::from_db(&c, cid)))
-                .or_else(|| vm_library::identity::capture(Path::new(&m.path)))?;
-            Some(vm_library::identity::Guard { media_id: m.id.clone(), path: m.path.clone(), ident })
-        })
-        .collect()
+/// 导出依赖的源文件身份：引用里记录的（便携工程）→ 素材库记录。都没有 → 待核对，拒绝规划与入队，
+/// 不再拿此刻磁盘上的同名文件当原件（用户在工程里「确认来源」登记所选文件后才能导出）。
+fn export_guards(st: &AppState, p: &ProjectV1) -> Result<Vec<vm_library::identity::Guard>, AppError> {
+    let (g, unverified) = vm_library::identity::trusted_guards(p, &st.db.lock().unwrap());
+    if !unverified.is_empty() {
+        let names: Vec<String> = unverified.iter().filter_map(|id| p.media(id)).map(|m| vm_library::paths::file_name(&m.path)).collect();
+        return Err(AppError {
+            code: "SOURCE_UNVERIFIED".into(),
+            message: format!("{} 份素材的来源还没核对：{}。请在工程里确认来源（登记所选文件）后再导出", unverified.len(), names.join("、")),
+            entity_id: unverified.first().cloned(),
+            retryable: false,
+            details: json!(unverified),
+        });
+    }
+    Ok(g)
 }
 
 fn guard_error(p: &ProjectV1, media_id: &str, e: &vm_library::identity::Mismatch) -> AppError {
@@ -656,12 +661,15 @@ fn view(st: &AppState, id: &str, slot: &ProjectSlot) -> ProjectView {
         project: p.clone(),
         path: slot.path.as_ref().map(|x| x.to_string_lossy().to_string()),
         dirty: slot.dirty,
-        read_only: slot.read_only,
+        read_only: slot.read_only.is_some(),
+        read_only_reason: slot.read_only.as_ref().map(|r| r.message()),
+        protected: slot.protected.clone(),
         can_undo: slot.session.can_undo(),
         can_redo: slot.session.can_redo(),
         plan,
         plan_error,
         offline,
+        unverified: vm_library::identity::trusted_guards(p, &st.db.lock().unwrap()).1,
     }
 }
 
@@ -765,9 +773,7 @@ pub fn get_project(st: St, id: String) -> R<ProjectView> {
 pub fn apply_edit(st: St, id: String, expected_revision: u64, edit: Edit) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
-    if slot.read_only {
-        return Err(invalid("高版本工程只读，请另存为副本后编辑"));
-    }
+    writable(slot, &id)?;
     let r: EditResult =
         slot.session.apply(expected_revision, &edit).map_err(|e| AppError::new(e.code(), e.to_string()).entity(id.clone()))?;
     let _ = r;
@@ -782,6 +788,7 @@ pub fn add_to_project(st: St, id: String, expected_revision: u64, items: Vec<New
     let (existing_media, n_segs) = {
         let g = st.projects.lock().unwrap();
         let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+        writable(slot, &id)?;
         let p = slot.session.project();
         (p.media.clone(), p.timeline.len())
     };
@@ -821,6 +828,7 @@ pub fn replace_segment(st: St, id: String, expected_revision: u64, segment_id: S
     let existing = {
         let g = st.projects.lock().unwrap();
         let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+        writable(slot, &id)?;
         if slot.session.revision() != expected_revision {
             return Err(AppError::new(codes::STALE_REVISION, "工程已有新的修改，请重试").entity(id.clone()));
         }
@@ -856,6 +864,7 @@ pub fn replace_segment(st: St, id: String, expected_revision: u64, segment_id: S
 pub fn undo_project(st: St, id: String, expected_revision: u64) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+    writable(slot, &id)?;
     slot.session.undo(expected_revision).map_err(|e| AppError::new(e.code(), e.to_string()))?;
     slot.dirty = true;
     slot.autosave_error = autosave(&st, slot).err();
@@ -866,32 +875,32 @@ pub fn undo_project(st: St, id: String, expected_revision: u64) -> R<ProjectView
 pub fn redo_project(st: St, id: String, expected_revision: u64) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+    writable(slot, &id)?;
     slot.session.redo(expected_revision).map_err(|e| AppError::new(e.code(), e.to_string()))?;
     slot.dirty = true;
     slot.autosave_error = autosave(&st, slot).err();
     Ok(view(&st, &id, slot))
 }
 
-fn drafts(st: &AppState) -> vm_library::drafts::DraftStore {
-    vm_library::drafts::DraftStore::new(st.paths.projects.join(".autosave"))
+/// 写入许可：只读工程（归档失败）拒绝一切原位写入；返回 READ_ONLY 与原因
+fn writable(slot: &ProjectSlot, id: &str) -> Result<(), AppError> {
+    slot.ensure_writable().map_err(|m| AppError::new("READ_ONLY", m).entity(id.to_string()))
 }
 
-fn autosave_path(st: &AppState, id: &str) -> PathBuf {
-    drafts(st).session_path(id)
+fn drafts(st: &AppState) -> vm_library::drafts::DraftStore {
+    vm_library::drafts::DraftStore::new(st.paths.projects.join(".autosave"))
 }
 
 /// 自动保存（会话草稿）：失败返回原因（界面显示，不吞掉）。测试可用 VM_FAIL_AUTOSAVE=1 注入失败。
 /// 只写会话草稿；待处理的恢复副本在另一个目录，不会被覆盖。
 fn autosave(st: &AppState, slot: &mut ProjectSlot) -> Result<(), String> {
-    if slot.read_only {
+    if slot.read_only.is_some() {
         return Ok(());
     }
     if std::env::var_os("VM_FAIL_AUTOSAVE").is_some() {
         return Err("自动保存失败（测试注入）".into());
     }
-    let sha = drafts(st).write_session(slot.session.project()).map_err(|e| format!("自动保存失败：{e}"))?;
-    slot.autosave_sha = Some(sha);
-    Ok(())
+    vm_library::workspace::autosave(&drafts(st), slot)
 }
 
 fn mtime_ms(p: &Path) -> Option<i64> {
@@ -921,6 +930,8 @@ pub fn save_project(st: St, id: String, path: Option<String>, expected_revision:
 fn save_project_inner(st: &AppState, id: String, path: Option<String>, expected_revision: Option<u64>) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+    // 只读（归档失败）：不论保存到原路径还是别的路径都拒绝——同一工程 ID 写出去会解除保护；只能另存为新工程
+    writable(slot, &id)?;
     // 保存的必须是用户确认时看到的版本；之后又有新编辑 → 拒绝，让界面重新确认
     if let Some(er) = expected_revision {
         if er != slot.session.revision() {
@@ -952,7 +963,6 @@ fn save_project_inner(st: &AppState, id: String, path: Option<String>, expected_
     })?;
     slot.path = Some(target.clone());
     slot.dirty = false;
-    slot.read_only = false;
     slot.recovery = None;
     let p = slot.session.project().clone();
     let v = view(st, &id, slot);
@@ -980,118 +990,52 @@ pub fn save_project_as(st: St, id: String, name: String) -> R<ProjectView> {
     let copy = {
         let g = st.projects.lock().unwrap();
         let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
-        let mut p = slot.session.project().clone();
-        p.id = format!("p{:x}", now_ms());
-        p.name = Some(name.clone());
-        p
+        // 另存为新工程：新 ID；原工程（含只读状态）不变
+        vm_library::workspace::save_as_copy(slot, &format!("p{:x}", now_ms()), &name)
     };
-    let nid = copy.id.clone();
-    st.projects.lock().unwrap().insert(nid.clone(), ProjectSlot::new(EditSession::new(copy), None, true));
+    let nid = copy.session.project().id.clone();
+    st.projects.lock().unwrap().insert(nid.clone(), copy);
     let target = fileops::unique_target(&st.paths.projects, &format!("{name}.vmproj"));
     save_project_inner(&st, nid, Some(target.to_string_lossy().to_string()), None)
 }
 
 #[tauri::command]
 pub fn open_project(st: St, path: String) -> R<ProjectView> {
+    // 先只读解析拿到工程 ID，确认没有同 ID 的未保存会话，再走统一的打开前检查
     let text = std::fs::read_to_string(&path).map_err(|e| AppError::new(codes::IO, format!("无法读取工程：{e}")))?;
-    let project = match ProjectV1::from_json(&text) {
-        Ok(p) => p,
-        Err(vm_core::project::ProjectError::NewerVersion(v)) => {
-            return Err(AppError::new(codes::INVALID, format!("工程版本 {v} 由更新的程序创建，本版本无法编辑，原文件未改动")));
-        }
-        Err(e) => return Err(invalid(format!("工程文件无效：{e}"))),
-    };
-    let id = project.id.clone();
-    if let Some(open) = st.projects.lock().unwrap().get(&id) {
-        if open.dirty {
+    if let Ok(p) = ProjectV1::from_json(&text) {
+        if st.projects.lock().unwrap().get(&p.id).is_some_and(|o| o.dirty) {
             return Err(AppError::new("UNSAVED", "同一个工程已经打开且有未保存的修改，请先保存或关闭"));
         }
     }
-    let mut slot = ProjectSlot::new(EditSession::new(project), Some(PathBuf::from(&path)), false);
-    // 会话草稿与工程文件内容不同（不论修改时间先后），或草稿读不了、无法解析、由更新的程序写的 →
-    // 先原子归档为待处理副本（原始字节不动），之后的自动保存/手动保存不会碰它；再提供选择。
-    // 归档失败 → 只读打开，原草稿留在原处。
-    use vm_library::drafts::DraftProbe;
-    let store = drafts(&st);
-    let fm = mtime_ms(Path::new(&path));
-    let probe = store.probe_session(&id);
-    let (needs, segs, am, note) = match &probe {
-        DraftProbe::None => (false, 0, 0, None),
-        DraftProbe::Readable { project: ap, ms, .. } => (ap != slot.session.project(), ap.timeline.len(), ms.unwrap_or(0), None),
-        DraftProbe::Unreadable { reason } => (true, 0, 0, Some(format!("发现读不了的草稿（{reason}）"))),
-        DraftProbe::Corrupt { reason, .. } => (true, 0, 0, Some(format!("发现无法解析的草稿（{reason}），已原样保存，不会被覆盖"))),
-        DraftProbe::Newer { version, .. } => {
-            (true, 0, 0, Some(format!("发现由更新的程序写的草稿（格式 {version}），已原样保存，不会被覆盖")))
-        }
-    };
-    if needs {
-        let src = if note.is_some() { "unreadable" } else { "autosave" };
-        match store.archive_session(&id, src) {
-            Ok(Some(pd)) => {
-                slot.recovery =
-                    Some(Recovery { key: pd.key, error: note, autosave_path: pd.path, autosave_ms: am, file_ms: fm, segments: segs });
-            }
-            Ok(None) => {}
-            Err(e) => {
-                slot.read_only = true;
-                slot.recovery = Some(Recovery {
-                    key: String::new(),
-                    error: Some(format!("无法把草稿移到安全位置（{e}），工程以只读打开以免覆盖它")),
-                    autosave_path: store.session_path(&id).to_string_lossy().to_string(),
-                    autosave_ms: am,
-                    file_ms: fm,
-                    segments: segs,
-                });
-            }
-        }
-    }
+    let slot = vm_library::workspace::open_file(&drafts(&st), Path::new(&path)).map_err(open_err)?;
+    let id = slot.session.project().id.clone();
     let v = view(&st, &id, &slot);
     st.projects.lock().unwrap().insert(id, slot);
     Ok(v)
+}
+
+fn open_err(e: vm_library::workspace::OpenError) -> AppError {
+    use vm_library::workspace::OpenError;
+    match e {
+        OpenError::Io(m) => AppError::new(codes::IO, m),
+        OpenError::Invalid(m) => invalid(m),
+        OpenError::Newer(v) => AppError::new(codes::INVALID, format!("工程版本 {v} 由更新的程序创建，本版本无法编辑，原文件未改动")),
+    }
 }
 
 /// 处理恢复：restore=载入待处理副本为未保存工程（会话草稿写好后才删副本）；
 /// discard=保留原版并删除这份待处理副本；later=收起提示，副本保留在恢复列表里。
 #[tauri::command]
 pub fn resolve_recovery(st: St, id: String, action: String, expected_revision: Option<u64>) -> R<ProjectView> {
+    use vm_library::workspace::RecoveryError;
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
-    let Some(rec) = slot.recovery.clone() else { return Ok(view(&st, &id, slot)) };
-    let store = drafts(&st);
-    if rec.key.is_empty() {
-        // 归档失败的情况：只允许稍后处理（工程保持只读），不删除任何文件
-        if action != "later" {
-            return Err(AppError::new(codes::IO, rec.error.unwrap_or_else(|| "草稿未能归档".into())));
-        }
-        slot.recovery = None;
-        return Ok(view(&st, &id, slot));
-    }
-    match action.as_str() {
-        "restore" => {
-            // 当前会话有未保存内容或撤销记录 → 先另存为独立待处理副本，再原子写入草稿，成功后才替换内存会话。
-            // 任何一步失败：当前会话、撤销记录、待处理副本都保持原样。
-            let er = expected_revision.unwrap_or(slot.session.revision());
-            let protect = slot.dirty || slot.session.can_undo();
-            let r = store.restore_pending(&slot.session, er, protect, &rec.key).map_err(|e| match e {
-                vm_library::drafts::RestoreError::Stale => {
-                    AppError::new(codes::STALE_REVISION, "恢复前工程又有新的修改，请再确认一次").entity(id.clone())
-                }
-                vm_library::drafts::RestoreError::Io(m) => AppError::new(codes::IO, m).retryable(),
-            })?;
-            slot.session = EditSession::new(r.project);
-            slot.dirty = true;
-            slot.read_only = false;
-            slot.autosave_sha = Some(r.session_sha);
-            slot.autosave_error = None;
-            slot.recovery = None;
-            slot.saved_current = r.saved_current.map(|p| p.key);
-        }
-        "discard" => {
-            store.remove_pending(&rec.key);
-            slot.recovery = None;
-        }
-        _ => slot.recovery = None,
-    }
+    vm_library::workspace::resolve_recovery(&drafts(&st), slot, &action, expected_revision).map_err(|e| match e {
+        RecoveryError::Stale => AppError::new(codes::STALE_REVISION, "恢复前工程又有新的修改，请再确认一次").entity(id.clone()),
+        RecoveryError::Io(m) => AppError::new(codes::IO, m).retryable(),
+        RecoveryError::ReadOnly(m) => AppError::new("READ_ONLY", m).entity(id.clone()),
+    })?;
     Ok(view(&st, &id, slot))
 }
 
@@ -1100,41 +1044,18 @@ pub fn resolve_recovery(st: St, id: String, action: String, expected_revision: O
 pub fn reopen_pending(st: St, key: String) -> R<ProjectView> {
     let store = drafts(&st);
     let pd = store.find_pending(&key).ok_or_else(|| AppError::new(codes::NOT_FOUND, "这份草稿已不存在"))?;
-    let rec = |file_ms| Recovery {
-        key: pd.key.clone(),
-        error: None,
-        autosave_path: pd.path.clone(),
-        autosave_ms: pd.draft_ms.unwrap_or(pd.archived_ms),
-        file_ms,
-        segments: pd.segments,
-    };
     {
         let mut g = st.projects.lock().unwrap();
         if let Some(slot) = g.get_mut(&pd.project_id) {
-            slot.recovery = Some(rec(slot.path.as_deref().and_then(mtime_ms)));
+            slot.recovery = Some(vm_library::workspace::pending_recovery(&pd, slot.path.as_deref().and_then(mtime_ms)));
             return Ok(view(&st, &pd.project_id, slot));
         }
     }
-    let saved: Option<PathBuf> = {
+    // 未打开：统一的打开前检查——磁盘上较新的会话草稿先保全，之后恢复或自动保存都不会覆盖它
+    let slot = {
         let c = st.db.lock().unwrap();
-        c.query_row("SELECT path FROM projects WHERE id=?1", params![pd.project_id], |r| r.get::<_, String>(0))
-            .ok()
-            .map(PathBuf::from)
-            .filter(|p| p.is_file())
+        vm_library::workspace::reopen_pending(&store, &c, &key).map_err(open_err)?
     };
-    let mut slot = match &saved {
-        Some(f) => {
-            let t = std::fs::read_to_string(f).map_err(|e| AppError::new(codes::IO, format!("无法读取工程：{e}")))?;
-            let p = ProjectV1::from_json(&t).map_err(|e| invalid(format!("工程文件无效：{e}")))?;
-            ProjectSlot::new(EditSession::new(p), Some(f.clone()), false)
-        }
-        None => {
-            // 从未保存过的工程：以草稿内容为基础打开（未保存），副本仍保留到明确处理
-            let p = store.load_pending(&key).map_err(|e| AppError::new(codes::IO, e))?;
-            ProjectSlot::new(EditSession::new(p), None, true)
-        }
-    };
-    slot.recovery = Some(rec(saved.as_deref().and_then(mtime_ms)));
     let v = view(&st, &pd.project_id, &slot);
     st.projects.lock().unwrap().insert(pd.project_id.clone(), slot);
     Ok(v)
@@ -1200,16 +1121,10 @@ pub fn open_autosave(st: St, id: String) -> R<ProjectView> {
     if st.projects.lock().unwrap().get(&id).is_some_and(|o| o.dirty) {
         return Err(AppError::new("UNSAVED", "同一个工程已经打开且有未保存的修改，请先保存或关闭"));
     }
-    let auto = autosave_path(&st, &id);
-    let t = std::fs::read_to_string(&auto).map_err(|e| AppError::new(codes::IO, format!("草稿不可读：{e}")))?;
-    let p = ProjectV1::from_json(&t).map_err(|e| invalid(format!("草稿无效：{e}")))?;
-    let saved: Option<PathBuf> = {
+    let slot = {
         let c = st.db.lock().unwrap();
-        c.query_row("SELECT path FROM projects WHERE id=?1", params![id], |r| r.get::<_, String>(0)).ok().map(PathBuf::from)
+        vm_library::workspace::open_session_draft(&drafts(&st), &c, &id).map_err(open_err)?
     };
-    let mut slot = ProjectSlot::new(EditSession::new(p), saved.filter(|x| x.is_file()), true);
-    // 明确打开了这份会话草稿 → 由本会话接管，保存成功后清理它
-    slot.autosave_sha = Some(vm_library::drafts::sha(t.as_bytes()));
     let v = view(&st, &id, &slot);
     st.projects.lock().unwrap().insert(id, slot);
     Ok(v)
@@ -1256,6 +1171,11 @@ pub fn reconnect_media(
     force: bool,
     confirm_replace: Option<bool>,
 ) -> R<ProjectView> {
+    {
+        let g = st.projects.lock().unwrap();
+        let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
+        writable(slot, &id)?;
+    }
     let tools = st.tools()?;
     let pr = vm_media::probe(tools, Path::new(&new_path)).map_err(|e| AppError::new(e.code(), e.to_string()))?;
     let mut g = st.projects.lock().unwrap();
@@ -1481,7 +1401,7 @@ pub fn plan_export(st: St, req: PlanReq) -> R<PlanView> {
             .entity(m.id.clone()));
         }
     }
-    let guards = export_guards(&st, &project);
+    let guards = export_guards(&st, &project)?;
     if let Err((mid, e)) = vm_library::identity::check_all(&guards) {
         return Err(guard_error(&project, &mid, &e));
     }

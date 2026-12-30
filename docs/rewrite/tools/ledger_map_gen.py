@@ -103,6 +103,13 @@ for i in ('VM-23','MED-06','VM-24'): more(i, T2T)
 more('VM-19', T3T)
 for i in ('PLAY-01','PERF-02','VM-33'): more(i, T5T)
 more('VM-13', ['BENCH.query_1k'])
+# 第五轮 U1～U5
+U12=[L('workspace::tests::u1_restart_pick_older_directly_keeps_newer_session'),L('workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first'),
+     L('workspace::tests::u1_unsaved_project_same_mtime_and_write_failure'),L('workspace::tests::u1_memory_edit_d_and_disk_c_both_kept'),
+     L('workspace::tests::u2_archive_failure_blocks_every_write_path'),L('workspace::tests::u2_newer_version_and_writable_control')]+E('U2.read_only_blocks_writes','audit_independent_r4')
+U3T=[L('identity::u3_tests::u3_six_source_groups')]+E('U3.unverified_blocks_export')
+more('VM-25', U12)
+for i in ('VM-19','VM-23'): more(i, U3T)
 assert len(M)==72, len(M)
 import os
 json.dump(M, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ledger-map.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

@@ -247,6 +247,11 @@ jobs:
           mkdir -p ledger-out
           python3 docs/rewrite/tools/audit_ledger3.py docs/rewrite/ledger.py runs ledger-out/audit-ledger3.json
           python3 docs/rewrite/tools/check_audit_ledger3.py ledger-out/audit-ledger3.json ledger-out/audit-ledger3-check.json
+      - name: 附件精确路径与内容绑定（第四轮审核脚本五组场景，任一未阻断即失败）
+        if: always()
+        run: |
+          mkdir -p ledger-out
+          python3 docs/rewrite/tools/audit_paths4.py docs/rewrite runs ledger-out/attachment-binding.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
