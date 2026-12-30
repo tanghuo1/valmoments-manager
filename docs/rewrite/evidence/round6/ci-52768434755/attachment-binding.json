@@ -1,0 +1,52 @@
+[
+  {
+    "scenario": "complete",
+    "statuses": {
+      "VM-27": "PASS",
+      "MED-03": "PASS",
+      "MED-05": "PASS"
+    },
+    "exitcode": 0,
+    "ok": true
+  },
+  {
+    "scenario": "missing_before_manifest",
+    "statuses": {
+      "VM-27": "NOT_RUN",
+      "MED-03": "NOT_RUN",
+      "MED-05": "NOT_RUN"
+    },
+    "exitcode": 3,
+    "ok": true
+  },
+  {
+    "scenario": "other_subdir",
+    "statuses": {
+      "VM-27": "NOT_RUN",
+      "MED-03": "NOT_RUN",
+      "MED-05": "NOT_RUN"
+    },
+    "exitcode": 3,
+    "ok": true
+  },
+  {
+    "scenario": "prefix_sibling",
+    "statuses": {
+      "VM-27": "NOT_RUN",
+      "MED-03": "NOT_RUN",
+      "MED-05": "NOT_RUN"
+    },
+    "exitcode": 3,
+    "ok": true
+  },
+  {
+    "scenario": "empty_json",
+    "statuses": {
+      "VM-27": "NOT_RUN",
+      "MED-03": "NOT_RUN",
+      "MED-05": "NOT_RUN"
+    },
+    "exitcode": 3,
+    "ok": true
+  }
+]
