@@ -107,16 +107,23 @@ pub(super) fn scan_dir(st: &AppState, dir: &Path) {
     st.reload_index().unwrap();
 }
 
-/// 检索选片：走 search_clips 命令同一函数，按文件名取 ID
+/// 检索选片：走 search_clips 命令同一函数，按文件名取 ID。
+/// 同路径换片后旧行按设计保留为 offline（原收藏与对局信息仍在旧行上），同名会有两行：只取唯一一条在线记录；
+/// 在线记录多于一条即判歧义失败（不靠检索排序挑第一条——Windows 复制保留修改时间，新旧两行排序并列，CI 52986335074 因此取到旧行）。
 pub(super) fn pick(st: &AppState, file: &str) -> String {
     let raw =
         search_clips_inner(st, search::Query { limit: 500, request_id: Some(format!("pick-{file}")), ..Default::default() }, None).unwrap();
     let v: Value = serde_json::from_str(raw.get()).unwrap();
     assert_eq!(v["request_id"], format!("pick-{file}"));
-    v["items"].as_array().unwrap().iter().find(|c| c["file_name"] == file).unwrap_or_else(|| panic!("素材库里没有 {file}"))["id"]
-        .as_str()
-        .unwrap()
-        .to_string()
+    let hits: Vec<&Value> = v["items"].as_array().unwrap().iter().filter(|c| c["file_name"] == file).collect();
+    let live: Vec<&Value> = hits.iter().copied().filter(|c| c["status"] != "offline").collect();
+    let chosen = match (live.len(), hits.len()) {
+        (1, _) => live[0],
+        (0, 1) => hits[0],
+        (0, 0) => panic!("素材库里没有 {file}"),
+        _ => panic!("素材库里 {file} 有 {} 条在线记录（共 {} 条），无法唯一选片：{hits:?}", live.len(), hits.len()),
+    };
+    chosen["id"].as_str().unwrap().to_string()
 }
 
 pub(super) fn pts(m: &vm_core::MediaRef, sec: Rational) -> String {
