@@ -1,0 +1,17 @@
+# 2026-12-31T02:51:44Z nice -n 15 cargo test --locked -p vm-library --lib review6_ -- --nocapture --test-threads=1
+   Compiling vm-library v0.1.0 (/workspace/projects/12a20d23-139d-4091-98fc-1b0513ac02a9/ValMoments/desktop/crates/library)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.10s
+     Running unittests src/lib.rs (/workspace/.vmtarget/debug/build/vm-library/acc805ea902748e6/out/vm_library-acc805ea902748e6)
+
+running 6 tests
+test reconnect::tests::review6_non_sampled_edit_during_confirmation ... 原身份判为相同=true, 确认被接收=false, 当前行数=1
+ok
+test workspace::tests::review6_archive_control ... ok
+test workspace::tests::review6_backup_pruning_isolated_by_project ... ok
+test workspace::tests::review6_cross_volume_db_rollback ... ignored, Set VM_REVIEW_VOLUME to a writable temporary directory on a different drive
+test workspace::tests::review6_open_restore_changed_base ... ok
+test workspace::tests::review6_pending_restore_changed_base ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 65 filtered out; finished in 0.19s
+
+exit=0

@@ -1,0 +1,4 @@
+# 2026-12-31T03:42:44Z python3 files/review6/repro/retest-bench.py /workspace/.vmtarget/release/vmtest ValMoments/desktop/tools/vmtest/src/bench.rs ValMoments/docs/rewrite/evidence/round7/post/batch2/regress/bench.json
+cases 53 built-in injections 49 detected 52
+[('control', 0, [])]
+exit=0

@@ -1,0 +1,13 @@
+# 2026-12-31T02:53:09Z nice -n 15 cargo test --locked -p valmoments-studio --bin valmoments-studio review6_rc -- --nocapture --test-threads=1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.68s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 4 tests
+test commands::tests::review6_rc_good_control ... ok
+test commands::tests::review6_rc_indexed_during_prompt ... ok
+test commands::tests::review6_rc_mismatch_swapped ... ok
+test commands::tests::review6_rc_release_failure ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.37s
+
+exit=0

@@ -1,0 +1,162 @@
+[
+  {
+    "file": "手动 30 秒.mp4",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "1800000000/29983333",
+        "duration": "29.983333",
+        "nb_frames": "1800",
+        "nb_read_frames": "1800"
+      }
+    ],
+    "format": {
+      "duration": "30.000000"
+    },
+    "packets": 1800,
+    "tail": [
+      {
+        "pts_time": "29.950000",
+        "flags": "___"
+      },
+      {
+        "pts_time": "29.966666",
+        "flags": "___"
+      },
+      {
+        "pts_time": "29.983333",
+        "flags": "___"
+      }
+    ]
+  },
+  {
+    "file": "变化 29 秒.mp4",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "580000000/9661111",
+        "duration": "28.983333",
+        "nb_frames": "1740",
+        "nb_read_frames": "1740"
+      }
+    ],
+    "format": {
+      "duration": "29.000000"
+    },
+    "packets": 1740,
+    "tail": [
+      {
+        "pts_time": "28.950000",
+        "flags": "___"
+      },
+      {
+        "pts_time": "28.966666",
+        "flags": "___"
+      },
+      {
+        "pts_time": "28.983333",
+        "flags": "___"
+      }
+    ]
+  },
+  {
+    "file": "击杀速剪 18 秒.mp4",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "1080000000/17983333",
+        "duration": "17.983333",
+        "nb_frames": "1080",
+        "nb_read_frames": "1080"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    },
+    "packets": 1080,
+    "tail": [
+      {
+        "pts_time": "17.950000",
+        "flags": "___"
+      },
+      {
+        "pts_time": "17.966666",
+        "flags": "___"
+      },
+      {
+        "pts_time": "17.983333",
+        "flags": "___"
+      }
+    ]
+  },
+  {
+    "file": "同名.mp4",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "r_frame_rate": "60/1",
+        "avg_frame_rate": "600000000/9983333",
+        "duration": "9.983333",
+        "nb_frames": "600",
+        "nb_read_frames": "600"
+      }
+    ],
+    "format": {
+      "duration": "10.000000"
+    },
+    "packets": 600,
+    "tail": [
+      {
+        "pts_time": "9.950000",
+        "flags": "___"
+      },
+      {
+        "pts_time": "9.966666",
+        "flags": "___"
+      },
+      {
+        "pts_time": "9.983333",
+        "flags": "___"
+      }
+    ]
+  },
+  {
+    "file": "16比10原始.mp4",
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "r_frame_rate": "30/1",
+        "avg_frame_rate": "30000000/983333",
+        "duration": "1.966666",
+        "nb_frames": "60",
+        "nb_read_frames": "60"
+      }
+    ],
+    "format": {
+      "duration": "2.000000"
+    },
+    "packets": 60,
+    "tail": [
+      {
+        "pts_time": "1.900000",
+        "flags": "___"
+      },
+      {
+        "pts_time": "1.933333",
+        "flags": "___"
+      },
+      {
+        "pts_time": "1.966666",
+        "flags": "___"
+      }
+    ]
+  }
+]

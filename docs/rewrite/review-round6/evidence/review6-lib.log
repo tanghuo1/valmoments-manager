@@ -1,0 +1,43 @@
+   Compiling vm-library v0.1.0 (<REVIEW>\extra3\crates\library)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.84s
+     Running unittests src\lib.rs (<REVIEW>/target-core\debug\build\vm-library/7a21c4c2e9b9f89b\out\vm_library-7a21c4c2e9b9f89b.exe)
+
+running 7 tests
+原身份判为相同=true, 确认被接收=true, 当前行数=2
+
+thread 'reconnect::tests::review6_non_sampled_edit_during_confirmation' (26408) panicked at crates\library\src\reconnect.rs:571:9:
+确认期间修改了采样外的内容，不能按之前的确认登记
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test reconnect::tests::review6_non_sampled_edit_during_confirmation ... FAILED
+test workspace::tests::review6_archive_control ... ok
+
+thread 'workspace::tests::review6_backup_pruning_isolated_by_project' (42972) panicked at crates\library\src\workspace.rs:1225:13:
+保存 sample 后不应清除 sample-0 仅有的一份旧版本
+test workspace::tests::review6_backup_pruning_isolated_by_project ... FAILED
+test workspace::tests::review6_cross_volume_db_rollback ... ignored, Set VM_REVIEW_VOLUME to a writable temporary directory on a different drive
+
+thread 'workspace::tests::review6_open_restore_changed_base' (47712) panicked at crates\library\src\workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=false, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+test workspace::tests::review6_open_restore_changed_base ... FAILED
+
+thread 'workspace::tests::review6_pending_restore_changed_base' (47032) panicked at crates\library\src\workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=true, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+test workspace::tests::review6_pending_restore_changed_base ... FAILED
+锁定目标=true, 返回=Err(Db("数据库错误：database is locked（工程文件已恢复原状，草稿仍保留）")), 目标原字节保留=false, 备份存在=true, 草稿存在=true
+
+thread 'workspace::tests::review6_rollback_locked_target_reports_truth' (11584) panicked at crates\library\src\workspace.rs:1289:9:
+回滚被阻止时必须报告真实状态，提供可恢复备份
+test workspace::tests::review6_rollback_locked_target_reports_truth ... FAILED
+
+failures:
+
+failures:
+    reconnect::tests::review6_non_sampled_edit_during_confirmation
+    workspace::tests::review6_backup_pruning_isolated_by_project
+    workspace::tests::review6_open_restore_changed_base
+    workspace::tests::review6_pending_restore_changed_base
+    workspace::tests::review6_rollback_locked_target_reports_truth
+
+test result: FAILED. 1 passed; 5 failed; 1 ignored; 0 measured; 49 filtered out; finished in 2.68s
+
+error: test failed, to rerun pass `-p vm-library --lib`

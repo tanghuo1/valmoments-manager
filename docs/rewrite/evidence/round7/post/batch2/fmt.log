@@ -1,0 +1,28 @@
+# 2026-12-31T03:37:34Z nice -n 15 cargo fmt --all -- --check
+Diff in /workspace/projects/12a20d23-139d-4091-98fc-1b0513ac02a9/ValMoments/desktop/tools/vmtest/src/bench.rs:312:
+         .filter(|e| !clips_sc.contains(e))
+         .collect();
+     if !unknown.is_empty() {
+[31m-        problems.push(format!(
+[m[31m-            "画面码 {} 不在场景素材 {} 之内",
+[m[31m-            unknown.into_iter().collect::<Vec<_>>().join("/"),
+[m[31m-            clips_sc.concat()
+[m[31m-        ));
+[m[32m+        problems.push(format!("画面码 {} 不在场景素材 {} 之内", unknown.into_iter().collect::<Vec<_>>().join("/"), clips_sc.concat()));
+[m     }
+     let self_exp: std::collections::BTreeSet<String> =
+         list.iter().filter_map(|s| s.get("expect_frame")).filter(|f| f.as_u64() != Some(first_frame)).map(|f| f.to_string()).collect();
+Diff in /workspace/projects/12a20d23-139d-4091-98fc-1b0513ac02a9/ValMoments/desktop/tools/vmtest/src/bench.rs:329:
+     let off: Vec<&Value> = list.iter().filter(|s| s["code"]["frame"].as_u64() != Some(first_frame)).collect();
+     if !off.is_empty() {
+         let fr: std::collections::BTreeSet<String> = off.iter().map(|s| s["code"]["frame"].to_string()).collect();
+[31m-        problems.push(format!(
+[m[31m-            "{} 条首帧为第 {} 帧，场景要求第 {first_frame} 帧",
+[m[31m-            off.len(),
+[m[31m-            fr.into_iter().collect::<Vec<_>>().join("/")
+[m[31m-        ));
+[m[32m+        problems.push(format!("{} 条首帧为第 {} 帧，场景要求第 {first_frame} 帧", off.len(), fr.into_iter().collect::<Vec<_>>().join("/")));
+[m     }
+     let mut first_set: Option<std::collections::BTreeSet<String>> = None;
+     let mut ok_ms: Vec<f64> = Vec::new();
+exit=1

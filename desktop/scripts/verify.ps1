@@ -184,12 +184,41 @@ function Suite-Core {
     $code = $r.code
     if (-not $Inject) {
       # 第六轮：桌面命令层实测（不起窗口，调用 save_project_inner / open_autosave_inner / reconnect_media_inner）
+      # 第七轮：审核包 review6_rc 四项原样并入，另加 W1/W3/W4/W5 命令层用例；W5 视频闭环用随包 ffmpeg（缺失即失败，不跳过）
       $cmdTests = @('TEST.valmoments-studio.commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project',
-        'TEST.valmoments-studio.commands::tests::cmd_v2_v3_reconnect_token_and_rollback')
+        'TEST.valmoments-studio.commands::tests::cmd_v2_v3_reconnect_token_and_rollback',
+        'TEST.valmoments-studio.commands::tests::review6_rc_good_control',
+        'TEST.valmoments-studio.commands::tests::review6_rc_release_failure',
+        'TEST.valmoments-studio.commands::tests::review6_rc_indexed_during_prompt',
+        'TEST.valmoments-studio.commands::tests::review6_rc_mismatch_swapped',
+        'TEST.valmoments-studio.commands::tests::cmd_w1_open_pending_and_in_memory_restore_never_overwrite_changed_base',
+        'TEST.valmoments-studio.commands::tests::cmd_w3_save_not_restored_is_reported_and_retry_succeeds',
+        'TEST.valmoments-studio.commands::tests::cmd_w4_commit_failure_keeps_session_connection_and_retry',
+        'TEST.valmoments-studio.commands::tests::cmd_w5_mismatch_and_stale_share_one_token_flow',
+        'TEST.valmoments-studio.commands::tests::cmd_w5_two_decodable_videos_probe_reconnect_undo_save_export',
+        'TEST.valmoments-studio.commands::tests::cmd_w5_confirm_token_expires_after_10_minutes')
       Expect $cmdTests
-      $r2 = Run-Step 'core.cmd_test' 'cargo' @('test', '-p', 'valmoments-studio', '--bin', 'valmoments-studio', '--', 'commands::tests', '--test-threads=1')
+      # 第七轮 W3：审核包的 Windows 真实文件锁回滚用例（cfg(windows)，在上面的 Rust 全量测试里运行）
+      Expect @('TEST.vm-library.workspace::tests::review6_rollback_locked_target_reports_truth')
+      # 第七轮 W6：合法场景清单 / 双端共用向量 / 应用侧协议声明（在上面的 Rust 全量测试里运行）
+      Expect @('TEST.vmtest.bench::tests::w6_shared_vectors_reject_with_expected_reason', 'TEST.vmtest.bench::tests::w6_scenario_matches_constants',
+        'TEST.vmtest.bench::tests::w6_app_bench_declares_protocol_and_switch_frame')
+      $r2 = Run-Step 'core.cmd_test' 'cargo' @('test', '-p', 'valmoments-studio', '--bin', 'valmoments-studio', '--', 'commands::tests', '--test-threads=1') $Desktop @{ VM_FFMPEG_DIR = $FfDir }
       $n += Parse-CargoTests $r2.log
       if ($r2.code -ne 0) { $code = $r2.code }
+      # 第七轮 W3：审核包跨卷用例（默认 ignored）。CI 的 RUNNER_TEMP 与系统临时目录在不同盘时才能运行；同盘则如实记 BLOCKED
+      $xv = 'TEST.vm-library.workspace::tests::review6_cross_volume_db_rollback'
+      $sysTmp = [IO.Path]::GetTempPath()
+      if ($env:RUNNER_TEMP -and ([IO.Path]::GetPathRoot($env:RUNNER_TEMP) -ne [IO.Path]::GetPathRoot($sysTmp))) {
+        Expect @($xv)
+        $vol = Join-Path $env:RUNNER_TEMP 'vm-review-volume'
+        New-Item -ItemType Directory -Force $vol | Out-Null
+        $r3 = Run-Step 'core.cross_volume' 'cargo' @('test', '-p', 'vm-library', '--lib', 'review6_cross_volume_db_rollback', '--', '--ignored', '--nocapture', '--test-threads=1') $Desktop @{ VM_REVIEW_VOLUME = $vol }
+        $n += Parse-CargoTests $r3.log
+        if ($r3.code -ne 0) { $code = $r3.code }
+      } else {
+        Add-Case $xv 'BLOCKED' '另一卷上可写的临时目录' "系统临时目录 $sysTmp 与 RUNNER_TEMP 同盘或未设置" '' '设置 VM_REVIEW_VOLUME 为另一卷目录后手动运行' 'environment'
+      }
     }
     $failed = @($Cases | Where-Object { $_.id -like 'TEST.*' -and $_.status -eq 'FAIL' }).Count
     $ok = ($code -eq 0) -and ($n -gt 0) -and ($failed -eq 0)
@@ -308,7 +337,8 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R4.hidden_library_paused', 'R4.no_playback_on_templates', 'R4.timeline_stops_at_out', 'R4.seam_preview_stops', 'UI-02.delete_targets_highlight_only', 'UI-02.search_delete_edits_text',
   'R7.autosave_error_visible', 'R7.recovery_choices',
   'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
-  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export', 'V1.conflict_blocks_overwrite', 'V3.confirm_token_bound_to_candidate')
+  'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export', 'V1.conflict_blocks_overwrite', 'V3.confirm_token_bound_to_candidate',
+  'W1.source_conflict_prompt_and_save_blocked', 'W1.keep_current_keeps_draft', 'W3.not_restored_reported_and_retry', 'W5.mismatch_confirm_uses_token')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -541,7 +571,10 @@ function Suite-GateSelfTest {
     'switch_missing_ms', 'switch_string_ms', 'switch_zero_ms', 'switch_negative_ms', 'switch_huge_ms', 'switch_wrong_frame_ok',
     'switch_dup_seq', 'switch_seq_out_of_range', 'play_missing_ms', 'play_string_ms', 'play_zero_ms',
     'play_frame_8', 'play_clip_swapped', 'switch_opened_wrong', 'switch_mapping_shift', 'switch_missing_opened', 'switch_missing_clip_id',
-    'reuse_recovery_window', 'truncate_peak_half', 'dense_duplicate_times', 'duplicate_mark') {
+    'reuse_recovery_window', 'truncate_peak_half', 'dense_duplicate_times', 'duplicate_mark',
+    # 第七轮 W6：合法场景清单 / 双端共用向量（docs/rewrite/tools/bench-vectors.json）
+    'w6_switch_one_clip_300', 'w6_switch_order_swap', 'w6_switch_frame_8', 'w6_switch_frame_missing', 'w6_play_first_frame_8',
+    'w6_play_target_frame_8', 'w6_play_order_swap', 'w6_cancels_all_round1', 'w6_recovery_round2_512mib') {
     $checks += @{ id = "GATE.inject_$k"; argv = @('-Suite', 'BenchAnalyze'); env = @{ VM_VERIFY_INJECT = $k }; want = 1; desc = "注入 $k 后判定失败（退出 1）" }
   }
   $checks += @{ id = 'GATE.inject_missing_dep'; argv = @('-Suite', 'Core'); env = @{ VM_VERIFY_INJECT = 'missing_dep' }; want = 2; desc = '缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）' }

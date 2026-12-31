@@ -24,8 +24,8 @@ pub struct Target {
     pub superseded: Option<String>,
 }
 
-/// 一次确认针对的具体对象：库里的哪条记录（ID + 版本 + 路径键）、磁盘上的哪个候选文件（完整身份）。
-/// 用户看到差异后确认的是「这一个候选」；确认到提交之间文件再变（换成 C、同大小同时间改内容、换盘），
+/// 一次确认针对的具体对象：库里的哪条记录（ID + 版本 + 路径键）、磁盘上的哪个候选文件（完整身份 + 完整内容摘要）。
+/// 用户看到差异后确认的是「这一个候选」；确认到提交之间文件再变（换成 C、同大小同时间改内容——包括采样区以外的改写、换盘），
 /// 或记录版本变了，确认作废，重新返回 `Stale` 与新的确认对象。
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Confirm {
@@ -33,8 +33,22 @@ pub struct Confirm {
     pub media_version: u32,
     pub path_key: String,
     pub candidate: SourceIdent,
-    /// replaced = 换成了另一个文件；changed = 同一文件内容有变化
+    /// replaced = 换成了另一个文件；changed = 同一文件内容有变化；current = 确认之后库里已登记了磁盘上的当前文件
     pub kind: String,
+    /// 第七轮 W5：候选文件的完整内容摘要（SHA-256）。快速指纹只采样 64 KiB，采样区以外的改写只有它能发现
+    #[serde(default)]
+    pub content_sha256: Option<String>,
+}
+
+impl Confirm {
+    /// 除完整摘要外是否指向同一记录与同一候选
+    fn same_target(&self, o: &Confirm) -> bool {
+        self.clip_id == o.clip_id
+            && self.media_version == o.media_version
+            && self.path_key == o.path_key
+            && self.candidate == o.candidate
+            && self.kind == o.kind
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,6 +61,8 @@ pub enum TargetError {
         confirm: Box<Confirm>,
     },
     Db(String),
+    /// 第七轮 W4：数据库提交失败且连接无法确认回到干净状态——调用方必须隔离这条连接
+    DbUnsettled(String),
 }
 
 impl From<rusqlite::Error> for TargetError {
@@ -73,19 +89,136 @@ pub fn resolve_target_with(
     confirm: Option<&Confirm>,
     then: impl FnOnce(&Target) -> Result<(), TargetError>,
 ) -> Result<Target, TargetError> {
+    resolve_target_ctl(c, path, confirm, &Ctl::default(), then)
+}
+
+/// 调用方控制项：完整摘要的取消与进度，以及调用方已在数据库锁之外算好的摘要（身份一致才采用）
+#[derive(Default)]
+pub struct Ctl<'a> {
+    pub digest: Option<identity::DigestCtl<'a>>,
+    pub precomputed: Option<(SourceIdent, String)>,
+}
+
+/// 库里此路径记录与磁盘不一致、需要用户确认吗（只读，不写库；调用方据此决定是否先在锁外算完整摘要）
+pub fn needs_confirm(c: &Connection, path: &str) -> bool {
+    let key = path_key(path);
+    let row: Option<String> = c
+        .query_row("SELECT id FROM clips WHERE path_key=?1 AND superseded_by IS NULL", params![key], |r| r.get(0))
+        .optional()
+        .ok()
+        .flatten();
+    match row.and_then(|id| identity::from_db(c, &id)) {
+        Some(rec) => identity::check(&rec, Path::new(path)).is_err(),
+        None => false,
+    }
+}
+
+/// 此刻磁盘候选与库记录对应的确认对象（只读）：凭据失效（过期、用过、换了候选、库记录已变）时，
+/// 调用方用它重新询问用户，而不是把失效的确认当成「不需要确认」继续执行。
+pub fn current_confirm(c: &Connection, path: &str, ctl: &Ctl) -> Result<Confirm, TargetError> {
+    let p = Path::new(path);
+    let now = identity::capture(p).ok_or_else(|| TargetError::Unreadable("不是可读的文件".into()))?;
+    let key = path_key(path);
+    let digest = digest_of(p, &now, ctl)?;
+    let row: Option<(String, i64)> = c
+        .query_row("SELECT id, media_version FROM clips WHERE path_key=?1 AND superseded_by IS NULL", params![key], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .map_err(db)?;
+    Ok(match row {
+        Some((id, ver)) => {
+            let kind = match identity::from_db(c, &id).map(|r| identity::check(&r, p)) {
+                Some(Err(Mismatch::Changing(_))) => "changed",
+                Some(Err(_)) => "replaced",
+                _ => "current",
+            };
+            Confirm {
+                clip_id: id,
+                media_version: ver as u32,
+                path_key: key,
+                candidate: now,
+                kind: kind.into(),
+                content_sha256: Some(digest),
+            }
+        }
+        None => Confirm {
+            clip_id: String::new(),
+            media_version: 0,
+            path_key: key,
+            candidate: now,
+            kind: "new".into(),
+            content_sha256: Some(digest),
+        },
+    })
+}
+
+fn digest_of(p: &Path, now: &SourceIdent, ctl: &Ctl) -> Result<String, TargetError> {
+    if let Some((id, h)) = &ctl.precomputed {
+        if id == now {
+            return Ok(h.clone());
+        }
+    }
+    let (id, h) = identity::full_digest(p, ctl.digest.as_ref().unwrap_or(&identity::DigestCtl::NONE))
+        .map_err(|e| TargetError::Unreadable(e.message()))?;
+    if &id != now {
+        return Err(TargetError::Unreadable(identity::DigestError::Changed.message()));
+    }
+    Ok(h)
+}
+
+/// 完整控制版本：带确认的调用在每个分支（库里已一致、旧行已消失、路径已重新登记、需换片）都核对同一个候选——
+/// 相同完整身份、相同完整内容摘要、记录仍是确认时那条（或正是由它让位出来的那条）。不能证明一致就返回新的差异，拒绝无副作用。
+pub fn resolve_target_ctl(
+    c: &Connection,
+    path: &str,
+    confirm: Option<&Confirm>,
+    ctl: &Ctl,
+    then: impl FnOnce(&Target) -> Result<(), TargetError>,
+) -> Result<Target, TargetError> {
     let p = Path::new(path);
     if let Err(e) = std::fs::File::open(p) {
         return Err(TargetError::Unreadable(e.to_string()));
     }
     let now = identity::capture(p).ok_or_else(|| TargetError::Unreadable("不是可读的文件".into()))?;
     let key = path_key(path);
-    crate::db::with_savepoint(c, "vm_reconnect", || {
+    // 带确认：先在保存点之外核对完整内容（大文件不在事务里读）
+    let now_digest = match confirm {
+        Some(_) => Some(digest_of(p, &now, ctl)?),
+        None => None,
+    };
+    // 提交期间固定候选（Windows 上别人改写、替换会失败）
+    let _pin = identity::pin_path(p).map_err(|e| TargetError::Unreadable(e.to_string()))?;
+    let name = file_name(path);
+    let res = crate::db::with_savepoint_checked(c, "vm_reconnect", || {
         let row: Option<(String, i64)> = c
             .query_row("SELECT id, media_version FROM clips WHERE path_key=?1 AND superseded_by IS NULL", params![key], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .optional()
             .map_err(db)?;
+        // 带确认但此刻不需要确认（库里已一致 / 记录消失）：确认的候选必须就是磁盘上的这一份，记录必须是确认时那条或由它让位出来的那条
+        let confirm_applies_now = |cur_id: Option<&str>| -> Result<bool, TargetError> {
+            let Some(cf) = confirm else { return Ok(true) };
+            if cf.path_key != key || cf.candidate != now || cf.content_sha256.is_none() || cf.content_sha256 != now_digest {
+                return Ok(false);
+            }
+            let Some(cur) = cur_id else { return Ok(false) };
+            if cf.clip_id == cur {
+                return Ok(true);
+            }
+            let sup: Option<String> = c
+                .query_row("SELECT superseded_by FROM clips WHERE id=?1", params![cf.clip_id], |r| r.get(0))
+                .optional()
+                .map_err(db)?
+                .flatten();
+            Ok(sup.as_deref() == Some(cur))
+        };
+        let changed_after = |id: String, fresh: Confirm| TargetError::Stale {
+            clip_id: id,
+            reason: format!("「{name}」在确认之后又变了（或素材库记录已更新），刚才的确认不再适用。请核对新的差异后再确认"),
+            confirm: Box::new(fresh),
+        };
         let t = match row {
             Some((id, ver)) => {
                 let rec = identity::from_db(c, &id);
@@ -95,6 +228,21 @@ pub fn resolve_target_with(
                 };
                 match verdict {
                     Ok(()) => {
+                        if !confirm_applies_now(Some(&id))? {
+                            // 例：确认 B 期间另一操作登记了 C——B 的确认不能让工程改用 C
+                            let fresh = Confirm {
+                                clip_id: id.clone(),
+                                media_version: ver as u32,
+                                path_key: key.clone(),
+                                candidate: now.clone(),
+                                kind: "current".into(),
+                                content_sha256: Some(match &now_digest {
+                                    Some(h) => h.clone(),
+                                    None => digest_of(p, &now, ctl)?,
+                                }),
+                            };
+                            return Err(changed_after(id, fresh));
+                        }
                         c.execute("UPDATE clips SET status='ok', offline_reason=NULL WHERE id=?1 AND status='offline'", params![id])
                             .map_err(db)?;
                         Target {
@@ -107,26 +255,25 @@ pub fn resolve_target_with(
                     }
                     Err(m) => {
                         let kind = if matches!(m, Mismatch::Changing(_)) { "changed" } else { "replaced" };
-                        let fresh = Confirm {
+                        let mut fresh = Confirm {
                             clip_id: id.clone(),
                             media_version: ver as u32,
                             path_key: key.clone(),
                             candidate: now.clone(),
                             kind: kind.into(),
+                            content_sha256: None,
                         };
-                        let name = file_name(path);
                         match confirm {
-                            Some(cf) if *cf == fresh => {}
+                            Some(cf) if cf.same_target(&fresh) && cf.content_sha256.is_some() && cf.content_sha256 == now_digest => {}
                             Some(_) => {
-                                return Err(TargetError::Stale {
-                                    clip_id: id,
-                                    reason: format!(
-                                        "「{name}」在确认之后又变了（或素材库记录已更新），刚才的确认不再适用。请核对新的差异后再确认"
-                                    ),
-                                    confirm: Box::new(fresh),
-                                })
+                                fresh.content_sha256 = Some(match &now_digest {
+                                    Some(h) => h.clone(),
+                                    None => digest_of(p, &now, ctl)?,
+                                });
+                                return Err(changed_after(id, fresh));
                             }
                             None => {
+                                fresh.content_sha256 = Some(digest_of(p, &now, ctl)?);
                                 let reason = match m {
                                     Mismatch::Changing(w) => format!("「{name}」在素材库登记后内容有变化（{w}）。确认使用磁盘上的当前内容吗？"),
                                     Mismatch::Replaced(w) => format!(
@@ -163,7 +310,23 @@ pub fn resolve_target_with(
                     }
                 }
             }
-            None => register(c, path, &now)?,
+            None => {
+                // 库里没有这个路径（从未登记，或确认时那条记录已消失）：带确认的调用不能把确认挪用到别的登记上
+                if let Some(cf) = confirm {
+                    if cf.candidate != now || cf.content_sha256.is_none() || cf.content_sha256 != now_digest || cf.path_key != key {
+                        let fresh = Confirm {
+                            clip_id: String::new(),
+                            media_version: 0,
+                            path_key: key.clone(),
+                            candidate: now.clone(),
+                            kind: "new".into(),
+                            content_sha256: now_digest.clone(),
+                        };
+                        return Err(changed_after(String::new(), fresh));
+                    }
+                }
+                register(c, path, &now)?
+            }
         };
         // 提交前再核对一次：写库期间候选文件不能变
         if identity::capture(p).as_ref() != Some(&now) {
@@ -171,7 +334,19 @@ pub fn resolve_target_with(
         }
         then(&t)?;
         Ok(t)
-    })
+    });
+    match res {
+        Ok(t) => Ok(t),
+        Err(crate::db::SavepointError::Inner(e)) => Err(e),
+        Err(crate::db::SavepointError::Release { error, cleanup }) => {
+            Err(TargetError::Db(format!("{error}{}", cleanup.map(|c| format!("（回滚也失败：{c}）")).unwrap_or_default())))
+        }
+        Err(crate::db::SavepointError::Unsettled { error, cleanup }) => Err(TargetError::DbUnsettled(format!(
+            "{error}{}；数据库连接状态无法确认",
+            cleanup.map(|c| format!("（回滚也失败：{c}）")).unwrap_or_default()
+        ))),
+        Err(crate::db::SavepointError::InnerUnsettled(e, _)) => Err(TargetError::DbUnsettled(format!("{e:?}；数据库连接状态无法确认"))),
+    }
 }
 
 fn register(c: &Connection, path: &str, now: &SourceIdent) -> Result<Target, TargetError> {
@@ -542,5 +717,151 @@ mod tests {
         crate::scan::scan_source(&c, &src, &std::sync::atomic::AtomicBool::new(false)).unwrap();
         let n: i64 = c.query_row("SELECT COUNT(*) FROM clips WHERE superseded_by IS NULL", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
+    }
+
+    // ---------------- 第六轮审核包 repro/w6-sample.rs 原样并入（第七轮 W5 修前失败用例）
+    #[test]
+    fn review6_non_sampled_edit_during_confirmation() {
+        use std::io::{Seek, SeekFrom, Write};
+        let (d, c) = setup("review6-nonsampled");
+        let f = d.join("lib").join("a.mp4");
+        let path = f.to_string_lossy();
+        std::fs::write(&f, bytes(1, 300_000)).unwrap();
+        resolve_target(&c, &path, None).unwrap();
+        std::fs::rename(&f, d.join("original.mp4")).unwrap();
+        std::fs::write(&f, bytes(9, 300_000)).unwrap();
+        let t = std::fs::metadata(&f).unwrap().modified().unwrap();
+        let before = std::fs::read(&f).unwrap();
+        let cf = stale_cf(&c, &path);
+        let mut fh = std::fs::OpenOptions::new().write(true).open(&f).unwrap();
+        fh.seek(SeekFrom::Start(215000)).unwrap();
+        fh.write_all(&[before[215000] ^ 1; 512]).unwrap();
+        fh.sync_all().unwrap();
+        fh.set_modified(t).unwrap();
+        drop(fh);
+        assert_ne!(std::fs::read(&f).unwrap(), before);
+        let same = identity::capture(&f).as_ref() == Some(&cf.candidate);
+        let r = resolve_target(&c, &path, Some(&cf));
+        let rows: i64 = c.query_row("SELECT COUNT(*) FROM clips", [], |r| r.get(0)).unwrap();
+        eprintln!("原身份判为相同={same}, 确认被接收={}, 当前行数={rows}", r.is_ok());
+        assert!(r.is_err() && rows == 1, "确认期间修改了采样外的内容，不能按之前的确认登记");
+    }
+
+    // ================= 第七轮 W5：带确认的调用在每个分支核对同一个候选；高风险时按需完整摘要
+    #[test]
+    fn w5_confirm_cannot_adopt_file_indexed_by_another_action() {
+        // 库级版本的「确认 B 期间另一操作先登记了 C」：B 的确认不能让调用方改用 C
+        let (d, c) = setup("w5-refresh");
+        let f = d.join("lib").join("a.mp4");
+        let path = f.to_string_lossy().to_string();
+        std::fs::write(&f, bytes(1, 300_000)).unwrap();
+        resolve_target(&c, &path, None).unwrap();
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, bytes(2, 300_000)).unwrap();
+        let cf_b = stale_cf(&c, &path);
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, bytes(3, 300_000)).unwrap();
+        let cf_c = stale_cf(&c, &path);
+        let t_c = resolve_target(&c, &path, Some(&cf_c)).unwrap(); // 另一操作登记了 C
+        let before = dump(&c);
+        let r = resolve_target(&c, &path, Some(&cf_b));
+        let fresh = match &r {
+            Err(TargetError::Stale { confirm, .. }) => confirm.clone(),
+            other => panic!("B 的确认不能用于 C：{other:?}"),
+        };
+        assert_eq!(dump(&c), before, "拒绝无副作用");
+        assert_eq!(fresh.kind, "current");
+        // 用户就 C 重新确认 → 才采用 C
+        assert_eq!(resolve_target(&c, &path, Some(&fresh)).unwrap().clip_id, t_c.clip_id);
+        // 旧行消失后：同一候选的确认仍可登记；换了候选则重新询问
+        let (d, c) = setup("w5-vanished");
+        let f = d.join("lib").join("a.mp4");
+        let path = f.to_string_lossy().to_string();
+        std::fs::write(&f, bytes(1, 300_000)).unwrap();
+        let old = resolve_target(&c, &path, None).unwrap().clip_id;
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, bytes(4, 300_000)).unwrap();
+        let cf = stale_cf(&c, &path);
+        c.execute("DELETE FROM clips WHERE id=?1", params![old]).unwrap();
+        std::fs::remove_file(&f).unwrap();
+        std::fs::write(&f, bytes(5, 300_000)).unwrap();
+        assert!(matches!(resolve_target(&c, &path, Some(&cf)), Err(TargetError::Stale { .. })));
+        assert_eq!(c.query_row("SELECT COUNT(*) FROM clips", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        let cf2 = match resolve_target(&c, &path, Some(&cf)) {
+            Err(TargetError::Stale { confirm, .. }) => *confirm,
+            other => panic!("{other:?}"),
+        };
+        let t = resolve_target(&c, &path, Some(&cf2)).unwrap();
+        assert!(t.registered);
+    }
+
+    #[test]
+    fn w5_full_digest_one_pass_cancel_progress_and_gate() {
+        use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+        let (d, _c) = setup("w5-digest");
+        let f = d.join("big.bin");
+        let size: u64 = 64 << 20;
+        {
+            use std::io::Write;
+            let mut w = std::io::BufWriter::new(std::fs::File::create(&f).unwrap());
+            let chunk = bytes(7, 1 << 20);
+            for _ in 0..64 {
+                w.write_all(&chunk).unwrap();
+            }
+        }
+        // 额外读取量 = 一遍文件大小；记录延迟
+        let b0 = identity::DIGEST_BYTES.load(Ordering::SeqCst);
+        let t0 = std::time::Instant::now();
+        let last = AtomicU64::new(0);
+        let pg = |done: u64, total: u64| {
+            assert_eq!(total, size);
+            last.store(done, Ordering::SeqCst);
+        };
+        let (_id, h) = identity::full_digest(&f, &identity::DigestCtl { cancel: None, progress: Some(&pg) }).unwrap();
+        let ms = t0.elapsed().as_millis();
+        let read = identity::DIGEST_BYTES.load(Ordering::SeqCst) - b0;
+        eprintln!("完整摘要：{} MiB，读取 {} 字节，耗时 {ms} ms（Debug 构建）", size >> 20, read);
+        assert!(read >= size && read < size + (1 << 20) * 2, "额外读取量约等于一遍文件（并发测试可能叠加）：{read}");
+        assert_eq!(last.load(Ordering::SeqCst), size, "进度到 100%");
+        assert_eq!(h.len(), 64);
+        // 取消：读到一半置位 → Cancelled，不返回摘要
+        let cancel = AtomicBool::new(false);
+        let pg2 = |done: u64, _t: u64| {
+            if done >= 8 << 20 {
+                cancel.store(true, Ordering::SeqCst);
+            }
+        };
+        assert_eq!(
+            identity::full_digest(&f, &identity::DigestCtl { cancel: Some(&cancel), progress: Some(&pg2) }),
+            Err(identity::DigestError::Cancelled)
+        );
+        // 并发限制：两个线程同时算（8 MiB 小文件），进度回调里观察到的同时活跃数最大为 1
+        let f = d.join("mid.bin");
+        std::fs::write(&f, bytes(8, 8 << 20)).unwrap();
+        let (_, h) = identity::full_digest(&f, &identity::DigestCtl::NONE).unwrap();
+        static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+        static MAXA: AtomicUsize = AtomicUsize::new(0);
+        let hs: Vec<_> = (0..2)
+            .map(|_| {
+                let f = f.clone();
+                std::thread::spawn(move || {
+                    let first = AtomicBool::new(true);
+                    let pg = |done: u64, total: u64| {
+                        if first.swap(false, Ordering::SeqCst) {
+                            let n = ACTIVE.fetch_add(1, Ordering::SeqCst) + 1;
+                            MAXA.fetch_max(n, Ordering::SeqCst);
+                        }
+                        if done == total {
+                            ACTIVE.fetch_sub(1, Ordering::SeqCst);
+                        }
+                    };
+                    identity::full_digest(&f, &identity::DigestCtl { cancel: None, progress: Some(&pg) }).unwrap().1
+                })
+            })
+            .collect();
+        let hs: Vec<String> = hs.into_iter().map(|h| h.join().unwrap()).collect();
+        assert_eq!(hs[0], h);
+        assert_eq!(hs[1], h);
+        assert_eq!(MAXA.load(Ordering::SeqCst), 1, "同一时刻最多一个完整摘要");
     }
 }

@@ -1,0 +1,10 @@
+# 2026-12-31T03:42:29Z w6-verify.py
+control rust 0 [] ledger 0 ok
+one_clip_300 rust 1 ['PERF-02.ci'] ledger 3 ok
+all_cancel_round1 rust 1 ['PERF-02.ci'] ledger 3 ok
+recovery_512_mib rust 1 ['PERF-02.ci'] ledger 3 ok
+first_frame_8 rust 1 ['PLAY-01.diag'] ledger 3 ok
+query_five_fakes rust None [] ledger 3 ok
+play_summary_p95 rust None [] ledger 3 ok
+W6 逐项核对 7/7
+exit=0

@@ -26,6 +26,23 @@ pub struct Pending {
     pub source: String,
     pub segments: usize,
     pub sha256: String,
+    /// 第七轮 W1：这份草稿当初基于哪一份磁盘工程（来源路径、来源内容摘要、文件身份）。
+    /// 每份待恢复副本各自持久化，归档时从会话草稿的来源记录转移过来，只有记录的草稿摘要与归档内容一致才转移。
+    /// 缺失（旧版本归档、来源记录丢失、断电）= 来源不可靠：恢复后不能默认写回原工程。
+    #[serde(default)]
+    pub base: Option<DraftBase>,
+}
+
+/// 草稿来源：草稿编辑开始时它所基于的磁盘工程文件。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DraftBase {
+    /// 规范路径
+    pub path: String,
+    /// 当时磁盘工程文件的内容摘要
+    pub sha: String,
+    /// 当时的文件身份（卷号 + 文件号等），用于短名/长名等不同写法的同一文件比对
+    #[serde(default)]
+    pub ident: Option<vm_core::SourceIdent>,
 }
 
 pub struct DraftStore {
@@ -109,17 +126,34 @@ impl DraftStore {
         self.root.join(format!("{project_id}.base.json"))
     }
 
-    /// 记录会话草稿（摘要 `draft_sha`）基于哪一个磁盘文件（规范路径与内容摘要）。没有基准时写空。
-    pub fn write_session_base(&self, project_id: &str, draft_sha: &str, base: Option<(&Path, &str)>) {
-        let v =
-            serde_json::json!({"draft_sha": draft_sha, "path": base.map(|b| b.0.to_string_lossy().to_string()), "sha": base.map(|b| b.1)});
+    /// 记录会话草稿（摘要 `draft_sha`）基于哪一个磁盘文件（规范路径、内容摘要、文件身份）。没有基准时写空。
+    pub fn write_session_base(&self, project_id: &str, draft_sha: &str, base: Option<&DraftBase>) {
+        let v = serde_json::json!({"draft_sha": draft_sha, "path": base.map(|b| b.path.clone()), "sha": base.map(|b| b.sha.clone()),
+            "ident": base.and_then(|b| b.ident.clone())});
         let _ = write_atomic(&self.base_path(project_id), v.to_string().as_bytes());
     }
 
-    /// (草稿摘要, 基准路径, 基准摘要)；没有记录或记录无基准时为 None
-    pub fn read_session_base(&self, project_id: &str) -> Option<(String, String, String)> {
+    /// (草稿摘要, 来源)；没有记录时为 None；有记录但没有来源（未保存过的工程）时来源为 None
+    pub fn read_session_base(&self, project_id: &str) -> Option<(String, Option<DraftBase>)> {
         let v: serde_json::Value = serde_json::from_slice(&std::fs::read(self.base_path(project_id)).ok()?).ok()?;
-        Some((v["draft_sha"].as_str()?.to_string(), v["path"].as_str()?.to_string(), v["sha"].as_str()?.to_string()))
+        let draft = v["draft_sha"].as_str()?.to_string();
+        let base = match (v["path"].as_str(), v["sha"].as_str()) {
+            (Some(p), Some(h)) => Some(DraftBase {
+                path: p.to_string(),
+                sha: h.to_string(),
+                ident: serde_json::from_value(v["ident"].clone()).ok().flatten(),
+            }),
+            _ => None,
+        };
+        Some((draft, base))
+    }
+
+    /// 会话草稿（内容摘要 `draft_sha`）的来源：只有来源记录写的就是这份内容时才返回
+    pub fn session_base_for(&self, project_id: &str, draft_sha: &str) -> Option<DraftBase> {
+        match self.read_session_base(project_id) {
+            Some((d, b)) if d == draft_sha => b,
+            _ => None,
+        }
     }
 
     /// 读会话草稿（若存在且有效）。
@@ -140,6 +174,8 @@ impl DraftStore {
         };
         let pr = ProjectV1::from_json(&String::from_utf8_lossy(&bytes)).ok();
         let draft_ms = mtime_ms(&src);
+        // 来源随草稿一起转移（只认写的就是这份内容的来源记录）
+        let base = self.session_base_for(project_id, &sha(&bytes));
         let dir = self.pending_dir();
         std::fs::create_dir_all(&dir)?;
         let key = format!("{project_id}-{}-{}", now_ms(), SEQ.fetch_add(1, Ordering::SeqCst));
@@ -158,12 +194,15 @@ impl DraftStore {
             source: source.to_string(),
             segments: pr.as_ref().map_or(0, |p| p.timeline.len()),
             sha256: sha(&bytes),
+            base,
         };
         if let Err(e) = write_atomic(&dir.join(format!("{key}.json")), serde_json::to_string_pretty(&meta).unwrap().as_bytes()) {
             // 元数据写不了：把草稿移回原处，保持原状
             let _ = std::fs::rename(&dst, &src);
             return Err(e);
         }
+        // 会话位置已空：旧的来源记录不再对应任何草稿
+        let _ = std::fs::remove_file(self.base_path(project_id));
         Ok(Some(meta))
     }
 
@@ -193,6 +232,7 @@ impl DraftStore {
                         segments: pr.as_ref().map_or(0, |p| p.timeline.len()),
                         sha256: sha(&bytes),
                         key,
+                        base: None,
                     });
                 }
             }
@@ -283,6 +323,11 @@ impl DraftStore {
 
     /// 把内存里的工程（例如恢复前的当前编辑）另存为一份新的待处理副本。不碰会话草稿。
     pub fn archive_project(&self, p: &ProjectV1, source: &str) -> std::io::Result<Pending> {
+        self.archive_project_with(p, source, None)
+    }
+
+    /// 同 `archive_project`，同时记下这份内容的来源（当前编辑基于的磁盘工程）
+    pub fn archive_project_with(&self, p: &ProjectV1, source: &str, base: Option<&DraftBase>) -> std::io::Result<Pending> {
         if self.fail_archive {
             return Err(std::io::Error::other("归档失败（测试注入）"));
         }
@@ -302,6 +347,7 @@ impl DraftStore {
             source: source.to_string(),
             segments: p.timeline.len(),
             sha256: sha(json.as_bytes()),
+            base: base.cloned(),
         };
         if let Err(e) = write_atomic(&dir.join(format!("{key}.json")), serde_json::to_string_pretty(&meta).unwrap().as_bytes()) {
             let _ = std::fs::remove_file(&dst);
@@ -323,6 +369,22 @@ impl DraftStore {
         protect: bool,
         key: &str,
         owned_sha: Option<&str>,
+    ) -> Result<Restored, RestoreError> {
+        self.restore_pending_ext(current, expected_revision, protect, key, owned_sha, None, true)
+    }
+
+    /// 第七轮 W1：`current_base` 是当前编辑的来源（另存当前编辑时一并记下）；`consume=false` 时恢复后仍保留这份
+    /// 待恢复副本（来源对不上原工程的「冲突恢复」：内容只能另存，原副本留在列表里，关闭放弃也找得回）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn restore_pending_ext(
+        &self,
+        current: &vm_core::EditSession,
+        expected_revision: u64,
+        protect: bool,
+        key: &str,
+        owned_sha: Option<&str>,
+        current_base: Option<&DraftBase>,
+        consume: bool,
     ) -> Result<Restored, RestoreError> {
         if current.revision() != expected_revision {
             return Err(RestoreError::Stale);
@@ -356,7 +418,7 @@ impl DraftStore {
         // 2) 内存里的当前编辑：有未保存内容或撤销记录 → 另存（同内容已有副本则不重复）
         let mem_sha = sha(current.project().to_json_pretty().as_bytes());
         let saved_current = if protect && !self.has_pending_sha(&id, &mem_sha) {
-            match self.archive_project(current.project(), "before-restore") {
+            match self.archive_project_with(current.project(), "before-restore", current_base) {
                 Ok(p) => Some(p),
                 Err(e) => {
                     if let Some(d) = &protected_disk {
@@ -385,7 +447,9 @@ impl DraftStore {
             Ok(h) => h,
             Err(e) => return Err(rollback(format!("写入草稿失败（{e}），当前编辑保持不变"))),
         };
-        self.remove_pending(key);
+        if consume {
+            self.remove_pending(key);
+        }
         Ok(Restored { project: b, saved_current, session_sha, protected_disk })
     }
 

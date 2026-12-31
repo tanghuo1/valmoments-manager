@@ -225,6 +225,136 @@ with tempfile.TemporaryDirectory() as td:
     check('t5_no_315', all(x['实测总次数'] != '315' for x in rows) and '300/300' in rec['备注或缺测原因'] and '15/15' in rec['备注或缺测原因'], rec['备注或缺测原因'])
     check('t5_query_from_structured', (qr['实测总次数'], qr['缺失次数'], qr['计数来源']) == ('48', '2', 'BENCH.query_10k.metrics'), {k: qr[k] for k in ('实测总次数', '缺失次数', '计数来源')})
 
+    # ---------------- 第七轮 W6：台账专属向量（bench-vectors.json 的 ledger_vectors）——附件、独立重算、摘要、最终 CSV 四处一致；
+    # 合法场景清单（bench-scenario.json）对照轮转表、首帧、取消实例、查询序列与索引规模；证据矛盾判证据无效，完整数据超标判未达标。
+    def w6_bundle(d, mutate):
+        play, mem = BP.good_fixture()
+        sm = [1.0 + (i % 10) * 0.1 for i in range(50)]
+        q = {'protocol': BP.PROTOCOL, 'n': 10000, 'queries': 50, 'samples_ms': sm, 'p50_ms': BP.pct(sm, 0.5), 'p95_ms': BP.pct(sm, 0.95),
+             'n1000': {'n': 1000, 'queries': 50, 'samples_ms': [x / 10 for x in sm], 'p50_ms': BP.pct([x / 10 for x in sm], 0.5),
+                       'p95_ms': BP.pct([x / 10 for x in sm], 0.95)}, 'query_sequence': list(BP.QUERY_SEQUENCE)}
+        st = {'PERF-02.ci': 'PASS'}
+        fix = {}
+        # 摘要默认按变异前的数据生成（审核包 w6-bench.py 的做法：只改原始附件，摘要留旧值）；resummarize 时按变异后的数据重写摘要
+        _, rp = BP.check_play(play)
+        _, r2 = BP.check_perf02(play, mem, 4)
+        _, rq = BP.check_search(q)
+        mutate('data', play, mem, q, st, fix)
+        if fix.get('resummarize'):
+            _, r2 = BP.check_perf02(play, mem, 4)
+        pm = {'unit': '次', 'planned': 50, 'received': rp['received'], 'ok': rp['ok'], 'failed': rp['failed'], 'missing': rp['missing'],
+              'p50_ms': rp.get('p50_ms'), 'p95_ms': rp.get('p95_ms')}
+        wins = [{'kind': 'recovery', 'round': x['round'], 'valid': x['valid'], 'mean_mib': x['mean_mib'], 'cpu_pct': x['cpu_pct']} for x in r2['recovery']]
+        wins += [{'kind': 'stress', 'round': k, 'valid': True, 'peak_mib': 70.0} for k in (1, 2, 3)]
+        m2 = {'switches': {'unit': '次', 'planned': 300, 'received': 300, 'valid': r2['switch_valid'], 'failed': 300 - r2['switch_valid'], 'missing': 0},
+              'cancels': {'unit': '次', 'planned': 15, 'received': 15, 'valid': r2['cancel_valid'], 'failed': 15 - r2['cancel_valid'], 'missing': 0},
+              'recovery': {'unit': '轮', 'planned': 3, 'received': 3, 'valid': 3, 'failed': 0, 'missing': 0},
+              'stress': {'unit': '轮', 'planned': 3, 'valid': 3, 'missing': 0}, 'windows': wins, 'baseline_mib': r2['baseline_mib'], 'rounds': 3}
+        bench_cases = [
+            {'id': 'PLAY-01.diag', 'status': 'PASS', 'expected': '', 'evidence': 'bench-cases.json', 'kind': 'diagnostic', 'metrics': pm,
+             'actual': f"计划 50，收到 {pm['received']}，正确 {pm['ok']}，失败 {pm['failed']}，缺失 {pm['missing']}，P50 {pm['p50_ms']:.1f} ms，P95 {pm['p95_ms']:.1f} ms"},
+            {'id': 'PERF-02.ci', 'status': st['PERF-02.ci'], 'expected': '', 'actual': '见窗口', 'evidence': 'bench-cases.json', 'kind': 'automated-ci', 'metrics': m2},
+            {'id': 'PERF-03.ci', 'status': 'PASS', 'expected': '', 'actual': '残留 0', 'evidence': 'bench-cases.json', 'kind': 'automated-ci'}]
+        qcases = []
+        for cid, key, blk in (('BENCH.query_10k', '10k', q), ('BENCH.query_1k', '1k', q['n1000'])):
+            r_ = rq.get(key) or {}
+            qcases.append({'id': cid, 'status': 'PASS', 'expected': '', 'evidence': 'search10k.json', 'kind': 'automated',
+                           'actual': f"50 次，P50 {r_.get('p50_ms', 0):.2f} ms，P95 {r_.get('p95_ms', 0):.2f} ms",
+                           'metrics': {'unit': '次', 'planned': 50, 'received': 50, 'valid': 50, 'failed': 0, 'missing': 0,
+                                       'p50_ms': r_.get('p50_ms'), 'p95_ms': r_.get('p95_ms')}})
+        summ = json.loads(json.dumps(bench_cases + qcases))
+        mutate('summary', play, mem, q, st, {'cases': {c['id']: c for c in summ}})
+        os.makedirs(d, exist_ok=True)
+        summary(d, summ, commit=C, dirty=False, suite='Bench', environment={'logical_processors': 4})
+        for name, body in (('bench-cases.json', {'suite': 'bench', 'cases': bench_cases}), ('play01-diag.json', play), ('perf02-memory.json', mem),
+                           ('search10k.json', q)):
+            json.dump(body, open(os.path.join(d, name), 'w', encoding='utf-8'), ensure_ascii=False)
+        manifest(d)
+
+    def m_none(stage, play, mem, q, st, fix):
+        pass
+
+    def m_one_clip(stage, play, mem, q, st, fix):
+        if stage == 'data':
+            sw = play['perf02']['switches']
+            for x in sw:
+                for f in ('clip_id', 'opened', 'expect', 'got'):
+                    x[f] = sw[0][f]
+
+    def m_frame8(stage, play, mem, q, st, fix):
+        if stage == 'data':
+            for x in play['samples']:
+                x['code']['frame'] = x['expect_frame'] = 8
+
+    def m_cancel1(stage, play, mem, q, st, fix):
+        if stage == 'data':
+            for x in play['perf02']['cancels']:
+                x['round'] = 1
+
+    def m_512(stage, play, mem, q, st, fix, mode):
+        if stage == 'data':
+            mk = {x['name']: x['t'] for x in play['perf02']['marks']}
+            fix['resummarize'] = mode != 'stale'
+            for x in mem:
+                if mk['round2_recovery_start'] <= x['t'] <= mk['round2_recovery_end']:
+                    x['ws'] = 512 * 1048576
+            if mode == 'fail':
+                st['PERF-02.ci'] = 'FAIL'
+
+    def m_query(stage, play, mem, q, st, fix, what):
+        if stage == 'data':
+            if what == 'fakes':
+                q['query_sequence'] = ['dummy' + str(i % 5) for i in range(50)]
+            elif what == 'sort':
+                q['query_sequence'][0] = q['query_sequence'][0].rpartition('|')[0] + '|relevance'
+            elif what == 'size':
+                q['n'] = 5000
+
+    def m_sum(stage, play, mem, q, st, fix, what):
+        if stage == 'summary':
+            if what == 'play_p95':
+                fix['cases']['PLAY-01.diag']['metrics']['p95_ms'] = 4999.0
+            elif what == 'play_text':
+                c = fix['cases']['PLAY-01.diag']
+                c['actual'] = c['actual'].rsplit('P95', 1)[0] + 'P95 4999.0 ms'
+            elif what == 'query_p95':
+                fix['cases']['BENCH.query_10k']['metrics']['p95_ms'] = 4999.0
+
+    W6 = {
+        'w6_ledger_control': m_none,
+        'w6_ledger_switch_one_clip_300': m_one_clip,
+        'w6_ledger_play_first_frame_8': m_frame8,
+        'w6_ledger_cancels_all_round1': m_cancel1,
+        'w6_ledger_recovery_512_summary_stale': lambda *a: m_512(*a, mode='stale'),
+        'w6_ledger_recovery_512_real_fail': lambda *a: m_512(*a, mode='fail'),
+        'w6_ledger_recovery_512_summary_pass': lambda *a: m_512(*a, mode='pass'),
+        'w6_ledger_query_five_fakes': lambda *a: m_query(*a, what='fakes'),
+        'w6_ledger_query_sort_changed': lambda *a: m_query(*a, what='sort'),
+        'w6_ledger_query_index_size': lambda *a: m_query(*a, what='size'),
+        'w6_ledger_play_summary_p95': lambda *a: m_sum(*a, what='play_p95'),
+        'w6_ledger_play_actual_text_p95': lambda *a: m_sum(*a, what='play_text'),
+        'w6_ledger_query_summary_p95': lambda *a: m_sum(*a, what='query_p95'),
+    }
+    for v in BP.VECTORS['ledger_vectors']:
+        name = v['name']
+        r = os.path.join(td, name)
+        w6_bundle(os.path.join(r, 'v'), W6[name])
+        o = os.path.join(td, name + '-out')
+        pr = subprocess.run([sys.executable, os.path.join(HERE, '..', 'ledger.py'), r, o, C, '100', '1'], capture_output=True)
+        rows = list(csv.DictReader(open(os.path.join(o, 'benchmarks.csv'), encoding='utf-8-sig')))
+        info = json.load(open(os.path.join(o, 'ledger.json'), encoding='utf-8'))
+        rr = [x for x in rows if x['版本'].startswith('Rust') and (x['场景'] in ('压力恢复', '组合查询') or (x['场景'] == '切换视频' and 'H.264' in x['样本']))]
+        verdicts = {f"{x['场景']}/{x['指标']}": x['判定'] for x in rr}
+        why = '；'.join(p['problem'] for p in info['evidence_problems'])
+        if v['expect'] == 'PASS':
+            ok = pr.returncode == 0 and not why and all('达标' in x and '未达标' not in x for x in verdicts.values()) and len(verdicts) == 5
+        elif v['expect'] == '未达标':
+            ok = (pr.returncode == 0 and not why and all('未达标' in verdicts[k] for k in verdicts if k.startswith('压力恢复'))
+                  and sum(k.startswith('压力恢复') for k in verdicts) == 3)
+        else:
+            ok = pr.returncode == 3 and v['reason'] in why and any('证据无效' in x for x in verdicts.values())
+        check(name, ok, {'exit': pr.returncode, 'verdicts': verdicts, 'why': why[:160]})
+
 fail = [r for r in results if r['status'] != 'PASS']
 for r in results:
     print(f"[{r['status']}] LEDGER.{r['case']}: {json.dumps(r['actual'], ensure_ascii=False)[:200]}")

@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 <REVIEW>/src/desktop/ui
+
+ ✓ src/lib/pts.test.ts (2 tests) 41ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  09:25:17
+   Duration  4.54s (transform 784ms, setup 0ms, collect 714ms, tests 41ms, environment 5ms, prepare 1.44s)
+

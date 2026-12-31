@@ -1,0 +1,4 @@
+# 2026-12-31T03:22:57Z python3 files/review6/repro/retest-bench.py /workspace/work/round7/w6pre/target/release/vmtest <pre99cb副本>/desktop/tools/vmtest/src/bench.rs /workspace/work/round7/w6pre/regress/bench.json
+cases 44 built-in injections 40 detected 43
+[('control', 0, [])]
+exit=0

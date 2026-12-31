@@ -59,6 +59,9 @@ pub struct AppState {
     pub playing: std::sync::atomic::AtomicBool,
     /// 重连换片的一次性确认凭据（只在内存，用后即删）
     pub confirms: Mutex<HashMap<String, crate::commands::PendingConfirm>>,
+    /// 第七轮 W5：完整内容核对的取消标志与进度（已读字节, 总字节）
+    pub digest_cancel: std::sync::atomic::AtomicBool,
+    pub digest_progress: Mutex<(u64, u64)>,
 }
 
 pub type St<'a> = tauri::State<'a, Arc<AppState>>;

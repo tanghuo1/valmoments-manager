@@ -1,0 +1,61 @@
+[
+ {
+  "scenario": "complete",
+  "code": 0,
+  "acceptance": {
+   "VM-27": "PASS",
+   "MED-03": "PASS",
+   "MED-05": "PASS"
+  },
+  "ignored": [],
+  "n": 60
+ },
+ {
+  "scenario": "missing_media",
+  "code": 3,
+  "acceptance": {
+   "VM-27": "NOT_RUN",
+   "MED-03": "NOT_RUN",
+   "MED-05": "NOT_RUN"
+  },
+  "ignored": [
+   [
+    "20261230-142250-media-ea7251/media-cases.json",
+    "清单列出但文件缺失"
+   ]
+  ],
+  "n": 59
+ },
+ {
+  "scenario": "damaged_media",
+  "code": 3,
+  "acceptance": {
+   "VM-27": "NOT_RUN",
+   "MED-03": "NOT_RUN",
+   "MED-05": "NOT_RUN"
+  },
+  "ignored": [
+   [
+    "20261230-142250-media-ea7251/media-cases.json",
+    "校验值与清单不符"
+   ]
+  ],
+  "n": 59
+ },
+ {
+  "scenario": "wrong_attempt",
+  "code": 3,
+  "acceptance": {
+   "VM-27": "NOT_RUN",
+   "MED-03": "NOT_RUN",
+   "MED-05": "NOT_RUN"
+  },
+  "ignored": [
+   [
+    "evidence-manifest.json",
+    "清单来自第 1 次重试，不是第 77 次"
+   ]
+  ],
+  "n": 0
+ }
+]

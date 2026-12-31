@@ -124,8 +124,16 @@
     } catch (e: any) {
       app.toast(hint(e), 'error');
       if (e?.code === 'SAVE_CONFLICT') app.project = await api.getProject(pv.id).catch(() => pv);
+      // 第七轮 W3：登记失败且文件未还原 → 刷新以显示真实状态与「重试保存 / 另存为新工程」
+      if (e?.code === 'SAVE_NOT_RESTORED') app.project = await api.getProject(pv.id).catch(() => pv);
       if (e?.code === 'STALE_REVISION') app.project = await api.getProject(pv.id).catch(() => pv);
     }
+  }
+  /** 第七轮 W1：来源不可靠的草稿——先恢复为只能另存的副本，再直接另存（原工程与草稿都保留） */
+  async function restoreAsCopy() {
+    if (!pv) return;
+    await recovery('restore');
+    if (app.project?.conflict) await saveAs();
   }
   async function saveAs() {
     if (!pv) return;
@@ -325,9 +333,11 @@
     if (typeof f !== 'string') return;
     let force = false;
     let token: string | null = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // 高风险时后端核对所选文件的完整内容：超过 300 ms 显示进度与「取消核对」
+      const timer = setTimeout(() => void pollCheck(), 300);
       try {
-        const v = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, force, token);
+        const v = await api.reconnectMedia(pv.id, pv.revision, mediaId, f, force, token).finally(() => { clearTimeout(timer); checking = null; });
         app.project = v;
         const m = v.project.media.find((x) => x.id === mediaId);
         if (!m?.clip_id) { app.toast('素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择', 'error'); return; }
@@ -336,12 +346,25 @@
         if (i >= 0 && v.project.timeline[i].media_id === mediaId) { shownId = null; select(i); }
         return;
       } catch (e: any) {
-        if (e?.code === 'RECONNECT_MISMATCH' && !force && (await app.confirm({ title: '素材不一致', body: e.message + '。仍要使用这个文件吗？', ok: '仍然使用' }))) { force = true; continue; }
+        // 第七轮 W5：规格不符同样只认后端给出的一次性凭据（force 不再有效力）
+        if (e?.code === 'RECONNECT_MISMATCH' && e?.details?.confirm_token && (await app.confirm({ title: '素材不一致', body: e.message + '。仍要使用这个文件吗？', ok: '仍然使用' }))) { force = true; token = e.details.confirm_token; continue; }
+        if (e?.code === 'CANCELLED') { app.toast(e.message, 'info'); return; }
         // 每次都按后端最新给出的差异确认；凭据只对这一次展示的候选文件有效（文件再变会重新询问）
         if (e?.code === 'RECONNECT_STALE' && e?.details?.confirm_token && (await app.confirm({ title: '素材库记录不一致', body: e.message, ok: '使用磁盘上的文件' }))) { token = e.details.confirm_token; continue; }
         if (!['RECONNECT_MISMATCH', 'RECONNECT_STALE'].includes(e?.code)) app.toast(hint(e), 'error');
         return;
       }
+    }
+  }
+  /** 完整内容核对进度（重连等待期间） */
+  let checking = $state<{ done: number; total: number } | null>(null);
+  async function pollCheck() {
+    checking = { done: 0, total: 0 };
+    while (checking) {
+      const r = await api.reconnectCheckProgress().catch(() => null);
+      if (!checking) break;
+      if (r) checking = { done: r[0], total: r[1] };
+      await new Promise((res) => setTimeout(res, 200));
     }
   }
   /** 从时间线移除当前选中的片段（只影响这份工程，不删本地文件）。没有合法对象就不发命令 */
@@ -427,9 +450,18 @@
       {#if pv.conflict && !ro}
         <div class="err small row wrap" role="alert" data-testid="conflict">{pv.conflict}<button onclick={saveAs}>另存为新工程</button></div>
       {/if}
+      {#if pv.save_issue}
+        <div class="err small row wrap" role="alert" data-testid="save-issue">{pv.save_issue}<button onclick={save}>重试保存</button><button onclick={saveAs}>另存为新工程</button></div>
+      {/if}
+      {#if checking}
+        <div class="warn small row wrap" data-testid="checking">正在核对所选文件的完整内容{checking.total ? `（${Math.floor((checking.done * 100) / checking.total)}%）` : '…'}<button class="quiet" onclick={() => api.cancelReconnectCheck()}>取消核对</button></div>
+      {/if}
       {#if pv.recovery && !ro}
         {#if pv.recovery.error}
           <div class="err small row wrap">{pv.recovery.error}<button class="quiet" onclick={() => recovery('later')}>知道了</button></div>
+        {:else if pv.recovery.source_conflict}
+          <div class="warn small row wrap" data-testid="source-conflict">{pv.recovery.source_conflict}。这份草稿（{pv.recovery.segments} 段）没有可靠的来源，不会保存回原位置。
+            <button onclick={() => recovery('later')}>保留当前版</button><button onclick={() => recovery('restore')}>查看草稿</button><button onclick={restoreAsCopy}>另存副本</button></div>
         {:else}
           <div class="warn small row wrap">发现比工程文件更新的自动保存草稿（{pv.recovery.segments} 段），已另存在安全位置。
             <button onclick={() => recovery('restore')}>恢复草稿</button><button onclick={() => recovery('discard')}>保留原版</button><button class="quiet" onclick={() => recovery('later')}>稍后处理</button></div>

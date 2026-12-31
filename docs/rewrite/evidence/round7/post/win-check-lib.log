@@ -1,0 +1,6 @@
+# 2026-12-31T03:07:25Z nice -n 15 cargo check --locked --target x86_64-pc-windows-msvc -p vm-core -p vm-library -p vm-media -p vm-jobs --tests
+   Compiling libsqlite3-sys v0.30.1
+    Checking rusqlite v0.32.1
+    Checking vm-library v0.1.0 (/workspace/projects/12a20d23-139d-4091-98fc-1b0513ac02a9/ValMoments/desktop/crates/library)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.80s
+exit=0

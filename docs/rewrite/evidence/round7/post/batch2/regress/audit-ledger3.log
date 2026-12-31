@@ -1,0 +1,3 @@
+# 2026-12-31T03:42:40Z python3 files/review6/repro/audit-ledger3.py ValMoments/docs/rewrite/ledger.py /workspace/work/art52768434755 ValMoments/docs/rewrite/evidence/round7/post/batch2/regress/omission.json
+[('complete', {'VM-27': 'PASS', 'MED-03': 'PASS', 'MED-05': 'PASS'}, 0), ('missing_media', {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'}, 3), ('damaged_media', {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'}, 3), ('wrong_attempt', {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'}, 3)]
+exit=0

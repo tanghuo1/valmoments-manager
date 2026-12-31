@@ -1,0 +1,86 @@
+# pre-fix review6_ library, source 99cb3e9a + stage-six.py, 2026-12-31T02:12:37Z, CARGO_TARGET_DIR=/workspace/work/round7/pre-target
+   Compiling version_check v0.9.5
+   Compiling proc-macro2 v1.0.109
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.1
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling zerocopy v0.8.66
+   Compiling crypto-common v0.1.7
+   Compiling ahash v0.8.17
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling serde_core v1.0.230
+   Compiling cc v1.16.0
+   Compiling block-padding v0.3.3
+   Compiling once_cell v1.21.4
+   Compiling zmij v1.0.23
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling inout v0.1.4
+   Compiling libsqlite3-sys v0.30.1
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling thiserror v1.0.69
+   Compiling serde_derive v1.0.230
+   Compiling thiserror-impl v1.0.69
+   Compiling cpufeatures v0.2.17
+   Compiling cipher v0.4.4
+   Compiling hashbrown v0.14.5
+   Compiling block-buffer v0.10.4
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling digest v0.10.7
+   Compiling hashlink v0.9.1
+   Compiling smallvec v1.16.7
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling bitflags v2.13.2
+   Compiling fallible-iterator v0.3.0
+   Compiling rusqlite v0.32.1
+   Compiling vm-core v0.1.0 (/workspace/work/round7/pre-extra/crates/core)
+   Compiling sha2 v0.10.9
+   Compiling aes v0.8.4
+   Compiling cbc v0.1.2
+   Compiling hex v0.4.3
+   Compiling vm-library v0.1.0 (/workspace/work/round7/pre-extra/crates/library)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 33s
+     Running unittests src/lib.rs (/workspace/work/round7/pre-target/debug/build/vm-library/acc805ea902748e6/out/vm_library-acc805ea902748e6)
+
+running 6 tests
+test reconnect::tests::review6_non_sampled_edit_during_confirmation ... 原身份判为相同=true, 确认被接收=true, 当前行数=2
+
+thread 'reconnect::tests::review6_non_sampled_edit_during_confirmation' (7972) panicked at crates/library/src/reconnect.rs:571:9:
+确认期间修改了采样外的内容，不能按之前的确认登记
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test workspace::tests::review6_archive_control ... ok
+test workspace::tests::review6_backup_pruning_isolated_by_project ... 
+thread 'workspace::tests::review6_backup_pruning_isolated_by_project' (7974) panicked at crates/library/src/workspace.rs:1225:13:
+保存 sample 后不应清除 sample-0 仅有的一份旧版本
+FAILED
+test workspace::tests::review6_cross_volume_db_rollback ... ignored, Set VM_REVIEW_VOLUME to a writable temporary directory on a different drive
+test workspace::tests::review6_open_restore_changed_base ... 
+thread 'workspace::tests::review6_open_restore_changed_base' (7975) panicked at crates/library/src/workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=false, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+FAILED
+test workspace::tests::review6_pending_restore_changed_base ... 
+thread 'workspace::tests::review6_pending_restore_changed_base' (7976) panicked at crates/library/src/workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=true, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+FAILED
+
+failures:
+
+failures:
+    reconnect::tests::review6_non_sampled_edit_during_confirmation
+    workspace::tests::review6_backup_pruning_isolated_by_project
+    workspace::tests::review6_open_restore_changed_base
+    workspace::tests::review6_pending_restore_changed_base
+
+test result: FAILED. 1 passed; 4 failed; 1 ignored; 0 measured; 49 filtered out; finished in 0.10s
+
+error: test failed, to rerun pass `-p vm-library --lib`
+exit=101

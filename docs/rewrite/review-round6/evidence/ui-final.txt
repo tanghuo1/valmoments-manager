@@ -1,0 +1,8 @@
+deps exit=0
+ui-build exit=0
+ui-test exit=0
+ui-check exit=0
+run exit=0
+independent-r4 exit=0
+independent-r3 exit=1
+audit-offline exit=0

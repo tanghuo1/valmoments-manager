@@ -1,0 +1,11 @@
+# 2026-12-31T03:41:51Z nice -n 15 cargo test --locked -p vm-library --lib w3_cross_device -- --ignored --nocapture
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.43s
+     Running unittests src/lib.rs (/workspace/.vmtarget/debug/build/vm-library/acc805ea902748e6/out/vm_library-acc805ea902748e6)
+
+running 1 test
+跨文件系统：返回=Err(Db("数据库错误：xdev（工程文件已恢复原状，草稿仍保留）"))，原字节保留=true，另一卷备份存在=true
+test workspace::tests::w3_cross_device_store_db_rollback ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.06s
+
+exit=0

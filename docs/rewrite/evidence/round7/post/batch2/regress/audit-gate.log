@@ -1,0 +1,3 @@
+# 2026-12-31T03:42:40Z python3 files/review6/repro/audit-gate.py ValMoments/docs/rewrite/ledger.py ValMoments/docs/rewrite/evidence/round7/post/batch2/regress/gate.json
+[{"case": "no_commit", "actual": {"accepted": false}, "status": "PASS"}, {"case": "no_dirty", "actual": {"accepted": false}, "status": "PASS"}, {"case": "other_commit", "actual": {"accepted": false}, "status": "PASS"}, {"case": "filtered_commit_media_timings", "actual": [], "status": "PASS"}, {"case": "49_of_50", "actual": {"实测总次数": "未知", "失败次数": "未知", "中位数或汇总值": "收到 49/50，缺 1 次", "判定": "诊断未达标"}, "status": "PASS"}]
+exit=0

@@ -312,16 +312,187 @@ mod tests {
 
 /// 在保存点里执行 `f`：成功 RELEASE，失败 ROLLBACK TO + RELEASE（可嵌在外层事务或保存点里）。
 /// 用于需要整体成功或整体撤销的多条写入（换片让位 + 登记新行 + 回填关联 + 缓存作废）。
+///
+/// 第七轮 W4：RELEASE 也可能失败（最外层 RELEASE 即提交：延迟外键、磁盘满、库被锁）。失败时同样清理自己负责的边界：
+/// ROLLBACK TO + RELEASE；本保存点是最外层（进入前连接处于自动提交）时，仍未回到自动提交就整体 ROLLBACK。
+/// 嵌套在调用方事务里时只撤销自己的保存点，不提交也不回滚调用方的事务。原错误保留，清理失败的信息附在后面；
+/// 清理后连接状态仍无法确认（最外层却不在自动提交）→ 返回 `SavepointError::Unsettled`，调用方必须隔离这条连接。
 pub fn with_savepoint<T, E: From<rusqlite::Error>>(c: &Connection, name: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
-    c.execute_batch(&format!("SAVEPOINT {name}"))?;
+    match with_savepoint_checked(c, name, f) {
+        Ok(v) => Ok(v),
+        Err(SavepointError::Inner(e)) | Err(SavepointError::InnerUnsettled(e, _)) => Err(e),
+        Err(SavepointError::Release { error, cleanup }) | Err(SavepointError::Unsettled { error, cleanup }) => {
+            Err(E::from(annotate(error, cleanup)))
+        }
+    }
+}
+
+/// 保存点失败的分类（见 `with_savepoint`）
+#[derive(Debug)]
+pub enum SavepointError<E> {
+    /// 闭包返回的错误（已撤销本保存点）
+    Inner(E),
+    /// 闭包返回错误，撤销后连接仍悬在事务里（附清理信息）：调用方必须隔离这条连接
+    InnerUnsettled(E, Option<String>),
+    /// RELEASE（最外层即提交）失败，已撤销本保存点，连接回到进入前的状态
+    Release { error: rusqlite::Error, cleanup: Option<String> },
+    /// RELEASE 失败且清理后连接仍悬在事务里：调用方必须丢弃这条连接，从已提交状态重新打开
+    Unsettled { error: rusqlite::Error, cleanup: Option<String> },
+}
+
+fn annotate(e: rusqlite::Error, cleanup: Option<String>) -> rusqlite::Error {
+    match cleanup {
+        None => e,
+        Some(c) => {
+            rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR), Some(format!("{e}（回滚也失败：{c}）")))
+        }
+    }
+}
+
+/// 撤销本保存点；最外层时确保回到自动提交。返回清理过程中的失败信息与连接是否已确认干净。
+fn undo_savepoint(c: &Connection, name: &str, outer: bool) -> (Option<String>, bool) {
+    let mut msgs = Vec::new();
+    if let Err(e) = c.execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}")) {
+        msgs.push(format!("ROLLBACK TO {name}：{e}"));
+    }
+    if outer && !c.is_autocommit() {
+        if let Err(e) = c.execute_batch("ROLLBACK") {
+            msgs.push(format!("ROLLBACK：{e}"));
+        }
+    }
+    let settled = !outer || c.is_autocommit();
+    (if msgs.is_empty() { None } else { Some(msgs.join("；")) }, settled)
+}
+
+/// 同 `with_savepoint`，但把 RELEASE 失败与「连接无法确认」分开返回，供需要隔离连接的调用方使用。
+pub fn with_savepoint_checked<T, E: From<rusqlite::Error>>(
+    c: &Connection,
+    name: &str,
+    f: impl FnOnce() -> Result<T, E>,
+) -> Result<T, SavepointError<E>> {
+    let outer = c.is_autocommit();
+    c.execute_batch(&format!("SAVEPOINT {name}")).map_err(|e| SavepointError::Inner(E::from(e)))?;
     match f() {
         Ok(v) => {
-            c.execute_batch(&format!("RELEASE {name}"))?;
-            Ok(v)
+            let released = if outer && FAIL_RELEASE.with(|x| x.get()) {
+                Err(rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_FULL),
+                    Some("RELEASE 失败（测试注入）".into()),
+                ))
+            } else {
+                c.execute_batch(&format!("RELEASE {name}"))
+            };
+            match released {
+                Ok(()) => Ok(v),
+                Err(error) => {
+                    let (cleanup, settled) = undo_savepoint(c, name, outer);
+                    if settled {
+                        Err(SavepointError::Release { error, cleanup })
+                    } else {
+                        Err(SavepointError::Unsettled { error, cleanup })
+                    }
+                }
+            }
         }
         Err(e) => {
-            let _ = c.execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}"));
-            Err(e)
+            let (cleanup, settled) = undo_savepoint(c, name, outer);
+            if !settled {
+                // 闭包失败且清理后仍悬在事务里：同样要求隔离
+                return Err(SavepointError::InnerUnsettled(e, cleanup));
+            }
+            Err(SavepointError::Inner(e))
         }
+    }
+}
+
+thread_local! {
+    /// 测试注入（仅当前线程）：最外层保存点的 RELEASE（即提交）失败（模拟提交时磁盘满、库被锁）
+    pub static FAIL_RELEASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+mod w4_tests {
+    //! 第七轮 W4：保存点在闭包失败、RELEASE（最外层即提交）失败时都清理自己负责的事务边界
+    use super::*;
+
+    fn conn(tag: &str) -> (std::path::PathBuf, Connection) {
+        let d = std::env::temp_dir().join(format!("vmw4-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("t.sqlite");
+        let c = open(&p).unwrap();
+        c.execute_batch(
+            "CREATE TABLE parent(id INTEGER PRIMARY KEY);
+             CREATE TABLE child(pid INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED);
+             CREATE TABLE plain(v INTEGER NOT NULL);",
+        )
+        .unwrap();
+        (p, c)
+    }
+    fn count(c: &Connection, t: &str) -> i64 {
+        c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn w4_top_level_release_failure_rolls_back_and_retry() {
+        let (p, c) = conn("top");
+        for _ in 0..3 {
+            // 延迟外键：插入时成功，最外层 RELEASE（提交）时失败
+            let r: rusqlite::Result<()> = with_savepoint(&c, "w4", || {
+                c.execute("INSERT INTO child(pid) VALUES(1)", [])?;
+                c.execute("INSERT INTO plain(v) VALUES(1)", [])?;
+                Ok(())
+            });
+            assert!(r.is_err(), "提交失败必须返回错误");
+            assert!(c.is_autocommit(), "连接回到自动提交，不悬在事务里");
+            assert_eq!((count(&c, "child"), count(&c, "plain")), (0, 0), "本连接看不到未提交的行");
+            let other = open(&p).unwrap();
+            assert_eq!(count(&other, "plain"), 0, "新连接也看不到");
+        }
+        // 解除原因后重试：成功并真正提交
+        c.execute("INSERT INTO parent(id) VALUES(1)", []).unwrap();
+        let r: rusqlite::Result<()> = with_savepoint(&c, "w4", || {
+            c.execute("INSERT INTO child(pid) VALUES(1)", [])?;
+            Ok(())
+        });
+        r.unwrap();
+        assert!(c.is_autocommit());
+        assert_eq!(count(&open(&p).unwrap(), "child"), 1);
+    }
+
+    #[test]
+    fn w4_nested_does_not_commit_or_rollback_caller_and_injected_commit_failure() {
+        let (p, c) = conn("nested");
+        // 调用方自己的事务：内层失败只撤销内层，不提交也不回滚调用方
+        c.execute_batch("BEGIN").unwrap();
+        c.execute("INSERT INTO plain(v) VALUES(10)", []).unwrap();
+        let r: rusqlite::Result<()> = with_savepoint(&c, "inner", || {
+            c.execute("INSERT INTO plain(v) VALUES(11)", [])?;
+            Err(rusqlite::Error::InvalidQuery)
+        });
+        assert!(r.is_err());
+        assert!(!c.is_autocommit(), "调用方事务仍在");
+        assert_eq!(count(&c, "plain"), 1);
+        assert_eq!(count(&open(&p).unwrap(), "plain"), 0, "没有替调用方提交");
+        // 嵌套时注入的「提交失败」不适用（内层 RELEASE 不是提交）
+        FAIL_RELEASE.with(|f| f.set(true));
+        let r: rusqlite::Result<()> = with_savepoint(&c, "inner2", || c.execute("INSERT INTO plain(v) VALUES(12)", []).map(|_| ()));
+        FAIL_RELEASE.with(|f| f.set(false));
+        r.unwrap();
+        c.execute_batch("COMMIT").unwrap();
+        assert_eq!(count(&open(&p).unwrap(), "plain"), 2);
+        // 最外层注入提交失败（磁盘满等）：撤销、回到自动提交；普通插入失败同样干净
+        FAIL_RELEASE.with(|f| f.set(true));
+        let r: rusqlite::Result<()> = with_savepoint(&c, "outer", || c.execute("INSERT INTO plain(v) VALUES(13)", []).map(|_| ()));
+        FAIL_RELEASE.with(|f| f.set(false));
+        assert!(r.is_err() && c.is_autocommit());
+        let r: rusqlite::Result<()> = with_savepoint(&c, "outer", || c.execute("INSERT INTO plain(v) VALUES(NULL)", []).map(|_| ()));
+        assert!(r.is_err() && c.is_autocommit());
+        assert_eq!(count(&c, "plain"), 2);
+        // 分类接口：最外层 RELEASE 失败报 Release（已清理），不是 Unsettled
+        let r: Result<(), SavepointError<rusqlite::Error>> =
+            with_savepoint_checked(&c, "chk", || c.execute("INSERT INTO child(pid) VALUES(99)", []).map(|_| ()));
+        assert!(matches!(r, Err(SavepointError::Release { .. })), "{r:?}");
+        assert!(c.is_autocommit());
     }
 }

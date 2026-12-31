@@ -142,6 +142,80 @@ fn open_shared_read(p: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(p)
 }
 
+/// 第七轮 W5：高风险替换确认时对用户选中的「单个文件」按需计算完整内容摘要（日常浏览仍只用快速指纹）。
+/// - 全局闸门：同一时刻最多一个完整摘要在算（限制并发，不拖慢其他读盘）；
+/// - 可取消（`cancel` 置位即停，返回 `DigestError::Cancelled`）、可报告进度（已读字节 / 总字节）；
+/// - 读之前、读完之后核对文件身份一致，并在读的整个过程中以「只允许别人读」打开（Windows 上改写会失败），
+///   核验期间文件被改写 → `DigestError::Changed`；
+/// - 只在用户确认换片 / 规格不符时调用，绝不在启动或扫描时遍历全库。
+pub struct DigestCtl<'a> {
+    pub cancel: Option<&'a std::sync::atomic::AtomicBool>,
+    pub progress: Option<&'a (dyn Fn(u64, u64) + Sync)>,
+}
+
+impl DigestCtl<'_> {
+    pub const NONE: DigestCtl<'static> = DigestCtl { cancel: None, progress: None };
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DigestError {
+    Cancelled,
+    Changed,
+    Io(String),
+}
+
+impl DigestError {
+    pub fn message(&self) -> String {
+        match self {
+            DigestError::Cancelled => "已取消完整内容核对，未做任何修改".into(),
+            DigestError::Changed => "文件在核对完整内容期间发生了变化，未做任何修改，请重试".into(),
+            DigestError::Io(e) => format!("读不到这个文件的完整内容（{e}），未做任何修改"),
+        }
+    }
+}
+
+static DIGEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// 测试与基准：累计读取的字节数（验证额外读取量 = 一遍文件大小）
+pub static DIGEST_BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 完整内容摘要（SHA-256 十六进制）与读之前的身份
+pub fn full_digest(p: &Path, ctl: &DigestCtl) -> Result<(SourceIdent, String), DigestError> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let _gate = DIGEST_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let before = capture(p).ok_or_else(|| DigestError::Io("不是可读的文件".into()))?;
+    let mut f = open_shared_read(p).map_err(|e| DigestError::Io(e.to_string()))?;
+    let total = before.size;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    let mut done = 0u64;
+    loop {
+        if ctl.cancel.is_some_and(|c| c.load(std::sync::atomic::Ordering::SeqCst)) {
+            return Err(DigestError::Cancelled);
+        }
+        let n = f.read(&mut buf).map_err(|e| DigestError::Io(e.to_string()))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+        done += n as u64;
+        DIGEST_BYTES.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+        if let Some(pg) = ctl.progress {
+            pg(done, total);
+        }
+    }
+    drop(f);
+    if done != total || capture(p).as_ref() != Some(&before) {
+        return Err(DigestError::Changed);
+    }
+    Ok((before, hex::encode(h.finalize())))
+}
+
+/// 提交期间固定一个候选文件（Windows 上禁止别人改写、替换、删除；其他平台只靠前后核对）
+pub fn pin_path(p: &Path) -> std::io::Result<std::fs::File> {
+    open_shared_read(p)
+}
+
 /// 导出任务请求的格式版本。持久化在任务里，重试时据此判断能否证明素材来源。
 /// 1（或缺失）= 旧版本创建、没有完整来源记录的任务；2 = 带一一对应的源文件身份。
 pub const EXPORT_REQUEST_SCHEMA: u64 = 2;

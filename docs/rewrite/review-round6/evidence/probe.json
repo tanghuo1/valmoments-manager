@@ -1,0 +1,227 @@
+[
+  {
+    "file": "16比10原始.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1152,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "8:5",
+        "avg_frame_rate": "30000000/983333",
+        "duration": "1.966666",
+        "nb_frames": "60"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "2.000000",
+        "nb_frames": "95"
+      }
+    ]
+  },
+  {
+    "file": "C 在最前.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "580000000/9661111",
+        "duration": "28.983333",
+        "nb_frames": "1740"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "29.000000",
+        "nb_frames": "1361"
+      }
+    ]
+  },
+  {
+    "file": "击杀速剪 18 秒.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "1080000000/17983333",
+        "duration": "17.983333",
+        "nb_frames": "1080"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "18.000000",
+        "nb_frames": "845"
+      }
+    ]
+  },
+  {
+    "file": "变化 29 秒.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "580000000/9661111",
+        "duration": "28.983333",
+        "nb_frames": "1740"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "29.000000",
+        "nb_frames": "1361"
+      }
+    ]
+  },
+  {
+    "file": "同名 (2).mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "600000000/9983333",
+        "duration": "9.983333",
+        "nb_frames": "600"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "10.000000",
+        "nb_frames": "470"
+      }
+    ]
+  },
+  {
+    "file": "同名.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "600000000/9983333",
+        "duration": "9.983333",
+        "nb_frames": "600"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "10.000000",
+        "nb_frames": "470"
+      }
+    ]
+  },
+  {
+    "file": "手动 30 秒.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "1800000000/29983333",
+        "duration": "29.983333",
+        "nb_frames": "1800"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "30.000000",
+        "nb_frames": "1408"
+      }
+    ]
+  },
+  {
+    "file": "旋转.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "40000000/661111",
+        "duration": "1.983333",
+        "nb_frames": "120"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "2.000000",
+        "nb_frames": "95"
+      }
+    ]
+  },
+  {
+    "file": "非方形原始比例.mp4",
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080,
+        "sample_aspect_ratio": "1:1",
+        "display_aspect_ratio": "16:9",
+        "avg_frame_rate": "40000000/661111",
+        "duration": "1.983333",
+        "nb_frames": "120"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "duration": "2.000000",
+        "nb_frames": "95"
+      }
+    ]
+  }
+]

@@ -134,6 +134,8 @@ fn main() {
                 thumb_sem: Arc::new((Mutex::new(0), Condvar::new())),
                 playing: AtomicBool::new(false),
                 confirms: Mutex::new(Default::default()),
+                digest_cancel: std::sync::atomic::AtomicBool::new(false),
+                digest_progress: Mutex::new((0, 0)),
             });
             queue.register("scan", vm_jobs::Lane::Background, Arc::new(background::ScanHandler(handle.clone())));
             queue.register("probe", vm_jobs::Lane::Background, Arc::new(background::ProbeHandler(handle.clone())));
@@ -222,6 +224,8 @@ fn main() {
             commands::list_recoverable,
             commands::open_autosave,
             commands::reconnect_media,
+            commands::reconnect_check_progress,
+            commands::cancel_reconnect_check,
             commands::replace_segment,
             commands::reopen_pending,
             commands::draft_template,

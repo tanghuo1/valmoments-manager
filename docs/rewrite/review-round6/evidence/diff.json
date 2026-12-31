@@ -1,0 +1,25 @@
+{
+ "ahead": 1,
+ "behind": 0,
+ "head": "d9ec311bf57ba7e214bbf1cb4963800f32014dd0",
+ "files": [
+  "docs/rewrite/ValMoments Studio 第六轮修复交付报告.md",
+  "docs/rewrite/acceptance.csv",
+  "docs/rewrite/benchmarks.csv",
+  "docs/rewrite/evidence/round6/ab-summary-run52761106201.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/ab-summary.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/acceptance.csv",
+  "docs/rewrite/evidence/round6/ci-52768434755/attachment-binding.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/audit-ledger3-check.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/audit-ledger3.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/bench-crosscheck.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/benchmarks.csv",
+  "docs/rewrite/evidence/round6/ci-52768434755/core.cmd_test.log",
+  "docs/rewrite/evidence/round6/ci-52768434755/installer-SHA256SUMS.txt",
+  "docs/rewrite/evidence/round6/ci-52768434755/ledger.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/perf-negative.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/perf-new.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/perf-old.json",
+  "docs/rewrite/evidence/round6/ci-52768434755/sizes.txt"
+ ]
+}

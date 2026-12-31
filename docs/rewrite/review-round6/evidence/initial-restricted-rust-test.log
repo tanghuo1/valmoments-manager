@@ -1,0 +1,186 @@
+   Compiling vmtest v0.1.0 (<REVIEW>\src\desktop\tools\vmtest)
+   Compiling vm-library v0.1.0 (<REVIEW>\src\desktop\crates\library)
+   Compiling vm-media v0.1.0 (<REVIEW>\src\desktop\crates\media)
+   Compiling vm-jobs v0.1.0 (<REVIEW>\src\desktop\crates\jobs)
+   Compiling vm-core v0.1.0 (<REVIEW>\src\desktop\crates\core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 08s
+     Running unittests src\lib.rs (<REVIEW>/target\debug\build\vm-core/0dc3903fa0d743fa\out\vm_core-0dc3903fa0d743fa.exe)
+
+running 27 tests
+test canvas::tests::contain_960x720_has_160px_bars ... ok
+test canvas::tests::cover_crops ... ok
+test canvas::tests::default_tiers ... ok
+test canvas::tests::native_16x9_not_restretched ... ok
+test canvas::tests::r8_original_canvas_and_labels ... ok
+test canvas::tests::stretch_960x720_to_1280x720 ... ok
+test canvas::tests::rotation_swaps ... ok
+test edit::s4_tests::s4_rescale_between_time_bases ... ok
+test edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency ... ok
+test edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked ... ok
+test edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic ... ok
+test edit::tests::invalid_edit_keeps_project ... ok
+test edit::tests::edits_undo_back_to_original ... ok
+test edit::tests::locked_segments_protected ... ok
+test frame::tests::cfr_and_vfr ... ok
+test gate_selftest::injected_failure_is_detected ... ok
+test plan::tests::cumulative_rounding_not_per_segment ... ok
+test plan::tests::manual_sample_matches_expected ... ok
+test plan::tests::variant_7_15_is_29s ... ok
+test project::tests::parse_sample_and_roundtrip ... ok
+test project::tests::rejects_bad ... ok
+test project::tests::unknown_fields_and_big_pts_preserved ... ok
+test rational::tests::overflow_detected ... ok
+test rational::tests::basic ... ok
+test template::tests::locked_kept_and_missing_reported ... ok
+test template::tests::kills18_matches_expected ... ok
+test template::tests::no_anchor_is_pending_not_invented ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running unittests src\lib.rs (<REVIEW>/target\debug\build\vm-jobs/5d067f3d57f26f78\out\vm_jobs-5d067f3d57f26f78.exe)
+
+running 1 test
+test tests::lifecycle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running unittests src\lib.rs (<REVIEW>/target\debug\build\vm-library/7a21c4c2e9b9f89b\out\vm_library-7a21c4c2e9b9f89b.exe)
+
+running 49 tests
+test aclos::tests::decrypt_and_parse_synthetic ... ok
+test drafts::tests::s2_archive_failure_keeps_original ... ok
+test drafts::tests::s2_later_then_edit_save_keeps_pending_draft ... ok
+test drafts::tests::s2_stale_owner_cannot_clear_newer_draft ... ok
+test db::tests::create_reopen_and_interrupted_migration ... ok
+test drafts::tests::s2_two_pendings_corrupt_and_explicit_discard ... ok
+test drafts::tests::t1_archive_failure_rollback ... ok
+test drafts::tests::t1_restart_pick_older_pending ... ok
+test drafts::tests::t1_unreadable_session_preserved ... ok
+test drafts::tests::t1_restore_same_id_dirty ... ok
+test fileops::tests::r6_plan_snapshot_rechecked_before_apply ... ok
+test identity::tests::s3_identity_offline_replaced_changing ... ok
+test fileops::tests::data05_fileops ... ok
+test identity::tests::t2_request_validation_variants ... ok
+test legacy::tests::data01_manifest_twice_and_config ... ok
+test identity::u3_tests::u3_six_source_groups ... ok
+test legacy::tests::r5_account_backfill_reimport_and_manual_priority ... ok
+test legacy::tests::r5_interrupted_commit_rolls_back_everything ... ok
+test legacy::tests::r5_missing_path_rows_do_not_shift_fields ... ok
+test mapping::tests::names ... ok
+test paths::tests::normcase ... ok
+test reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file ... ok
+test legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale ... ok
+test reconnect::tests::t3_reconnect_persist_undo ... ok
+test reconnect::tests::review5_reconnect_register_failure_must_roll_back ... ok
+test reconnect::tests::t3_same_path_stale_library ... ok
+test reconnect::tests::t3_reconnect_unindexed_file ... ok
+test reconnect::tests::v2_scan_replace_rolls_back_as_a_unit ... ok
+test reconnect::tests::v3_confirmation_is_bound_to_one_candidate ... ok
+test scan::tests::diff_scan_offline_rename_replace ... ok
+test scan::tests::name_kills_boundaries ... ok
+test scan::tests::r6_overwrite_in_place_vs_continued_recording ... ok
+test search::tests::data04_terms ... ok
+test search::tests::paging_stable_and_relocate ... ok
+test workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten ... FAILED
+test reconnect::tests::v2_every_failure_point_rolls_back_and_retry_is_clean ... ok
+test workspace::tests::review5_same_id_restored_draft_can_save ... FAILED
+test workspace::tests::review5_replace_undo_redo_save_reopen ... FAILED
+test workspace::tests::u1_memory_edit_d_and_disk_c_both_kept ... FAILED
+test workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first ... FAILED
+test workspace::tests::u1_restart_pick_older_directly_keeps_newer_session ... FAILED
+test workspace::tests::u2_archive_failure_blocks_every_write_path ... FAILED
+test workspace::tests::u2_newer_version_and_writable_control ... FAILED
+test workspace::tests::v1_concurrent_saves_only_one_wins ... FAILED
+test workspace::tests::u1_unsaved_project_same_mtime_and_write_failure ... ok
+test workspace::tests::v1_restored_draft_never_overwrites_a_changed_target ... FAILED
+test workspace::tests::v1_second_save_with_noncanonical_new_path ... FAILED
+test workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as ... FAILED
+test workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds ... FAILED
+
+failures:
+
+---- workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten stdout ----
+
+thread 'workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten' (47080) panicked at crates\library\src\workspace.rs:879:52:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- workspace::tests::review5_same_id_restored_draft_can_save stdout ----
+
+thread 'workspace::tests::review5_same_id_restored_draft_can_save' (46196) panicked at crates\library\src\workspace.rs:879:52:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::review5_replace_undo_redo_save_reopen stdout ----
+
+thread 'workspace::tests::review5_replace_undo_redo_save_reopen' (45816) panicked at crates\library\src\workspace.rs:953:49:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::u1_memory_edit_d_and_disk_c_both_kept stdout ----
+
+thread 'workspace::tests::u1_memory_edit_d_and_disk_c_both_kept' (46776) panicked at crates\library\src\workspace.rs:654:59:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first stdout ----
+
+thread 'workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first' (46688) panicked at crates\library\src\workspace.rs:654:59:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::u1_restart_pick_older_directly_keeps_newer_session stdout ----
+
+thread 'workspace::tests::u1_restart_pick_older_directly_keeps_newer_session' (32168) panicked at crates\library\src\workspace.rs:654:59:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::u2_archive_failure_blocks_every_write_path stdout ----
+
+thread 'workspace::tests::u2_archive_failure_blocks_every_write_path' (45404) panicked at crates\library\src\workspace.rs:810:59:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::u2_newer_version_and_writable_control stdout ----
+
+thread 'workspace::tests::u2_newer_version_and_writable_control' (46892) panicked at crates\library\src\workspace.rs:861:55:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::v1_concurrent_saves_only_one_wins stdout ----
+
+thread 'workspace::tests::v1_concurrent_saves_only_one_wins' (46620) panicked at crates\library\src\workspace.rs:1115:63:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::v1_restored_draft_never_overwrites_a_changed_target stdout ----
+
+thread 'workspace::tests::v1_restored_draft_never_overwrites_a_changed_target' (46284) panicked at crates\library\src\workspace.rs:986:56:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::v1_second_save_with_noncanonical_new_path stdout ----
+
+thread 'workspace::tests::v1_second_save_with_noncanonical_new_path' (46332) panicked at crates\library\src\workspace.rs:1157:42:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as stdout ----
+
+thread 'workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as' (45664) panicked at crates\library\src\workspace.rs:986:56:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+---- workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds stdout ----
+
+thread 'workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds' (624) panicked at crates\library\src\workspace.rs:986:56:
+called `Result::unwrap()` on an `Err` value: "保存失败（草稿仍保留）：拒绝访问。 (os error 5)"
+
+
+failures:
+    workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten
+    workspace::tests::review5_replace_undo_redo_save_reopen
+    workspace::tests::review5_same_id_restored_draft_can_save
+    workspace::tests::u1_memory_edit_d_and_disk_c_both_kept
+    workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first
+    workspace::tests::u1_restart_pick_older_directly_keeps_newer_session
+    workspace::tests::u2_archive_failure_blocks_every_write_path
+    workspace::tests::u2_newer_version_and_writable_control
+    workspace::tests::v1_concurrent_saves_only_one_wins
+    workspace::tests::v1_restored_draft_never_overwrites_a_changed_target
+    workspace::tests::v1_second_save_with_noncanonical_new_path
+    workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as
+    workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds
+
+test result: FAILED. 36 passed; 13 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.91s
+
+error: test failed, to rerun pass `-p vm-library --lib`

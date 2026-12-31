@@ -1,0 +1,31 @@
+
+running 5 tests
+test workspace::tests::review6_archive_control ... ok
+
+thread 'workspace::tests::review6_backup_pruning_isolated_by_project' (45296) panicked at crates\library\src\workspace.rs:1225:13:
+保存 sample 后不应清除 sample-0 仅有的一份旧版本
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test workspace::tests::review6_backup_pruning_isolated_by_project ... FAILED
+
+thread 'workspace::tests::review6_cross_volume_db_rollback' (45400) panicked at crates\library\src\workspace.rs:1235:35:
+called `Result::unwrap()` on an `Err` value: Os { code: 5, kind: PermissionDenied, message: "拒绝访问。" }
+test workspace::tests::review6_cross_volume_db_rollback ... FAILED
+
+thread 'workspace::tests::review6_open_restore_changed_base' (48272) panicked at crates\library\src\workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=false, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+test workspace::tests::review6_open_restore_changed_base ... FAILED
+
+thread 'workspace::tests::review6_pending_restore_changed_base' (47120) panicked at crates\library\src\workspace.rs:1191:13:
+同 ID 外改后恢复不得默认覆盖，reopen_pending=true, save=Ok(()), 原文件保留=false, 独立草稿保留=false, 冲突=None
+test workspace::tests::review6_pending_restore_changed_base ... FAILED
+
+failures:
+
+failures:
+    workspace::tests::review6_backup_pruning_isolated_by_project
+    workspace::tests::review6_cross_volume_db_rollback
+    workspace::tests::review6_open_restore_changed_base
+    workspace::tests::review6_pending_restore_changed_base
+
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 49 filtered out; finished in 0.44s
+

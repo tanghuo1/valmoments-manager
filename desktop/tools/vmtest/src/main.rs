@@ -100,22 +100,20 @@ fn main() {
                     })
                     .collect()
             };
-            let qs = ["三杀 芮娜", "芮娜 三杀", "ace", "space", "4K", "五杀 日落之城", "收藏", "待剪", "捷风 胜", "森寒"];
-            let sorts = ["new", "old", "kills", "long", "big"];
+            // W6：查询序列（词 + 排序）、索引规模、每次上限都取自合法场景清单 bench-scenario.json（台账按同一份逐项核对）
+            let sc = &bench::scenario()["search"];
+            let seq: Vec<String> = sc["query_sequence"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+            let limit = sc["limit"].as_u64().unwrap() as usize;
             // 同一组 50 次查询（固定顺序）分别在 1,000 与 10,000 条合成索引上各跑一遍；逐次原始耗时全部保存
             let run = |idx: &Vec<vm_library::search::ClipSummary>| -> Vec<f64> {
                 let mut ms = Vec::new();
-                for i in 0..50 {
-                    let q = vm_library::search::Query {
-                        text: qs[i % qs.len()].into(),
-                        sort: Some(sorts[i % 5].into()),
-                        limit: 60,
-                        ..Default::default()
-                    };
+                for item in &seq {
+                    let (text, sort) = item.rsplit_once('|').expect("查询序列项应为「词|排序」");
+                    let q = vm_library::search::Query { text: text.into(), sort: Some(sort.into()), limit, ..Default::default() };
                     let t = std::time::Instant::now();
                     let r = vm_library::search::search(idx, 1, &q, &[]);
                     ms.push(t.elapsed().as_secs_f64() * 1000.0);
-                    assert!(r.items.len() <= 60);
+                    assert!(r.items.len() <= limit);
                 }
                 ms
             };
@@ -124,20 +122,21 @@ fn main() {
                 s.sort_by(|a, b| a.partial_cmp(b).unwrap());
                 (s[(s.len() as f64 * 0.5).ceil() as usize - 1], s[(s.len() as f64 * 0.95).ceil() as usize - 1])
             };
-            let small = make(1_000);
+            let (n1k, n10k) = (sc["index_sizes"]["1k"].as_u64().unwrap() as usize, sc["index_sizes"]["10k"].as_u64().unwrap() as usize);
+            let small = make(n1k);
             let ms1k = run(&small);
-            let idx = make(10_000);
+            let idx = make(n10k);
             let ms = run(&idx);
             let (p50, p95) = stats(&ms);
             let (p50k, p95k) = stats(&ms1k);
-            let v = serde_json::json!({"n": 10000, "queries": 50, "p50_ms": p50, "p95_ms": p95, "samples_ms": ms,
-                "n1000": {"n": 1000, "queries": 50, "p50_ms": p50k, "p95_ms": p95k, "samples_ms": ms1k},
-                "query_sequence": (0..50).map(|i| format!("{}|{}", qs[i % qs.len()], sorts[i % 5])).collect::<Vec<_>>(),
+            let v = serde_json::json!({"protocol": bench::protocol(), "n": n10k, "queries": seq.len(), "p50_ms": p50, "p95_ms": p95, "samples_ms": ms,
+                "n1000": {"n": n1k, "queries": seq.len(), "p50_ms": p50k, "p95_ms": p95k, "samples_ms": ms1k},
+                "query_sequence": seq,
                 "note": "Rust 检索耗时（release），不含 IPC 与界面渲染；数据由固定规则生成（无随机数），两组用同一查询序列"});
             std::fs::create_dir_all(&out).unwrap();
             std::fs::write(out.join("search10k.json"), serde_json::to_string_pretty(&v).unwrap()).unwrap();
             println!("search10k P50 {p50:.2} ms P95 {p95:.2} ms");
-            if p95 <= 100.0 {
+            if p95 <= sc["p95_max_ms"].as_f64().unwrap() {
                 0
             } else {
                 1

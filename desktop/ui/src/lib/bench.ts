@@ -6,6 +6,7 @@ import { api, uid } from './api';
 import type { Player } from './player';
 
 const BITS = 24, X0 = 0.1, X1 = 0.9, Y0 = 0.77, Y1 = 0.83;
+export const BENCH_PROTOCOL = 'vm-bench-protocol/2';
 
 export function readCode(img: ImageData): { id: string; frame: number } | null {
   const { width: w, height: h, data } = img;
@@ -59,6 +60,8 @@ export async function runBench(getPlayer: () => Player | undefined, cfg: { dir: 
   }
   const ok = samples.filter((s) => s.correct && s.ms != null && s.ms < 5000).map((s) => s.ms as number);
   const report = {
+    // 合法场景清单的协议版本（docs/rewrite/tools/bench-scenario.json；vmtest 单元测试核对两处一致）
+    protocol: BENCH_PROTOCOL,
     kind: 'PLAY-01 诊断（帧回调计时 + 画布读条码核对）',
     ua: navigator.userAgent,
     config: { rounds: cfg.rounds, clips: cfg.clips },
@@ -99,7 +102,8 @@ async function perf02(player: Player, clips: { id: string; file_name: string }[]
       const expect = c.file_name.replace(/\.mp4$/i, '').slice(-1);
       const r = await openOnce(player, c.id, cv);
       const got = r.code?.id ?? null;
-      switches.push({ round, i, clip_id: c.id, expect, got, opened: player.info?.clip_id ?? null, ms: r.ms, ok: got === expect && player.info?.clip_id === c.id });
+      // 协议 2（W6）：另记读到的帧号，台账与 vmtest 对照场景清单要求的首帧（第 0 帧），缺帧号按错算
+      switches.push({ round, i, clip_id: c.id, expect, got, frame: r.code?.frame ?? null, opened: player.info?.clip_id ?? null, ms: r.ms, ok: got === expect && player.info?.clip_id === c.id });
     }
     for (let k = 0; k < 5; k++) {
       const rec: any = { round, k, job_id: null, started: false, progress_at_cancel: null, terminal: null, error: null };

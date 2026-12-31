@@ -49,7 +49,7 @@ function mockInit(fmt) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const projects = {};
   const view = (p) => ({ ...p, total_sec: p.project.timeline.reduce((s, x) => { const m = p.project.media.find((mm) => mm.id === x.media_id); return s + (Number(x.out_pts) - Number(x.in_pts)) * m.time_base[0] / m.time_base[1]; }, 0),
-    offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, saved_current: p.saved_current ?? null,
+    offline: p.offline ?? [], changed: p.changed ?? [], plan: {}, plan_error: null, upscaled: false, autosave_error: p.autosave_error ?? null, recovery: p.recovery ?? null, saved_current: p.saved_current ?? null, save_issue: p.save_issue ?? null,
     can_undo: p.hist ? p.hist.length > 0 : p.revision > 1, can_redo: p.fut ? p.fut.length > 0 : false, read_only: !!p.ro, read_only_reason: p.ro ?? null, conflict: p.conflict ?? null,
     unverified: p.project.media.filter((m) => !m.clip_id && !m.ident && p.project.timeline.some((x) => x.media_id === m.id)).map((m) => m.id) });
   // 模拟后端的撤销栈：每次成功编辑记录一份快照（与 Rust EditSession 一致：一次编辑 = 一条记录）
@@ -108,6 +108,8 @@ function mockInit(fmt) {
         if (args.action === 'restore' && args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         if (args.action === 'retry_archive') { if (M.archiveStillFails) throw { code: 'IO', message: '无法把草稿移到安全位置（仍然失败）' }; p.ro = null; p.recovery = { key: 'k-arch', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 2 }; return view(p); }
         if (p.ro && args.action === 'restore') throw { code: 'READ_ONLY', message: p.ro };
+        // 第七轮 W1：来源不可靠的草稿恢复后成为冲突草稿（只能另存）
+        if (args.action === 'restore' && p.recovery?.source_conflict) p.conflict = p.recovery.source_conflict + '。为免覆盖，这份草稿不会保存回原位置';
         p.recovery = null;
         if (args.action === 'restore') { p.saved_current = (p.dirty || p.hist.length) ? 'saved-' + p.id : null; p.hist = []; p.fut = []; p.dirty = true; p.revision++; }
         return view(p);
@@ -156,6 +158,11 @@ function mockInit(fmt) {
       if (cmd === 'reconnect_media') {
         const p = projects[args.id]; if (args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '过期' };
         // V3：后端按脚本依次给出差异与一次性凭据；只有带着最后一次给出的凭据才登记（文件再变 → 新凭据）
+        // 第七轮 W5：规格不符也只认后端给出的一次性凭据；force 不能代替
+        if (M.mismatchScript) {
+          if (M.mismatchScript.length) { const t = M.mismatchScript.shift(); M.lastIssued = t.token; throw { code: 'RECONNECT_MISMATCH', message: t.msg, details: { diffs: ['分辨率不同'], confirm_token: t.token } }; }
+          if (args.confirmToken !== M.lastIssued) throw { code: 'RECONNECT_MISMATCH', message: '需要重新确认', details: { diffs: ['分辨率不同'], confirm_token: 'mz' } };
+        }
         if (M.staleScript) {
           if (M.staleScript.length) { const t = M.staleScript.shift(); M.lastIssued = t.token; throw { code: 'RECONNECT_STALE', message: t.msg, details: { clip_id: 'old', confirm_token: t.token } }; }
           if (args.confirmToken !== M.lastIssued) throw { code: 'RECONNECT_STALE', message: '需要重新确认', details: { clip_id: 'old', confirm_token: 'tz' } };
@@ -174,6 +181,9 @@ function mockInit(fmt) {
         if (p.ro) throw { code: 'READ_ONLY', message: p.ro };
         if (p.conflict) throw { code: 'SAVE_CONFLICT', message: p.conflict };
         if (M.saveFail) throw M.saveFail;
+        // 第七轮 W3：登记失败且文件未还原（只注入一次），之后重试成功
+        if (M.saveNotRestored) { M.saveNotRestored = false; p.save_issue = '数据库错误：database is locked；登记失败，文件未还原（还原失败：目标被占用）。原版本备份在「x」，草稿仍保留'; throw { code: 'SAVE_NOT_RESTORED', message: p.save_issue }; }
+        p.save_issue = null;
         if (args.expectedRevision != null && args.expectedRevision !== p.revision) throw { code: 'STALE_REVISION', message: '保存期间又有修改' };
         p.dirty = false; p.path = 'D:/工程/测试.vmproj'; return view(p);
       }

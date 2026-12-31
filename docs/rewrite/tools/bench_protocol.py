@@ -1,20 +1,37 @@
 """性能附件的采样协议（台账侧重算）。与 desktop/tools/vmtest/src/bench.rs 的判定规则一一对应，
 CI gate-selftest 用 bench_crosscheck.py 把 vmtest 生成的同一组合格与拒绝样本同时交给两端，要求结论一致。
 
+第七轮 W6：合法场景（素材与轮次、轮转表、首帧期望、取消实例数、查询序列与索引规模、阈值、容差）只从
+bench-scenario.json 读取，与被测数据分开；样本里自报的期望（expect_frame、config.target_frame、自带的查询序列）
+一律不采信，只拿来与场景对照。双端共用的测试向量在 bench-vectors.json。
+
 协议版本写进台账：分位数用「排序后取 ceil(n*p) 位」（与 vmtest 相同）；1 Hz 采样，窗口首尾与相邻间隔 ≤2.5 秒；
 摘要数字与原始样本重算的允许误差：耗时 0.05 ms，内存 0.1 MiB，CPU 0.01 个百分点（覆盖舍入）。
 摘要宣称的样本数一律不采信：所有数量从原始逐条记录数。
+证据问题（返回的问题列表）与「数据完整但未达阈值」（重算结果里的 threshold_problems）分开报告。
 """
+import json
 import math
+import os
 
-PROTOCOL = 'vm-bench-protocol/1'
-EDGE_MS = 2500
-MAX_GAP_MS = 2500
-MIN_WINDOW_SAMPLES = 50
-MIN_SPAN_MS = 55000
-ROUNDS, SWITCHES, CANCELS = 3, 100, 5
-CLIPS, PLAY_ROUNDS = 10, 5
-TOL_MS, TOL_MIB, TOL_CPU = 0.05, 0.1, 0.01
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, 'bench-scenario.json'), encoding='utf-8') as _f:
+    SCENARIO = json.load(_f)
+with open(os.path.join(HERE, 'bench-vectors.json'), encoding='utf-8') as _f:
+    VECTORS = json.load(_f)
+
+PROTOCOL = SCENARIO['protocol']
+_S, _P, _Q, _PL = SCENARIO['sampling'], SCENARIO['perf02'], SCENARIO['search'], SCENARIO['play']
+EDGE_MS = _S['edge_ms']
+MAX_GAP_MS = _S['max_gap_ms']
+MIN_WINDOW_SAMPLES = _S['min_window_samples']
+MIN_SPAN_MS = _S['min_span_ms']
+ROUNDS, SWITCHES, CANCELS = _P['rounds'], _P['switches_per_round'], _P['cancels_per_round']
+CLIPS, PLAY_ROUNDS = len(_PL['clips']), _PL['rounds']
+FIRST_FRAME = _PL['first_frame']
+SWITCH_TABLE = list(_P['switch_table'])
+QUERY_SEQUENCE = list(_Q['query_sequence'])
+TOL_MS, TOL_MIB, TOL_CPU = SCENARIO['tolerance']['ms'], SCENARIO['tolerance']['mib'], SCENARIO['tolerance']['cpu_pct']
 
 
 def _num(x):
@@ -32,28 +49,47 @@ def _close(a, b, tol):
 
 # ---------------------------------------------------------------- 检索（search10k.json）
 def check_search(d):
-    """10k 与 1k 各 50 次有效耗时、同一固定查询序列；摘要分位与重算一致。返回 (问题列表, 重算)"""
+    """10k 与 1k 各 50 次有效耗时；查询序列（含排序）与索引规模逐项对照协议版本；摘要分位与重算一致。返回 (问题列表, 重算)。
+    重算里的 threshold_problems 是「数据完整但未达阈值」，不算证据问题。"""
     probs, out = [], {}
     if not isinstance(d, dict):
         return ['不是对象'], out
     seq = d.get('query_sequence')
-    if not isinstance(seq, list) or len(seq) != 50 or len(set(seq)) < 5:
-        probs.append(f"查询序列应为 50 条固定查询，实际 {len(seq) if isinstance(seq, list) else '缺失'}")
-    for name, blk, n in (('10k', d, 10000), ('1k', d.get('n1000') or {}, 1000)):
+    if not isinstance(seq, list) or len(seq) != _Q['queries'] or len(set(seq)) < 5:
+        probs.append(f"查询序列应为 {_Q['queries']} 条固定查询，实际 {len(seq) if isinstance(seq, list) else '缺失'}")
+    if isinstance(seq, list) and seq != QUERY_SEQUENCE:
+        diff = [i for i in range(max(len(seq), len(QUERY_SEQUENCE))) if i >= len(seq) or i >= len(QUERY_SEQUENCE) or seq[i] != QUERY_SEQUENCE[i]]
+        i = diff[0]
+        got = seq[i] if i < len(seq) else '缺'
+        probs.append(f'查询序列与协议 {PROTOCOL} 不符：{len(diff)}/{len(QUERY_SEQUENCE)} 条不同（第 {i + 1} 条为 {got!r}，协议为 '
+                     f'{QUERY_SEQUENCE[i] if i < len(QUERY_SEQUENCE) else "无"!r}）')
+        texts = [x.rpartition('|')[0] if isinstance(x, str) and '|' in x else None for x in seq]
+        sorts = [x.rpartition('|')[2] if isinstance(x, str) and '|' in x else None for x in seq]
+        bad_t = sum(1 for t in texts if t not in _Q['texts'])
+        bad_s = sum(1 for t in sorts if t not in _Q['sorts'])
+        if bad_t or bad_s:
+            probs.append(f"{bad_t} 条查询词不在协议词表内，{bad_s} 条排序不在协议排序（{'/'.join(_Q['sorts'])}）之内")
+    if 'protocol' in d and d.get('protocol') != PROTOCOL:
+        probs.append(f"附件声明协议 {d.get('protocol')}，台账协议 {PROTOCOL}")
+    thr = []
+    for name, blk, n in (('10k', d, _Q['index_sizes']['10k']), ('1k', d.get('n1000') or {}, _Q['index_sizes']['1k'])):
         ms = blk.get('samples_ms') if isinstance(blk, dict) else None
         if not isinstance(ms, list):
             probs.append(f'{name}：缺少逐次耗时')
             continue
         good = [x for x in ms if _num(x) and x > 0]
-        if len(ms) != 50 or len(good) != 50:
-            probs.append(f'{name}：逐次耗时应为 50 个有效数值，实际 {len(ms)} 个、有效 {len(good)} 个')
+        if len(ms) != _Q['queries'] or len(good) != _Q['queries']:
+            probs.append(f"{name}：逐次耗时应为 {_Q['queries']} 个有效数值，实际 {len(ms)} 个、有效 {len(good)} 个")
             continue
-        if blk.get('n') != n or blk.get('queries') != 50:
+        if blk.get('n') != n or blk.get('queries') != _Q['queries']:
             probs.append(f"{name}：索引规模或查询数与协议不符（n={blk.get('n')}，queries={blk.get('queries')}）")
         p50, p95 = pct(good, 0.5), pct(good, 0.95)
         out[name] = {'p50_ms': p50, 'p95_ms': p95, 'n': len(good)}
         if not (_close(blk.get('p50_ms'), p50, TOL_MS) and _close(blk.get('p95_ms'), p95, TOL_MS)):
             probs.append(f"{name}：摘要分位（P50 {blk.get('p50_ms')}，P95 {blk.get('p95_ms')}）与原始样本重算（{p50:.4f}，{p95:.4f}）不符")
+        if p95 > _Q['p95_max_ms']:
+            thr.append(f"{name}：P95 {p95:.2f} ms > {_Q['p95_max_ms']:g} ms")
+    out['threshold_problems'] = thr
     return probs, out
 
 
@@ -90,27 +126,38 @@ def check_idle(d, min_samples=55):
 
 # ---------------------------------------------------------------- PLAY-01 诊断（play01-diag.json 的 samples）
 def check_play(d):
+    """素材、每轮顺序、首帧期望都对照场景清单；样本自报的 expect_frame / config.target_frame 只用来对照，不当期望。"""
     probs, out = [], {}
     if not isinstance(d, dict) or not isinstance(d.get('samples'), list):
         return ['缺少逐次样本'], out
     cfg = d.get('config') or {}
     if cfg.get('clips') != CLIPS or cfg.get('rounds') != PLAY_ROUNDS:
         probs.append(f"配置 {cfg.get('clips')} 段 × {cfg.get('rounds')} 轮，协议 {CLIPS} × {PLAY_ROUNDS}")
-    target = cfg.get('target_frame', 0)
+    if 'target_frame' in cfg and cfg.get('target_frame') != FIRST_FRAME:
+        probs.append(f"配置自报首帧期望第 {cfg.get('target_frame')} 帧，场景要求第 {FIRST_FRAME} 帧（不采信自报期望）")
+    if 'protocol' in d and d.get('protocol') != PROTOCOL:
+        probs.append(f"附件声明协议 {d.get('protocol')}，台账协议 {PROTOCOL}")
     s = d['samples']
     mapping, rev, ok_ms, bad = {}, {}, [], 0
     sets = []
+    order = _PL['round_order']
     for r in range(PLAY_ROUNDS):
         rs = [x for x in s if isinstance(x, dict) and x.get('round') == r]
         keys = {x.get('expect') for x in rs}
         sets.append(keys)
         if len(rs) != CLIPS or len(keys) != CLIPS:
             probs.append(f'第 {r + 1} 轮 {len(rs)} 条、{len(keys)} 个不同素材（协议各 {CLIPS}）')
+        seq = [x.get('expect') for x in rs]
+        if len(rs) == CLIPS and seq != order:
+            probs.append(f"第 {r + 1} 轮播放顺序 {''.join(str(x) for x in seq)} 与场景 {''.join(order)} 不符")
     if any(k != sets[0] for k in sets[1:]):
         probs.append('各轮素材集合不同')
     stray = [x for x in s if not (isinstance(x, dict) and isinstance(x.get('round'), int) and 0 <= x['round'] < PLAY_ROUNDS)]
     if stray:
         probs.append(f'{len(stray)} 条记录不属于 1～{PLAY_ROUNDS} 轮')
+    unknown = sorted({str(x.get('expect')) for x in s if isinstance(x, dict)} - set(_PL['clips']))
+    if unknown:
+        probs.append(f"画面码 {'/'.join(unknown)} 不在场景素材 {''.join(_PL['clips'])} 之内")
     for x in s:
         if not isinstance(x, dict):
             continue
@@ -120,21 +167,30 @@ def check_play(d):
                 probs.append(f'素材 {c} 与画面码 {e} 的对应关系不一致')
         code = x.get('code') or {}
         ms = x.get('ms')
-        name_ok = isinstance(x.get('clip'), str) and isinstance(e, str) and x['clip'].rsplit('.', 1)[0].endswith(e)
-        good = (x.get('correct') is True and code.get('id') == e and e is not None and code.get('frame') == x.get('expect_frame', target)
-                and bool(c) and name_ok and _num(ms) and 0 < ms < 5000)
+        name_ok = isinstance(x.get('clip'), str) and isinstance(e, str) and x['clip'] == _PL['file_name'].format(code=e)
+        good = (x.get('correct') is True and code.get('id') == e and e is not None and code.get('frame') == FIRST_FRAME
+                and bool(c) and name_ok and _num(ms) and 0 < ms < _PL['timeout_ms'])
         if good:
             ok_ms.append(ms)
         else:
             bad += 1
     planned = CLIPS * PLAY_ROUNDS
-    out = {'received': len(s), 'ok': len(ok_ms), 'failed': bad}
+    out = {'received': len(s), 'ok': len(ok_ms), 'failed': bad, 'missing': max(0, planned - len(s)), 'threshold_problems': []}
     if len(ok_ms) != planned or bad:
         probs.append(f'正确 {len(ok_ms)}/{planned}，无效 {bad}')
+    self_exp = sorted({str(x.get('expect_frame')) for x in s if isinstance(x, dict) and 'expect_frame' in x and x.get('expect_frame') != FIRST_FRAME})
+    if self_exp:
+        probs.append(f"样本自报首帧期望第 {'/'.join(self_exp)} 帧，场景要求第 {FIRST_FRAME} 帧（不采信样本自定期望）")
+    off = [x for x in s if isinstance(x, dict) and (x.get('code') or {}).get('frame') != FIRST_FRAME]
+    if off:
+        fr = sorted({str((x.get('code') or {}).get('frame')) for x in off})
+        probs.append(f"{len(off)} 条首帧为第 {'/'.join(fr)} 帧，场景要求第 {FIRST_FRAME} 帧")
     if ok_ms:
         out['p50_ms'], out['p95_ms'] = pct(ok_ms, 0.5), pct(ok_ms, 0.95)
         if 'p50_ms' in d and not (_close(d.get('p50_ms'), out['p50_ms'], TOL_MS) and _close(d.get('p95_ms'), out['p95_ms'], TOL_MS)):
             probs.append(f"摘要分位（P50 {d.get('p50_ms')}，P95 {d.get('p95_ms')}）与原始重算（{out['p50_ms']}，{out['p95_ms']}）不符")
+        if out['p50_ms'] > _PL['p50_max_ms'] or out['p95_ms'] > _PL['p95_max_ms']:
+            out['threshold_problems'].append(f"P50 {out['p50_ms']} ms / P95 {out['p95_ms']} ms 超过 {_PL['p50_max_ms']:g} / {_PL['p95_max_ms']:g} ms")
     return probs, out
 
 
@@ -160,8 +216,20 @@ def _coverage(ts, ws_missing, a, b):
     return None
 
 
-def check_perf02(play, mem):
-    """返回 (问题列表, 重算)。规则与 bench.rs analyze 的 PERF-02 部分一致。"""
+def _cpu_pct(w, lp):
+    """与 bench.rs window() 相同：窗口首末样本 CPU 累计秒数之差 ÷ 跨度秒数 ÷ 逻辑处理器数 × 100"""
+    if not lp or len(w) < 2 or not (_num(w[0][2]) and _num(w[-1][2])):
+        return None
+    span = (w[-1][0] - w[0][0]) / 1000
+    if span <= 0 or w[-1][2] < w[0][2]:
+        return None
+    return 100.0 * (w[-1][2] - w[0][2]) / span / max(float(lp), 1.0)
+
+
+def check_perf02(play, mem, lp=None):
+    """返回 (问题列表, 重算)。规则与 bench.rs analyze 的 PERF-02 部分一致。
+    第七轮 W6：切换逐轮对照场景轮转表（目标、顺序、次数、实际打开；协议 2 的附件另核首帧），取消逐轮核对 5 个不同的真实任务；
+    每轮恢复均值（给出 lp 时连同 CPU）重算后放在 recovery 里，超阈值写 threshold_problems（数据完整但不达标，不是证据问题）。"""
     probs, out = [], {}
     p2 = (play or {}).get('perf02') if isinstance(play, dict) else None
     if not isinstance(p2, dict):
@@ -203,10 +271,12 @@ def check_perf02(play, mem):
         if _num(e) and _num(rs) and not (55000 <= rs - e <= 75000):
             probs.append(f'第 {r} 轮静置 {(rs - e) / 1000:.1f} 秒（协议 60 秒）')
     # 60 秒窗口：基线与三轮恢复
-    rec = []
+    rec, recovery, base = [], [], None
     for name, a, b in [('基线', 'baseline_start', 'baseline_end')] + [(f'第 {r} 轮恢复', f'round{r}_recovery_start', f'round{r}_recovery_end') for r in range(1, ROUNDS + 1)]:
         a, b = mk.get(a), mk.get(b)
         if not (_num(a) and _num(b)):
+            if name != '基线':
+                recovery.append({'round': len(recovery) + 1, 'valid': False, 'mean_mib': None, 'cpu_pct': None})
             continue
         w = [s for s in samples if a <= s[0] <= b]
         why = _coverage(ts, missing, a, b)
@@ -216,8 +286,14 @@ def check_perf02(play, mem):
             why = f'只覆盖 {(w[-1][0] - w[0][0]) / 1000:.1f} 秒'
         if why:
             probs.append(f'{name}窗口不合格：{why}')
-        elif name != '基线':
-            rec.append(sum(s[1] for s in w) / len(w) / 1048576)
+            if name != '基线':
+                recovery.append({'round': len(recovery) + 1, 'valid': False, 'mean_mib': None, 'cpu_pct': None})
+        elif name == '基线':
+            base = sum(s[1] for s in w) / len(w) / 1048576
+        else:
+            m = sum(s[1] for s in w) / len(w) / 1048576
+            rec.append(m)
+            recovery.append({'round': len(recovery) + 1, 'valid': True, 'mean_mib': m, 'cpu_pct': _cpu_pct(w, lp)})
     for r in range(1, ROUNDS + 1):
         a, b = mk.get(f'round{r}_start'), mk.get(f'round{r}_end')
         if _num(a) and _num(b):
@@ -237,15 +313,54 @@ def check_perf02(play, mem):
         valid += len(good)
         if len(rs) != SWITCHES or len(set(seqs)) != SWITCHES or len(good) != SWITCHES:
             probs.append(f'第 {r} 轮切换 {len(rs)} 条、不同序号 {len(set(seqs))}、有效 {len(good)}（协议各 {SWITCHES}）')
+    # W6：轮转表逐轮核对（第 k 条记录必须是序号 k、目标是轮转表第 k 项、实际打开的就是该素材、读到的画面码相同；各段次数与轮转表一致）
+    v2 = play.get('protocol') == PROTOCOL
+    want = {}
+    for c in SWITCH_TABLE:
+        want[c] = want.get(c, 0) + 1
+    for r in range(1, ROUNDS + 1):
+        rs = [x for x in sw if isinstance(x, dict) and x.get('round') == r]
+        pos_bad = sum(1 for k, x in enumerate(rs) if x.get('i') != k)
+        tgt_bad = sum(1 for k, x in enumerate(rs) if k >= len(SWITCH_TABLE) or x.get('expect') != SWITCH_TABLE[k] or x.get('got') != SWITCH_TABLE[k]
+                      or mapping.get(x.get('clip_id')) != SWITCH_TABLE[k] or mapping.get(x.get('opened')) != SWITCH_TABLE[k])
+        got = {}
+        for x in rs:
+            o = mapping.get(x.get('opened'))
+            got[o] = got.get(o, 0) + 1
+        if pos_bad or tgt_bad or got != want:
+            dev = '，'.join(f'{k}×{got.get(k, 0)}' for k in sorted(set(got) | set(want), key=str) if got.get(k, 0) != want.get(k, 0))
+            probs.append(f'第 {r} 轮切换与轮转表不符：序号错位 {pos_bad} 条，目标/实际打开/画面与轮转表不符 {tgt_bad} 条'
+                         + (f'，各段实际打开次数 {dev}（轮转表每段 {SWITCHES // CLIPS} 次）' if dev else ''))
+        if v2:
+            fb = sum(1 for x in rs if x.get('frame') != _P['switch_first_frame'])
+            if fb:
+                probs.append(f"第 {r} 轮 {fb} 次切换的首帧不是第 {_P['switch_first_frame']} 帧或缺帧号（协议 {PROTOCOL}）")
     cc = p2.get('cancels') or []
     jobs = {x.get('job_id') for x in cc if isinstance(x, dict) and x.get('job_id')}
-    goodc = {x.get('job_id') for x in cc if isinstance(x, dict) and x.get('started') is True and _num(x.get('progress_at_cancel'))
-             and x['progress_at_cancel'] > 0 and x.get('terminal') == 'cancelled'}
+
+    def cancel_ok(x):
+        return (isinstance(x, dict) and x.get('job_id') and x.get('started') is True and _num(x.get('progress_at_cancel'))
+                and x['progress_at_cancel'] > 0 and x.get('terminal') == 'cancelled')
+    goodc = {x.get('job_id') for x in cc if cancel_ok(x)}
     if len(cc) != ROUNDS * CANCELS or len(jobs) != ROUNDS * CANCELS or len(goodc) != ROUNDS * CANCELS:
         probs.append(f'取消 {len(cc)} 条、不同任务 {len(jobs)}、有效 {len(goodc)}（协议 {ROUNDS * CANCELS} 个不同任务）')
+    for r in range(1, ROUNDS + 1):
+        rc = [x for x in cc if isinstance(x, dict) and x.get('round') == r]
+        rj = {x.get('job_id') for x in rc if x.get('job_id')}
+        rg = {x.get('job_id') for x in rc if cancel_ok(x)}
+        ks = sorted({x.get('k') for x in rc}, key=str)
+        if len(rc) != CANCELS or len(rj) != CANCELS or len(rg) != CANCELS or ks != list(range(CANCELS)):
+            probs.append(f'第 {r} 轮取消 {len(rc)} 条、不同任务 {len(rj)}、有效 {len(rg)}（协议每轮 {CANCELS} 个不同的真实任务，序号 0～{CANCELS - 1}）')
     if p2.get('errors'):
         probs.append(f"记录到 {len(p2['errors'])} 个错误")
-    out = {'switch_valid': valid, 'cancel_valid': len(goodc), 'recovery_mean_mib': rec}
+    thr = []
+    for x in recovery:
+        if x['valid'] and x['mean_mib'] > _P['recovery_mean_max_mib']:
+            thr.append(f"第 {x['round']} 轮恢复内存 {x['mean_mib']:.1f} MiB > {_P['recovery_mean_max_mib']:g}")
+        if x['valid'] and x['cpu_pct'] is not None and x['cpu_pct'] >= _P['recovery_cpu_max_pct']:
+            thr.append(f"第 {x['round']} 轮恢复 CPU {x['cpu_pct']:.3f}% ≥ {_P['recovery_cpu_max_pct']:g}%")
+    out = {'switch_valid': valid, 'cancel_valid': len(goodc), 'recovery_mean_mib': rec, 'recovery': recovery, 'baseline_mib': base,
+           'threshold_problems': thr}
     return probs, out
 
 
@@ -265,9 +380,10 @@ def good_fixture():
         marks.append({'name': f'round{r}_end', 't': t}); t += 60_000
         marks.append({'name': f'round{r}_recovery_start', 't': t}); t += 60_000
         marks.append({'name': f'round{r}_recovery_end', 't': t})
-        switches += [{'round': r, 'i': i, 'clip_id': f'c-{L(i)}', 'opened': f'c-{L(i)}', 'expect': L(i), 'got': L(i), 'ok': True, 'ms': 50.0} for i in range(SWITCHES)]
+        switches += [{'round': r, 'i': i, 'clip_id': f'c-{L(i)}', 'opened': f'c-{L(i)}', 'expect': L(i), 'got': L(i), 'frame': 0, 'ok': True, 'ms': 50.0}
+                     for i in range(SWITCHES)]
         cancels += [{'round': r, 'k': k, 'job_id': f'j{r}{k}', 'started': True, 'progress_at_cancel': 0.1, 'terminal': 'cancelled', 'error': None} for k in range(CANCELS)]
-    play = {'config': {'rounds': 5, 'clips': 10}, 'found_clips': 10, 'planned': 50, 'samples': samples,
+    play = {'protocol': PROTOCOL, 'config': {'rounds': 5, 'clips': 10}, 'found_clips': 10, 'planned': 50, 'samples': samples,
             'perf02': {'marks': marks, 'errors': [], 'switches': switches, 'cancels': cancels}}
     end = t + 5_000
     mem = [{'t': t0 + k * 1000, 'ws': 70.0 * 1048576, 'cpu_seconds': k * 0.002, 'procs': 7} for k in range((end - t0) // 1000 + 1)]

@@ -1,0 +1,31 @@
+    Blocking waiting for file lock on build directory
+   Compiling valmoments-studio v0.1.0 (<REVIEW>\extra\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 38.21s
+     Running unittests src\main.rs (<REVIEW>/target\debug\build\valmoments-studio/69f3a4b546329ab2\out\valmoments_studio-69f3a4b546329ab2.exe)
+
+running 4 tests
+test commands::tests::review6_rc_good_control ... ok
+
+thread 'commands::tests::review6_rc_indexed_during_prompt' (10104) panicked at src-tauri\src\commands.rs:1967:13:
+refresh error=None, autocommit=true, revision=1->2, clips=2->2, unchanged=true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test commands::tests::review6_rc_indexed_during_prompt ... FAILED
+
+thread 'commands::tests::review6_rc_mismatch_swapped' (47868) panicked at src-tauri\src\commands.rs:1967:13:
+force error=None, autocommit=true, revision=1->2, clips=0->1, unchanged=false
+test commands::tests::review6_rc_mismatch_swapped ... FAILED
+
+thread 'commands::tests::review6_rc_release_failure' (47404) panicked at src-tauri\src\commands.rs:1967:13:
+release error=Some(("IO", "素材库写入失败：FOREIGN KEY constraint failed")), autocommit=false, revision=1->2, clips=0->1, unchanged=false
+test commands::tests::review6_rc_release_failure ... FAILED
+
+failures:
+
+failures:
+    commands::tests::review6_rc_indexed_during_prompt
+    commands::tests::review6_rc_mismatch_swapped
+    commands::tests::review6_rc_release_failure
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.34s
+
+error: test failed, to rerun pass `-p valmoments-studio --bin valmoments-studio`

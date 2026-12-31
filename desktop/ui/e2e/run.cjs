@@ -717,6 +717,69 @@ async function v3(browser, fmt) {
   await page.close();
 }
 
+// ---------------- 第七轮 W1：来源不可靠的草稿：提示说明原因，三个选择，恢复后保存禁用、只能另存
+async function w1(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => { window.__mock.recovery = { key: 'p1-1-0', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3, source_conflict: '磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过' }; });
+  await openProject(page, [0]);
+  const st = { banner: await page.locator('[data-testid="source-conflict"]').innerText().catch(() => ''), btns: await page.locator('[data-testid="source-conflict"] button').allTextContents() };
+  await page.evaluate(() => (window.__trace.length = 0));
+  await page.getByRole('button', { name: '查看草稿' }).click(); await sleep(300);
+  st.calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery').map((t) => t.args.action));
+  st.saveDisabled = await page.getByRole('button', { name: '保存', exact: true }).first().isDisabled();
+  st.conflict = await page.locator('[data-testid="conflict"]').innerText().catch(() => '');
+  await page.keyboard.press('Control+s'); await sleep(300);
+  st.saves = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'save_project').length);
+  add('W1.source_conflict_prompt_and_save_blocked', /修改或替换过/.test(st.banner) && /没有可靠的来源/.test(st.banner) && st.btns.join('|') === '保留当前版|查看草稿|另存副本' && st.calls[0] === 'restore' && st.saveDisabled && /另存为新工程/.test(st.conflict) && st.saves === 0,
+    '提示说明磁盘工程有改动、草稿没有可靠来源，给出保留当前版 / 查看草稿 / 另存副本；查看后保存禁用、Ctrl+S 不发保存，只能另存', st);
+  await page.close();
+  // 「保留当前版」= 稍后处理（草稿留在列表），不删除草稿
+  const p2 = (await newPage(browser, fmt)).page;
+  await p2.evaluate(() => { window.__mock.recovery = { key: 'p1-1-0', error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3, source_conflict: '磁盘上的工程与这份草稿的来源对不上：无法确认草稿基于原路径上的哪一份文件' }; });
+  await openProject(p2, [0]);
+  await p2.evaluate(() => (window.__trace.length = 0));
+  await p2.getByRole('button', { name: '保留当前版' }).click(); await sleep(300);
+  const calls = await p2.evaluate(() => window.__trace.filter((t) => t.cmd === 'resolve_recovery').map((t) => t.args.action));
+  add('W1.keep_current_keeps_draft', calls.join(',') === 'later', '保留当前版只收起提示（later），不发 discard，草稿仍在待恢复列表', calls);
+  await p2.close();
+}
+
+// ---------------- 第七轮 W3：登记失败且文件未还原：如实提示、提供重试与另存，重试成功后提示消失
+async function w3(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => { window.__mock.saveNotRestored = true; });
+  await openProject(page, [0]);
+  await page.getByRole('button', { name: '保存', exact: true }).first().click(); await sleep(400);
+  const st = { banner: await page.locator('[data-testid="save-issue"]').innerText().catch(() => ''), toast: await page.locator('.toasts').innerText().catch(() => '') };
+  st.btns = await page.locator('[data-testid="save-issue"] button').allTextContents();
+  await page.getByRole('button', { name: '重试保存' }).click(); await sleep(400);
+  st.after = await page.locator('[data-testid="save-issue"]').count();
+  add('W3.not_restored_reported_and_retry', /文件未还原/.test(st.banner) && !/已恢复原状/.test(st.banner + st.toast) && st.btns.join('|') === '重试保存|另存为新工程' && st.after === 0,
+    '登记失败且文件未还原：显示真实状态，不说「已恢复原状」；提供重试保存与另存；重试成功后提示消失', st);
+  await page.close();
+}
+
+// ---------------- 第七轮 W5：规格不符的确认也只回传后端给出的凭据；文件再变就再确认
+async function w5(browser, fmt) {
+  const { page } = await newPage(browser, fmt);
+  await page.evaluate(() => {
+    window.__mock.nullClipIdx = [1];
+    window.__mock.mismatchScript = [{ token: 'm1', msg: '新文件与原素材不一致：分辨率不同' }, { token: 'm2', msg: '刚才的确认已不适用（文件、素材库记录或工程在确认之后有变化）' }];
+  });
+  await openProject(page, [0, 1]);
+  await page.evaluate(() => (window.__trace.length = 0));
+  await page.getByRole('button', { name: '确认来源' }).first().click(); await sleep(400);
+  const st = { dlg1: await page.getByText('分辨率不同').count() };
+  await page.getByRole('button', { name: '仍然使用' }).click(); await sleep(400);
+  st.dlg2 = await page.getByText('刚才的确认已不适用').count();
+  await page.getByRole('button', { name: '仍然使用' }).click(); await sleep(500);
+  st.calls = await page.evaluate(() => window.__trace.filter((t) => t.cmd === 'reconnect_media').map((t) => ({ token: t.args.confirmToken ?? null })));
+  st.listAfter = await page.getByText('来源还没核对').count();
+  add('W5.mismatch_confirm_uses_token', st.dlg1 >= 1 && st.dlg2 >= 1 && st.calls.length === 3 && st.calls[0].token === null && st.calls[1].token === 'm1' && st.calls[2].token === 'm2' && st.listAfter === 0,
+    '规格不符时只回传后端给出的一次性凭据；确认后文件再变 → 再确认一次才登记', st);
+  await page.close();
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -728,7 +791,7 @@ async function v3(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3], ['v1', v1], ['v3', v3]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3], ['v1', v1], ['v3', v3], ['w1', w1], ['w3', w3], ['w5', w5]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

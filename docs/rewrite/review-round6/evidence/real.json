@@ -1,0 +1,161 @@
+{
+ "switches": [
+  {
+   "round": 1,
+   "clips": 10,
+   "switched": 100,
+   "cancelled": 5,
+   "recovery_mib": 63.7
+  },
+  {
+   "round": 2,
+   "clips": 10,
+   "switched": 100,
+   "cancelled": 5,
+   "recovery_mib": 62.9
+  },
+  {
+   "round": 3,
+   "clips": 10,
+   "switched": 100,
+   "cancelled": 5,
+   "recovery_mib": 59.8
+  }
+ ],
+ "play_p95_confirmed": 39.5,
+ "first_frame_zero": 50,
+ "query_sequence": [
+  "三杀 芮娜|new",
+  "芮娜 三杀|old",
+  "ace|kills",
+  "space|long",
+  "4K|big",
+  "五杀 日落之城|new",
+  "收藏|old",
+  "待剪|kills",
+  "捷风 胜|long",
+  "森寒|big"
+ ],
+ "query_repeats": 5,
+ "ab_raw_means_checked": 20,
+ "ab_pairs": [
+  {
+   "off": {
+    "idle_ws_private_avg_mib": 66.9,
+    "bg_ws_private_avg_mib": 63.9,
+    "restore_ws_private_avg_mib": 56.5,
+    "idle_cpu_pct": 0.104,
+    "bg_cpu_pct": 0.104,
+    "first_below_30_mib_s": null
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 68.1,
+    "bg_ws_private_avg_mib": 33.3,
+    "restore_ws_private_avg_mib": 34.5,
+    "idle_cpu_pct": 0.065,
+    "bg_cpu_pct": 0.182,
+    "first_below_30_mib_s": 15
+   }
+  },
+  {
+   "off": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 65.2,
+    "restore_ws_private_avg_mib": 46.6,
+    "idle_cpu_pct": 0.182,
+    "bg_cpu_pct": 0.091,
+    "first_below_30_mib_s": null
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 34.4,
+    "restore_ws_private_avg_mib": 31.8,
+    "idle_cpu_pct": 0.234,
+    "bg_cpu_pct": 0.065,
+    "first_below_30_mib_s": 15
+   }
+  },
+  {
+   "off": {
+    "idle_ws_private_avg_mib": 68.5,
+    "bg_ws_private_avg_mib": 65.4,
+    "restore_ws_private_avg_mib": 46.4,
+    "idle_cpu_pct": 0.078,
+    "bg_cpu_pct": 0.143,
+    "first_below_30_mib_s": null
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 67.7,
+    "bg_ws_private_avg_mib": 33.4,
+    "restore_ws_private_avg_mib": 31.9,
+    "idle_cpu_pct": 0.039,
+    "bg_cpu_pct": 0.052,
+    "first_below_30_mib_s": 15
+   }
+  },
+  {
+   "off": {
+    "idle_ws_private_avg_mib": 67.9,
+    "bg_ws_private_avg_mib": 65.4,
+    "restore_ws_private_avg_mib": 46.9,
+    "idle_cpu_pct": 0.182,
+    "bg_cpu_pct": 0.13,
+    "first_below_30_mib_s": null
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 68.1,
+    "bg_ws_private_avg_mib": 33.3,
+    "restore_ws_private_avg_mib": 31.6,
+    "idle_cpu_pct": 0.078,
+    "bg_cpu_pct": 0.052,
+    "first_below_30_mib_s": 15
+   }
+  },
+  {
+   "off": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 65.4,
+    "restore_ws_private_avg_mib": 49.5,
+    "idle_cpu_pct": 0.104,
+    "bg_cpu_pct": 0.026,
+    "first_below_30_mib_s": null
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 67.7,
+    "bg_ws_private_avg_mib": 33.0,
+    "restore_ws_private_avg_mib": 31.6,
+    "idle_cpu_pct": 0.117,
+    "bg_cpu_pct": 0.026,
+    "first_below_30_mib_s": 15
+   }
+  }
+ ],
+ "ab_medians": {
+  "idle_ws_private_avg_mib": {
+   "off": 68.2,
+   "on": 68.1,
+   "diff": 0.0
+  },
+  "bg_ws_private_avg_mib": {
+   "off": 65.4,
+   "on": 33.3,
+   "diff": -32.00000000000001
+  },
+  "restore_ws_private_avg_mib": {
+   "off": 46.9,
+   "on": 31.8,
+   "diff": -15.299999999999997
+  },
+  "idle_cpu_pct": {
+   "off": 0.104,
+   "on": 0.078,
+   "diff": -0.03899999999999999
+  },
+  "bg_cpu_pct": {
+   "off": 0.104,
+   "on": 0.052,
+   "diff": -0.025999999999999995
+  }
+ },
+ "setup_bytes": 8059614
+}

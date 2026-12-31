@@ -1,0 +1,342 @@
+{
+  "format": "webm",
+  "dist": "dist",
+  "cases": [
+    {
+      "id": "R1.wide_duration_and_controls",
+      "status": "PASS",
+      "expected": "播放中总长 00:33，暂停/下一帧/I/O/导出这段均可用",
+      "actual": "{\"time\":\"00:00.12 / 00:33\",\"playing\":true,\"src\":\"http://vm.test/clipA.webm?s=1\",\"current\":0.30657,\"disabled\":{\"pause\":false,\"next\":false,\"markIn\":false,\"markOut\":false,\"export\":false}}",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.export_range_8_to_18",
+      "status": "PASS",
+      "expected": "导出请求 clip=A，in=720000（8.000 s），out=1620000（18.000 s，排他）",
+      "actual": "{\"clip_id\":\"clipA\",\"in_pts\":\"720000\",\"out_pts\":\"1620000\",\"fit\":\"stretch\",\"aspect\":\"wide16x9\",\"height\":720,\"fps\":60}",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.no_page_errors",
+      "status": "PASS",
+      "expected": "无脚本错误",
+      "actual": "无",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.stale_response_ABA",
+      "status": "PASS",
+      "expected": "迟到的第一次 A 回包被丢弃，画面与时长属于最后一次 A",
+      "actual": "{\"time\":\"00:01.23 / 00:33\",\"playing\":true,\"src\":\"http://vm.test/clipA.webm?s=3\",\"current\":1.409295,\"disabled\":{\"pause\":false,\"next\":false,\"markIn\":false,\"markOut\":false,\"export\":false},\"opens\":[[\"clipA\",1],[\"clipB\",2],[\"clipA\",3]]}",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.load_failure_then_recover",
+      "status": "PASS",
+      "expected": "失败时五个按钮禁用并提示；切回 A 后恢复",
+      "actual": "{\"bad\":{\"time\":\"00:00.00 / 00:00\",\"playing\":false,\"src\":\"\",\"current\":0,\"disabled\":{\"pause\":true,\"next\":true,\"markIn\":true,\"markOut\":true,\"export\":true}},\"overlay\":\"无法读取这个视频（测试注入）。这个视频的编码暂不支持预览，可尝试生成预览代理。\",\"ok\":{\"time\":\"00:00.16 / 00:33\",\"playing\":true,\"src\":\"http://vm.test/clipA.webm?s=2\",\"current\":0.20763,\"disabled\":{\"pause\":false,\"next\":false,\"markIn\":false,\"markOut\":false,\"export\":false}}}",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.autoplay_off",
+      "status": "PASS",
+      "expected": "不自动播放；时长 00:27；按钮可用",
+      "actual": "{\"time\":\"00:00.00 / 00:27\",\"playing\":false,\"src\":\"http://vm.test/clipB.webm?s=1\",\"current\":0,\"disabled\":{\"pause\":false,\"next\":false,\"markIn\":false,\"markOut\":false,\"export\":false}}",
+      "kind": "automated"
+    },
+    {
+      "id": "R1.narrow_right_click",
+      "status": "PASS",
+      "expected": "窄窗右键播放后暂停键可见可用",
+      "actual": "{\"time\":\"00:00.18 / 00:33\",\"playing\":true,\"src\":\"http://vm.test/clipA.webm?s=1\",\"current\":0.211467,\"disabled\":{\"pause\":false,\"next\":false,\"markIn\":false,\"markOut\":false,\"export\":false},\"visible\":true}",
+      "kind": "automated"
+    },
+    {
+      "id": "R8.native_16x9_label",
+      "status": "PASS",
+      "expected": "1920×1080 素材标为「原始 16:9」",
+      "actual": "原始 16:9",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.cancel_keeps_window",
+      "status": "PASS",
+      "expected": "点「取消」留在原窗口，不发送 destroy",
+      "actual": "[]",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.esc_keeps_window",
+      "status": "PASS",
+      "expected": "Esc 留在原窗口",
+      "actual": "[]",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.disk_full_keeps_window",
+      "status": "PASS",
+      "expected": "保存失败不销毁窗口，工程仍为未保存",
+      "actual": "{\"calls\":[\"save_project\"],\"title\":\"测试工程 1 *\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.unwritable_keeps_window",
+      "status": "PASS",
+      "expected": "保存失败不销毁窗口，工程仍为未保存",
+      "actual": "{\"calls\":[\"save_project\"],\"title\":\"测试工程 1 *\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.stale_save_keeps_window",
+      "status": "PASS",
+      "expected": "保存失败不销毁窗口，工程仍为未保存",
+      "actual": "{\"calls\":[\"save_project\",\"get_project\",\"waveform\",\"list_recoverable\"],\"title\":\"测试工程 1 *\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.save_then_destroy",
+      "status": "PASS",
+      "expected": "保存（带修订号 1）成功后才销毁",
+      "actual": "[\"save_project\",\"waveform\",\"list_recoverable\",\"plugin:window|destroy\"]",
+      "kind": "automated"
+    },
+    {
+      "id": "R2.discard_needs_confirm",
+      "status": "PASS",
+      "expected": "放弃需二次确认，确认后才丢弃并退出",
+      "actual": "{\"mid\":[],\"c\":[\"close_project\",\"set_playing\",\"set_playing\",\"list_recoverable\",\"plugin:window|destroy\"]}",
+      "kind": "automated"
+    },
+    {
+      "id": "R3.select_B_marks_B",
+      "status": "PASS",
+      "expected": "对 B（s2）的入点来自 B 的帧定位（1/60000 网格），时间戳以字符串提交",
+      "actual": "[{\"cmd\":\"open_clip\",\"args\":{\"clipId\":\"clipA\",\"seq\":2,\"useProxy\":false}},{\"cmd\":\"open_clip\",\"args\":{\"clipId\":\"clipA\",\"seq\":3,\"useProxy\":false}},{\"cmd\":\"open_clip\",\"args\":{\"clipId\":\"clipB\",\"seq\":4,\"useProxy\":false}},{\"cmd\":\"resolve_frame\",\"args\":{\"clipId\":\"clipB\",\"pts\":\"0\",\"step\":\"at\"}},{\"cmd\":\"apply_edit\",\"args\":{\"id\":\"p1\",\"expectedRevision\":1,\"edit\":{\"op\":\"set_range\",\"segment_id\":\"s2\",\"in_pts\":\"0\",\"out_pts\":\"1620000\"}}}]",
+      "kind": "automated"
+    },
+    {
+      "id": "R3.slow_resolve_discarded",
+      "status": "PASS",
+      "expected": "等待帧定位期间换了选中段 → 不提交",
+      "actual": "[]",
+      "kind": "automated"
+    },
+    {
+      "id": "R3.split_uses_selected_media",
+      "status": "PASS",
+      "expected": "拆分落在 B（s2）的 3.5 秒处（B 时间基）",
+      "actual": "[{\"op\":\"split\",\"segment_id\":\"s2\",\"at_pts\":\"210000\",\"new_id\":\"s2-myb0t0n7\"}]",
+      "kind": "automated"
+    },
+    {
+      "id": "R4.hidden_library_paused",
+      "status": "PASS",
+      "expected": "隐藏的素材库不播放；同时最多一个播放器",
+      "actual": "[{\"visible\":false,\"paused\":true,\"t\":0},{\"visible\":true,\"paused\":false,\"t\":1.101299}]",
+      "kind": "automated"
+    },
+    {
+      "id": "R4.no_playback_on_templates",
+      "status": "PASS",
+      "expected": "模板页没有播放中的视频",
+      "actual": "0",
+      "kind": "automated"
+    },
+    {
+      "id": "R4.timeline_stops_at_out",
+      "status": "PASS",
+      "expected": "1 秒单段到 1.000 秒停止（容差 1 帧+渲染），不越界播放",
+      "actual": "[{\"visible\":false,\"paused\":true,\"t\":0},{\"visible\":true,\"paused\":true,\"t\":1.000057}]",
+      "kind": "automated"
+    },
+    {
+      "id": "R4.seam_preview_stops",
+      "status": "PASS",
+      "expected": "接缝预览播到后段 1.000 秒即停",
+      "actual": "{\"src\":\"http://vm.test/clipB.webm?s=3\",\"paused\":true,\"t\":0.982556,\"head\":\"00:03.98 / 00:06.00\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "UI-02.delete_targets_highlight_only",
+      "status": "PASS",
+      "expected": "Delete 的确认名单只有 B（由操作快照生成）；取消后零改动",
+      "actual": "{\"plans\":[[\"clipB\"]],\"items\":[\"D:/测试/校准 B.mp4\"],\"applied\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "UI-02.search_delete_edits_text",
+      "status": "PASS",
+      "expected": "搜索框里按 Delete 不触发删除",
+      "actual": "1",
+      "kind": "automated"
+    },
+    {
+      "id": "R7.autosave_error_visible",
+      "status": "PASS",
+      "expected": "自动保存失败时工作台显示错误",
+      "actual": "[\"自动保存失败：磁盘已满（测试注入）。请尽快手动保存。\"]",
+      "kind": "automated"
+    },
+    {
+      "id": "R7.recovery_choices",
+      "status": "PASS",
+      "expected": "三种选择；点「恢复草稿」后发送 restore 并收起提示",
+      "actual": "{\"btns\":[\"恢复草稿\",\"保留原版\",\"稍后处理\"],\"calls\":[\"restore\"],\"gone\":true}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.offline_B_selected_delete",
+      "status": "PASS",
+      "expected": "A→离线 B：B 被选中、可重新连接、I/O 与拆分禁用；Delete 只移除 s2，工程只剩 A",
+      "actual": "{\"st\":{\"selected\":[1],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"校准 B.mp4\",\"src\":\"http://vm.test/clipA.webm?s=2\"},\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}],\"tl\":[\"第 1 段，33.0 秒\"]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.changed_B_selected_delete",
+      "status": "PASS",
+      "expected": "A→已变更 B：B 被选中、可重新连接、I/O 与拆分禁用；Delete 只移除 s2，工程只剩 A",
+      "actual": "{\"st\":{\"selected\":[1],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"校准 B.mp4\",\"src\":\"http://vm.test/clipA.webm?s=2\"},\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}],\"tl\":[\"第 1 段，33.0 秒\"]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.first_offline",
+      "status": "PASS",
+      "expected": "首段离线：选中、不打开、可重连；Delete 只移除 s1",
+      "actual": "{\"st\":{\"selected\":[0],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"校准 A.mp4\",\"src\":\"\"},\"op\":[],\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s1\"}]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.all_offline",
+      "status": "PASS",
+      "expected": "整条离线：选择跟随点击，不打开任何素材",
+      "actual": "{\"st\":{\"selected\":[2],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"原生 16比9.mp4\",\"src\":\"\"},\"op\":[]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.slow_A_after_B",
+      "status": "PASS",
+      "expected": "A 的迟到回包不显示、不改选择；I 不发命令，Delete 只移除 s2",
+      "actual": "{\"st\":{\"selected\":[1],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"校准 B.mp4\",\"src\":\"\"},\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.keyboard_select",
+      "status": "PASS",
+      "expected": "↓ 选中下一段（离线），Delete 只移除它",
+      "actual": "{\"st\":{\"selected\":[1],\"reconnect\":1,\"ioDisabled\":[true,true,true],\"propsName\":\"校准 B.mp4\",\"src\":\"http://vm.test/clipA.webm?s=2\"},\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.undo_then_reselect",
+      "status": "PASS",
+      "expected": "撤销后选择已清空，Delete 不发命令；重选 B 后只移除 B",
+      "actual": "{\"tl1\":[\"第 1 段，33.0 秒\",\"第 2 段，27.0 秒，素材离线\"],\"none\":[],\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}],\"tl\":[\"第 1 段，33.0 秒\"]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.switch_project_then_delete",
+      "status": "PASS",
+      "expected": "换到新工程后旧选择作废，Delete 不发任何命令",
+      "actual": "{\"new_projects\":2,\"sent\":[]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S1.reconnect_then_delete",
+      "status": "PASS",
+      "expected": "重连 B 后 B 保持选中并开始显示；Delete 只移除 B",
+      "actual": "{\"rc\":[\"m2\"],\"st\":{\"selected\":[1],\"reconnect\":0,\"ioDisabled\":[false,false,false],\"propsName\":\"校准 B.mp4\",\"src\":\"http://vm.test/clipB.webm?s=2\"},\"op\":[\"clipB\"],\"sent\":[{\"op\":\"remove\",\"segment_id\":\"s2\"}]}",
+      "kind": "automated"
+    },
+    {
+      "id": "S2.later_keeps_pending_reenter",
+      "status": "PASS",
+      "expected": "「稍后处理」后草稿仍列在待恢复草稿里；点它重新出现恢复选择",
+      "actual": "{\"gone\":true,\"listed\":1,\"calls\":[\"p1-1-0\"],\"back\":true}",
+      "kind": "automated"
+    },
+    {
+      "id": "S9.replace_one_undo",
+      "status": "PASS",
+      "expected": "替换只发一次后端编辑；撤销一次回到 A，重做一次回到新素材，片段数始终为 2",
+      "actual": "{\"calls\":[\"replace_segment\"],\"after\":\"1\\n原生 16比9.mp4\\n33.0s\\n无音轨（导出时补静音）\",\"undone\":\"1\\n校准 A.mp4\\n33.0s\\n无音轨（导出时补静音）\",\"redone\":\"1\\n原生 16比9.mp4\\n33.0s\\n无音轨（导出时补静音）\",\"n1\":2,\"n2\":2}",
+      "kind": "automated"
+    },
+    {
+      "id": "T1.restore_confirm_dirty",
+      "status": "PASS",
+      "expected": "有未保存修改时先确认（另存当前并恢复 / 取消）；取消不发命令；确认后带当前修订号恢复，并提示当前编辑已另存",
+      "actual": "{\"dlg1\":\"恢复草稿\\n\\n恢复会替换当前编辑。当前编辑会先另存在「待恢复的草稿」里，可以随时找回。\\n\\n取消\\n另存当前并恢复\",\"afterCancel\":0,\"calls\":[2],\"toast\":\"已恢复草稿；恢复前的编辑已另存在「待恢复的草稿」里\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "T3.register_and_reconnect",
+      "status": "PASS",
+      "expected": "不在素材库的片段显示「登记并重连」；登记后打开新 ID 播放，I/O 可用，入口消失",
+      "actual": "{\"shown\":1,\"cmds\":[\"reconnect_media:D:/测试/校准 B.mp4\",\"open_clip:clipB\"],\"inDisabled\":false,\"left\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "T3.null_id_fallback",
+      "status": "PASS",
+      "expected": "后端异常返回空 ID：不提示成功、不播放、I/O 禁用，保留「登记并重连 / 重新选择」",
+      "actual": "{\"opened\":0,\"inDisabled\":true,\"retry\":2,\"toast\":\"素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择\"}",
+      "kind": "automated"
+    },
+    {
+      "id": "U2.read_only_blocks_writes",
+      "status": "PASS",
+      "expected": "只读时保存按钮、Ctrl+S、Delete、撤销、属性操作都不发写入命令，原因与后端一致；重试归档失败保持只读，成功后才可保存",
+      "actual": "{\"saveDisabled\":true,\"banner\":\"工程只读：测试原因。可以重试归档，或另存为新工程\\n重试归档\\n另存为新工程\",\"toast\":\"工程只读：测试原因。可以重试归档，或另存为新工程\\n工程只读：测试原因。可以重试归档，或另存为新工程\\n工程只读：测试原因。可以重试归档，或另存为新工程\",\"propsDisabled\":true,\"writes\":[],\"stillRo\":true,\"afterFix\":true,\"retries\":2}",
+      "kind": "automated"
+    },
+    {
+      "id": "U3.unverified_blocks_export",
+      "status": "PASS",
+      "expected": "来源未核对：导出禁用、不发 plan_export，列出待核对素材；确认来源（登记所选文件）后才能导出",
+      "actual": "{\"exportDisabled\":true,\"list\":1,\"planBefore\":0,\"cmds\":[\"D:/测试/校准 B.mp4\"],\"exportAfter\":true,\"listAfter\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "V1.conflict_blocks_overwrite",
+      "status": "PASS",
+      "expected": "草稿对不上原路径上的文件：保存按钮禁用、Ctrl+S 不发保存，提示原因并提供另存为新工程；导出仍可用",
+      "actual": "{\"saveDisabled\":true,\"banner\":\"原路径上的文件已是另一个工程（v1-b）。为免覆盖，草稿不会保存回原位置；可以另存为新工程，草稿仍保留\\n另存为新工程\",\"saves\":0,\"toast\":\"原路径上的文件已是另一个工程（v1-b）。为免覆盖，草稿不会保存回原位置；可以另存为新工程，草稿仍保留\",\"exportEnabled\":true}",
+      "kind": "automated"
+    },
+    {
+      "id": "V3.confirm_token_bound_to_candidate",
+      "status": "PASS",
+      "expected": "确认换片只回传后端给出的一次性凭据；文件在确认后又变 → 后端给出新差异，再确认一次才登记；不发裸 true",
+      "actual": "{\"dlg1\":1,\"dlg2\":1,\"calls\":[{\"token\":null,\"bare\":false},{\"token\":\"t1\",\"bare\":false},{\"token\":\"t2\",\"bare\":false}],\"listAfter\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "W1.source_conflict_prompt_and_save_blocked",
+      "status": "PASS",
+      "expected": "提示说明磁盘工程有改动、草稿没有可靠来源，给出保留当前版 / 查看草稿 / 另存副本；查看后保存禁用、Ctrl+S 不发保存，只能另存",
+      "actual": "{\"banner\":\"磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过。这份草稿（3 段）没有可靠的来源，不会保存回原位置。\\n保留当前版\\n查看草稿\\n另存副本\",\"btns\":[\"保留当前版\",\"查看草稿\",\"另存副本\"],\"calls\":[\"restore\"],\"saveDisabled\":true,\"conflict\":\"磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过。为免覆盖，这份草稿不会保存回原位置\\n另存为新工程\",\"saves\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "W1.keep_current_keeps_draft",
+      "status": "PASS",
+      "expected": "保留当前版只收起提示（later），不发 discard，草稿仍在待恢复列表",
+      "actual": "[\"later\"]",
+      "kind": "automated"
+    },
+    {
+      "id": "W3.not_restored_reported_and_retry",
+      "status": "PASS",
+      "expected": "登记失败且文件未还原：显示真实状态，不说「已恢复原状」；提供重试保存与另存；重试成功后提示消失",
+      "actual": "{\"banner\":\"数据库错误：database is locked；登记失败，文件未还原（还原失败：目标被占用）。原版本备份在「x」，草稿仍保留\\n重试保存\\n另存为新工程\",\"toast\":\"数据库错误：database is locked；登记失败，文件未还原（还原失败：目标被占用）。原版本备份在「x」，草稿仍保留\",\"btns\":[\"重试保存\",\"另存为新工程\"],\"after\":0}",
+      "kind": "automated"
+    },
+    {
+      "id": "W5.mismatch_confirm_uses_token",
+      "status": "PASS",
+      "expected": "规格不符时只回传后端给出的一次性凭据；确认后文件再变 → 再确认一次才登记",
+      "actual": "{\"dlg1\":1,\"dlg2\":1,\"calls\":[{\"token\":null},{\"token\":\"m1\"},{\"token\":\"m2\"}],\"listAfter\":0}",
+      "kind": "automated"
+    }
+  ]
+}

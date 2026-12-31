@@ -1,0 +1,2 @@
+# 2026-12-31T02:50:33Z nice -n 15 cargo fmt --all -- --check
+exit=0

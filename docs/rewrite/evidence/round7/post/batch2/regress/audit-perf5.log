@@ -1,0 +1,6 @@
+# 2026-12-31T03:42:41Z python3 files/review6/repro/audit-perf5.py ValMoments/docs/rewrite /workspace/work/art52768434755 ValMoments/docs/rewrite/evidence/round7/post/batch2/regress/perf5.json
+normal 0 [{'metric': '点击至正确首帧', 'received': '50', 'judgement': '诊断达标'}]
+one_frame_only 3 [{'metric': '点击至正确首帧', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+one_query_only 3 [{'metric': '提交至可见', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+one_memory_point 3 [{'metric': '私有工作集峰值', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+exit=0

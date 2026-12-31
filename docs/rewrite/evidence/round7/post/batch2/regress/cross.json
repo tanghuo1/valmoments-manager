@@ -1,0 +1,783 @@
+{
+ "protocol": "vm-bench-protocol/2",
+ "cases": [
+  {
+   "case": "control",
+   "rust_failed": [],
+   "rust_exit": 0,
+   "ledger_problems": [],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "zero_videos",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮 0 条、0 个不同素材（协议各 10）",
+    "第 2 轮 0 条、0 个不同素材（协议各 10）",
+    "第 3 轮 0 条、0 个不同素材（协议各 10）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_sample",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 5 轮 9 条、9 个不同素材（协议各 10）",
+    "各轮素材集合不同",
+    "正确 49/50，无效 0"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_cancel",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "取消 15 条、不同任务 15、有效 14（协议 15 个不同任务）",
+    "第 3 轮取消 5 条、不同任务 5、有效 4（协议每轮 5 个不同的真实任务，序号 0～4）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_switch",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮切换 99 条、不同序号 99、有效 99（协议各 100）",
+    "第 2 轮切换与轮转表不符：序号错位 49 条，目标/实际打开/画面与轮转表不符 49 条，各段实际打开次数 d×9（轮转表每段 10 次）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_mem_window",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PERF-03.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮恢复窗口不合格：窗口内没有样本"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "wrong_frame",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "one_clip_50",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮 10 条、1 个不同素材（协议各 10）",
+    "第 1 轮播放顺序 dddddddddd 与场景 defghijklm 不符",
+    "第 2 轮 10 条、1 个不同素材（协议各 10）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "duplicate_fill",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 3 轮 10 条、9 个不同素材（协议各 10）",
+    "第 3 轮播放顺序 ddfghijklm 与场景 defghijklm 不符",
+    "各轮素材集合不同"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "negative_ms",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "duplicate_cancel",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "取消 15 条、不同任务 14、有效 14（协议 15 个不同任务）",
+    "第 1 轮取消 5 条、不同任务 4、有效 4（协议每轮 5 个不同的真实任务，序号 0～4）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_ws",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PERF-03.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮恢复窗口不合格：有样本缺内存值"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "missing_peak_window",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮压力窗口不合格：窗口内没有样本"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "short_dense_window",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PERF-03.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 3 轮恢复窗口不合格：结尾 50.2 秒没有样本"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_missing_ms",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_string_ms",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_zero_ms",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_negative_ms",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_huge_ms",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_wrong_frame_ok",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 1 条"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_dup_seq",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 99、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 1 条，目标/实际打开/画面与轮转表不符 0 条"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_seq_out_of_range",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 1 条，目标/实际打开/画面与轮转表不符 0 条"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "play_missing_ms",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "play_string_ms",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "play_zero_ms",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "play_frame_8",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 49/50，无效 1",
+    "1 条首帧为第 8 帧，场景要求第 0 帧"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "play_clip_swapped",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "素材 c-f 与画面码 f 的对应关系不一致",
+    "素材 c-e 与画面码 e 的对应关系不一致",
+    "素材 c-f 与画面码 f 的对应关系不一致"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_opened_wrong",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 1 条，各段实际打开次数 e×11，g×9（轮转表每段 10 次）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_mapping_shift",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 1 条，各段实际打开次数 f×11，h×9（轮转表每段 10 次）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_missing_opened",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 1 条，各段实际打开次数 None×1，i×9（轮转表每段 10 次）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "switch_missing_clip_id",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换 100 条、不同序号 100、有效 99（协议各 100）",
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 1 条"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "reuse_recovery_window",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "阶段时刻顺序错误：round2_end → round2_recovery_start",
+    "阶段时刻顺序错误：round3_end → round3_recovery_start",
+    "第 2 轮静置 -150.0 秒（协议 60 秒）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "truncate_peak_half",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮静置 105.0 秒（协议 60 秒）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "dense_duplicate_times",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PERF-03.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮恢复窗口不合格：31 个样本时刻重复",
+    "第 3 轮压力窗口不合格：1 个样本时刻重复"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "half_tail_missing",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮压力窗口不合格：结尾 45.0 秒没有样本"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "repeated_job_ids",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "取消 15 条、不同任务 5、有效 5（协议 15 个不同任务）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "coincident_stress_points",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮压力窗口不合格：89 个样本时刻重复"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "stress_head_missing",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮压力窗口不合格：开头 10.0 秒没有样本"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "recovery_inner_hole",
+   "rust_failed": [
+    "PERF-02.ci",
+    "PERF-03.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 3 轮恢复窗口不合格：中间断档 6.0 秒"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "samples_out_of_order",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "进程组样本时间倒退（乱序）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "duplicate_mark",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "阶段时刻重复 1 个"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": null,
+   "ok": true
+  },
+  {
+   "case": "w6_switch_one_clip_300",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 90 条，各段实际打开次数 d×100，e×0，f×0，g×0，h×0，i×0，j×0，k×0，l×0，m×0（轮转表每段 10 次）",
+    "第 2 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 90 条，各段实际打开次数 d×100，e×0，f×0，g×0，h×0，i×0，j×0，k×0，l×0，m×0（轮转表每段 10 次）",
+    "第 3 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 90 条，各段实际打开次数 d×100，e×0，f×0，g×0，h×0，i×0，j×0，k×0，l×0，m×0（轮转表每段 10 次）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "轮转表",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_switch_order_swap",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 2 条"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "轮转表",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_switch_frame_8",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 2 轮 1 次切换的首帧不是第 0 帧或缺帧号（协议 vm-bench-protocol/2）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "首帧",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_switch_frame_missing",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 3 轮 1 次切换的首帧不是第 0 帧或缺帧号（协议 vm-bench-protocol/2）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "首帧",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_play_first_frame_8",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "正确 0/50，无效 50",
+    "样本自报首帧期望第 8 帧，场景要求第 0 帧（不采信样本自定期望）",
+    "50 条首帧为第 8 帧，场景要求第 0 帧"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "首帧",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_play_target_frame_8",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "配置自报首帧期望第 8 帧，场景要求第 0 帧（不采信自报期望）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "首帧期望",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_play_order_swap",
+   "rust_failed": [
+    "PLAY-01.diag"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮播放顺序 edfghijklm 与场景 defghijklm 不符"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "播放顺序",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_cancels_all_round1",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [
+    "第 1 轮取消 15 条、不同任务 15、有效 15（协议每轮 5 个不同的真实任务，序号 0～4）",
+    "第 2 轮取消 0 条、不同任务 0、有效 0（协议每轮 5 个不同的真实任务，序号 0～4）",
+    "第 3 轮取消 0 条、不同任务 0、有效 0（协议每轮 5 个不同的真实任务，序号 0～4）"
+   ],
+   "ledger_threshold": [],
+   "threshold_only": false,
+   "vector": {
+    "kind": "evidence",
+    "reason": "取消",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  },
+  {
+   "case": "w6_recovery_round2_512mib",
+   "rust_failed": [
+    "PERF-02.ci"
+   ],
+   "rust_exit": 1,
+   "ledger_problems": [],
+   "ledger_threshold": [
+    "第 2 轮恢复内存 512.0 MiB > 300"
+   ],
+   "threshold_only": false,
+   "vector": {
+    "kind": "threshold",
+    "reason": "恢复内存",
+    "rust_ok": true,
+    "ledger_ok": true
+   },
+   "ok": true
+  }
+ ]
+}

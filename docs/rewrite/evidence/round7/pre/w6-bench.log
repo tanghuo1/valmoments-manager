@@ -1,0 +1,9 @@
+# 2026-12-31T03:22:23Z 修前 99cb3e9a（/workspace/work/pre99cb 的副本），vmtest release Linux aarch64，产物 run 52768434755
+control 0 [] 0 True True
+one_clip_300 0 [] 0 True False
+all_cancel_round1 1 ['PERF-02.ci'] 0 True False
+recovery_512_mib 1 ['PERF-02.ci'] 0 True False
+first_frame_8 0 [] 0 True False
+query_five_fakes None [] 0 True False
+play_summary_p95 None [] 0 True False
+exit=1

@@ -19,6 +19,7 @@ import csv
 import glob
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
@@ -199,6 +200,11 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
                 return f'附件里 {rid} 重复 {len(hits)} 次'
             if case.get('status') == 'PASS' and hits[0].get('status') != 'PASS':
                 return f"附件记录 {rid} 为 {hits[0].get('status')}，与摘要 PASS 矛盾"
+            # 第七轮 W6：附件（分析器原始输出）的结构化数值必须与摘要一致
+            if isinstance(hits[0].get('metrics'), dict) or isinstance(case.get('metrics'), dict):
+                d2 = _metrics_diff(hits[0].get('metrics'), case.get('metrics'))
+                if d2:
+                    return f'附件 {rid} 的结构化数值与摘要不符：{d2}'
         return None
     # 第六轮 V5：性能附件按采样协议从原始逐条记录重算（不采信摘要宣称的样本数），与摘要冲突也算无效
     if name == 'play01-diag.json':
@@ -211,6 +217,12 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
                 probs.append(f"摘要 P50 {m.get('p50_ms')} 与原始重算 {re_.get('p50_ms')} 不符")
             if not probs and isinstance(m, dict) and m.get('ok') is not None and m.get('ok') != re_.get('ok'):
                 probs.append(f"摘要正确次数 {m.get('ok')} 与原始 {re_.get('ok')} 不符")
+            if not probs and cid == 'PLAY-01.diag':
+                for k, lab in (('received', '收到'), ('failed', '失败'), ('missing', '缺失')):
+                    if isinstance(m, dict) and m.get(k) is not None and m.get(k) != re_.get(k):
+                        probs.append(f"摘要{lab}次数 {m.get(k)} 与原始 {re_.get(k)} 不符")
+                probs += quantile_problems(cid, case, re_)
+                probs += threshold_contradiction(case, re_.get('threshold_problems'))
             return '；'.join(probs) or None
         if cid.startswith('PERF-0') and not isinstance(d.get('perf02'), dict):
             return '缺少 perf02 记录'
@@ -224,17 +236,44 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
                 play = json.load(open(pd, encoding='utf-8-sig'))
             except Exception:  # noqa: BLE001
                 return '同目录缺少 play01-diag.json，无法核对阶段时刻与切换、取消记录'
-            probs, re_ = BP.check_perf02(play, d)
+            lp = ((summary.get('environment') or {}).get('logical_processors') if isinstance(summary, dict) else None)
+            probs, re_ = BP.check_perf02(play, d, lp if BP._num(lp) else None)
             m = case.get('metrics') or {}
             sv = ((m.get('switches') or {}).get('valid') if isinstance(m, dict) else None)
             if not probs and sv is not None and sv != re_.get('switch_valid'):
                 probs.append(f"摘要有效切换 {sv} 与原始重算 {re_.get('switch_valid')} 不符")
+            cv = ((m.get('cancels') or {}).get('valid') if isinstance(m, dict) else None)
+            if not probs and cv is not None and cv != re_.get('cancel_valid'):
+                probs.append(f"摘要有效取消 {cv} 与原始重算 {re_.get('cancel_valid')} 不符")
+            if not probs and cid == 'PERF-02.ci':
+                # 每轮恢复均值（与 CPU）按原始样本重算，与摘要逐轮对照；摘要矛盾 → 证据无效
+                wins = {w.get('round'): w for w in (m.get('windows') or []) if isinstance(w, dict) and w.get('kind') == 'recovery'} if isinstance(m, dict) else {}
+                for x in re_.get('recovery', []):
+                    w = wins.get(x['round'])
+                    if w is None:
+                        continue
+                    if bool(w.get('valid')) != x['valid']:
+                        probs.append(f"第 {x['round']} 轮恢复窗口：摘要有效={w.get('valid')}，原始重算有效={x['valid']}")
+                        continue
+                    if x['valid'] and not BP._close(w.get('mean_mib'), x['mean_mib'], BP.TOL_MIB):
+                        probs.append(f"第 {x['round']} 轮恢复均值：摘要 {w.get('mean_mib')} MiB 与原始重算 {x['mean_mib']:.2f} MiB 不符")
+                    if x['valid'] and x['cpu_pct'] is not None and w.get('cpu_pct') is not None and not BP._close(w.get('cpu_pct'), x['cpu_pct'], BP.TOL_CPU):
+                        probs.append(f"第 {x['round']} 轮恢复 CPU：摘要 {w.get('cpu_pct')}% 与原始重算 {x['cpu_pct']:.3f}% 不符")
+                bm = m.get('baseline_mib') if isinstance(m, dict) else None
+                if bm is not None and re_.get('baseline_mib') is not None and not BP._close(bm, re_['baseline_mib'], BP.TOL_MIB):
+                    probs.append(f"基线均值：摘要 {bm} MiB 与原始重算 {re_['baseline_mib']:.2f} MiB 不符")
+                probs += threshold_contradiction(case, re_.get('threshold_problems'))
             return '；'.join(probs) or None
         return None
     if name == 'search10k.json':
         if not isinstance(d, dict) or not isinstance(d.get('samples_ms'), list) or not d['samples_ms']:
             return '缺少逐次耗时'
-        probs, _ = BP.check_search(d)
+        probs, re_ = BP.check_search(d)
+        key = {'BENCH.query_10k': '10k', 'BENCH.query_1k': '1k'}.get(cid)
+        if not probs and key and key in re_:
+            probs += quantile_problems(cid, case, re_[key], f'（{key}）')
+            thr = [x for x in re_.get('threshold_problems', []) if x.startswith(key + '：')]
+            probs += threshold_contradiction(case, thr)
         return '；'.join(probs) or None
     if name == 'perf01-idle.json':
         if not isinstance(d, dict) or not d.get('samples'):
@@ -244,6 +283,88 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
     if isinstance(d, (list, dict)) and not d:
         return '内容为空'
     return None
+
+
+# ---------------------------------------------------------------- 第七轮 W6：四处一致（附件、独立重算、摘要、最终 CSV）
+RECOMPUTED = {}  # case_id → 原始样本重算的分位（P50/P95），写完 benchmarks.csv 后再读回核对
+
+
+def _metrics_diff(a, b, path=''):
+    """两份结构化 metrics 的差异（数值按耗时容差比较）；返回第一处差异的描述或 None"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in a or k not in b:
+                return f'{path}{k} 只在一边出现'
+            d = _metrics_diff(a[k], b[k], f'{path}{k}.')
+            if d:
+                return d
+        return None
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return f'{path.rstrip(".")} 条数 {len(a)} / {len(b)}'
+        for i, (x, y) in enumerate(zip(a, b)):
+            d = _metrics_diff(x, y, f'{path}{i}.')
+            if d:
+                return d
+        return None
+    if BP._num(a) and BP._num(b):
+        return None if abs(a - b) <= BP.TOL_MS else f'{path.rstrip(".")} 附件 {a} / 摘要 {b}'
+    return None if a == b else f'{path.rstrip(".")} 附件 {a!r} / 摘要 {b!r}'
+
+
+def _text_value(text, label):
+    """摘要文字里「P95 39.5 ms」这类读数：返回 (数值, 允许误差)；没有这项读数返回 None"""
+    m = re.search(re.escape(label) + r'\s*(-?[0-9]+(?:\.([0-9]+))?)\s*ms', text or '')
+    if not m:
+        return None
+    dec = len(m.group(2) or '')
+    return float(m.group(1)), 0.5 * 10 ** -dec + BP.TOL_MS
+
+
+def quantile_problems(cid, case, re_, label=''):
+    """摘要 metrics 与摘要文字里的 P50/P95 都要与原始重算一致（文字会原样进入最终 CSV）"""
+    probs = []
+    m = case.get('metrics') if isinstance(case.get('metrics'), dict) else {}
+    for k, lab in (('p50_ms', 'P50'), ('p95_ms', 'P95')):
+        v = re_.get(k)
+        if v is None:
+            continue
+        if k in m and not BP._close(m.get(k), v, BP.TOL_MS):
+            probs.append(f'摘要{label} {lab} {m.get(k)} 与原始重算 {v} 不符')
+        t = _text_value(case.get('actual'), lab)
+        if t and abs(t[0] - v) > t[1]:
+            probs.append(f'摘要文字{label} {lab} {t[0]:g} ms 与原始重算 {v} 不符')
+    RECOMPUTED[cid] = {k: re_.get(k) for k in ('p50_ms', 'p95_ms')}
+    return probs
+
+
+def threshold_contradiction(case, thr):
+    """摘要判通过、但原始重算超出阈值：证据互相矛盾（完整数据真超标、摘要也判失败的，照常显示未达标）"""
+    if thr and case.get('status') == 'PASS':
+        return [f"摘要判通过，但原始重算{'；'.join(thr)}"]
+    return []
+
+
+def csv_consistency(out):
+    """读回最终 benchmarks.csv：带分位读数的 Rust 行与原始重算一致（第四处）。返回问题列表。"""
+    probs = []
+    targets = {('切换视频', 'PLAY-01.diag'), ('组合查询', 'BENCH.query_10k')}
+    with open(os.path.join(out, 'benchmarks.csv'), encoding='utf-8-sig', newline='') as f:
+        rows = list(csv.DictReader(f))
+    for scen, cid in sorted(targets):
+        ref = RECOMPUTED.get(cid)
+        for r in rows:
+            if r['场景'] != scen or not r['版本'].startswith('Rust') or r.get('判定') in ('NOT_RUN', '证据无效（不能判定）'):
+                continue
+            if scen == '切换视频' and 'H.264' not in r['样本']:
+                continue
+            for k, lab in (('p50_ms', 'P50'), ('p95_ms', 'P95')):
+                t = _text_value(r['中位数或汇总值'], lab)
+                if t and (not ref or ref.get(k) is None):
+                    probs.append(f'{scen}：最终 CSV 有 {lab} 读数，但没有对应的原始重算')
+                elif t and abs(t[0] - ref[k]) > t[1]:
+                    probs.append(f'{scen}：最终 CSV {lab} {t[0]:g} ms 与原始重算 {ref[k]} 不符')
+    return probs
 
 
 def dep_status(run_dir, rel, verified, bad, summary_path=None):
@@ -589,10 +710,11 @@ def main():
     problems = [{'case': k, 'problem': v['evidence_problem'], 'run': v.get('run')} for k, v in sorted(cases.items()) if v.get('evidence_problem')]
     counts = acceptance(cases, commit, run_id, out)
     nb = bench(cases, root, commit, run_id, out, attempt, verified=verified)
+    csv_probs = csv_consistency(out)
     info = {'commit': commit, 'ci_run': run_id, 'run_attempt': attempt, 'generator_commit': gen or '未提供',
             'manifests_used': manifests, 'verified_files': len(verified), 'summaries_used': used, 'ignored': mignored + ignored,
             'case_count': len(cases), 'acceptance_counts': counts, 'benchmark_rows': nb,
-            'evidence_problems': problems,
+            'evidence_problems': problems, 'bench_protocol': BP.PROTOCOL, 'csv_consistency_problems': csv_probs,
             'manifest_problems': [{'file': os.path.relpath(k, root), 'problem': v} for k, v in sorted(bad.items())]}
     with open(os.path.join(out, 'ledger.json'), 'w', encoding='utf-8') as f:
         json.dump(info, f, ensure_ascii=False, indent=1)
@@ -600,8 +722,9 @@ def main():
     # 正式验收：已采信运行的必需证据缺失或损坏 → 非零退出（产物照常写出供诊断；预期的失败注入不算）
     # 产物里混入别的提交、运行或重试的清单：说明证据来源被混用，同样非零（第六轮 V5）
     foreign = [x for x in mignored if x[0].endswith('evidence-manifest.json') and any(k in x[1] for k in ('提交', '运行', '重试', '重复清单', '无法解析'))]
-    if problems or bad or foreign:
-        print(f'证据不完整：{len(problems)} 个用例的必需附件有问题，{len(bad)} 个清单文件缺失或校验失败，{len(foreign)} 份清单来源不符', file=sys.stderr)
+    if problems or bad or foreign or csv_probs:
+        print(f'证据不完整：{len(problems)} 个用例的必需附件有问题，{len(bad)} 个清单文件缺失或校验失败，{len(foreign)} 份清单来源不符，'
+              f'{len(csv_probs)} 处最终 CSV 与原始重算不符', file=sys.stderr)
         sys.exit(3)
 
 

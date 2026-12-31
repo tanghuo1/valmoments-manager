@@ -1,0 +1,9 @@
+# 2026-12-31T03:42:26Z 修后（开发副本），vmtest release Linux aarch64，产物 run 52768434755
+control 0 [] 0 True True
+one_clip_300 1 ['PERF-02.ci'] 3 False True
+all_cancel_round1 1 ['PERF-02.ci'] 3 False True
+recovery_512_mib 1 ['PERF-02.ci'] 3 False True
+first_frame_8 1 ['PLAY-01.diag'] 3 False True
+query_five_fakes None [] 3 False True
+play_summary_p95 None [] 3 False True
+exit=0

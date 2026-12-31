@@ -1,0 +1,221 @@
+[
+ {
+  "case": "normal",
+  "expect_pass": true,
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "50",
+    "judgement": "诊断达标"
+   },
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "one_frame_only",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "one_query_only",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "one_memory_point",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "私有工作集峰值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "恢复后私有工作集均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "恢复后 CPU 均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "play_minus_one",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "play_duplicate",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "query_nonnumeric",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "query_summary_tampered",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "query_reordered_legal",
+  "expect_pass": true,
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "50",
+    "judgement": "检索层达标"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "query_rounding_legal",
+  "expect_pass": true,
+  "exit": 0,
+  "rows": [
+   {
+    "metric": "提交至可见",
+    "received": "50",
+    "judgement": "检索层达标"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "memory_out_of_order",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "私有工作集峰值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "恢复后私有工作集均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "恢复后 CPU 均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "idle_truncated",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "进程组 CPU 均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   },
+   {
+    "metric": "进程组私有工作集均值",
+    "received": "未知",
+    "judgement": "证据无效（不能判定）"
+   }
+  ],
+  "ok": true
+ },
+ {
+  "case": "cross_run_manifest",
+  "expect_pass": false,
+  "exit": 3,
+  "rows": [
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   },
+   {
+    "metric": "点击至正确首帧",
+    "received": "NOT_RUN",
+    "judgement": "NOT_RUN"
+   }
+  ],
+  "ok": true
+ }
+]

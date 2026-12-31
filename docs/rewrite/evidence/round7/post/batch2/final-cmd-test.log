@@ -1,0 +1,21 @@
+# 2026-12-31T03:51:54Z nice -n 15 cargo test --locked -p valmoments-studio --bin valmoments-studio -- commands::tests --test-threads=1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.35s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 12 tests
+test commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project ... ok
+test commands::tests::cmd_v2_v3_reconnect_token_and_rollback ... ok
+test commands::tests::cmd_w1_open_pending_and_in_memory_restore_never_overwrite_changed_base ... ok
+test commands::tests::cmd_w3_save_not_restored_is_reported_and_retry_succeeds ... ok
+test commands::tests::cmd_w4_commit_failure_keeps_session_connection_and_retry ... ok
+test commands::tests::cmd_w5_confirm_token_expires_after_10_minutes ... ok
+test commands::tests::cmd_w5_mismatch_and_stale_share_one_token_flow ... ok
+test commands::tests::cmd_w5_two_decodable_videos_probe_reconnect_undo_save_export ... ok
+test commands::tests::review6_rc_good_control ... ok
+test commands::tests::review6_rc_indexed_during_prompt ... ok
+test commands::tests::review6_rc_mismatch_swapped ... ok
+test commands::tests::review6_rc_release_failure ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 4.26s
+
+exit=0

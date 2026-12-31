@@ -4,6 +4,37 @@
 
 use crate::report::Report;
 use serde_json::{json, Value};
+use std::sync::OnceLock;
+
+/// 第七轮 W6：合法场景清单（与被测数据分开）。素材与每轮顺序、切换轮转表、首帧期望、取消实例数、查询序列与索引规模、阈值都从这里读，
+/// 台账侧 bench_protocol.py 读同一份文件；样本自报的期望（expect_frame、config.target_frame）只拿来对照，不当期望。
+pub const SCENARIO_JSON: &str = include_str!("../../../../docs/rewrite/tools/bench-scenario.json");
+/// 双端共用测试向量（Rust 单元测试与 bench_crosscheck.py 都按它核对拒绝的用例与原因）
+#[cfg_attr(not(test), allow(dead_code))]
+pub const VECTORS_JSON: &str = include_str!("../../../../docs/rewrite/tools/bench-vectors.json");
+
+pub fn scenario() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| serde_json::from_str(SCENARIO_JSON).expect("bench-scenario.json 无法解析"))
+}
+
+fn scen_f64(path: &[&str]) -> f64 {
+    path.iter().fold(scenario(), |v, k| &v[*k]).as_f64().expect("bench-scenario.json 缺数值")
+}
+
+fn scen_strs(path: &[&str]) -> Vec<String> {
+    path.iter()
+        .fold(scenario(), |v, k| &v[*k])
+        .as_array()
+        .expect("bench-scenario.json 缺列表")
+        .iter()
+        .map(|x| x.as_str().expect("bench-scenario.json 列表项不是字符串").to_string())
+        .collect()
+}
+
+pub fn protocol() -> &'static str {
+    scenario()["protocol"].as_str().expect("bench-scenario.json 缺 protocol")
+}
 
 pub const ROUNDS: usize = 3;
 pub const SWITCHES_PER_ROUND: usize = 100;
@@ -137,6 +168,62 @@ fn switch_valid(s: &Value, map: &std::collections::BTreeMap<String, String>) -> 
     s["ok"].as_bool() == Some(true) && ms_ok && frame_ok && seq_ok && opened_ok && map_ok
 }
 
+/// W6：切换逐轮对照场景轮转表：第 k 条记录必须是序号 k，目标、读到的画面码、实际打开的素材（经 PLAY 记录的素材 ID → 画面码对应）
+/// 都是轮转表第 k 项，各段实际打开次数与轮转表一致；附件声明协议 2 时另核每次切换的首帧（缺帧号也算错）。
+fn rotation_problems(play: &Value, sw: &[Value], map: &std::collections::BTreeMap<String, String>) -> Vec<String> {
+    let mut out = Vec::new();
+    let table = scen_strs(&["perf02", "switch_table"]);
+    let first = scen_f64(&["perf02", "switch_first_frame"]) as u64;
+    let v2 = play["protocol"].as_str() == Some(protocol());
+    let mut want: std::collections::BTreeMap<Option<String>, usize> = std::collections::BTreeMap::new();
+    for c in &table {
+        *want.entry(Some(c.clone())).or_default() += 1;
+    }
+    let code = |id: &Value| id.as_str().and_then(|c| map.get(c)).cloned();
+    for r in 1..=ROUNDS {
+        let rs: Vec<&Value> = sw.iter().filter(|s| s["round"].as_u64() == Some(r as u64)).collect();
+        let pos_bad = rs.iter().enumerate().filter(|(k, s)| s["i"].as_u64() != Some(*k as u64)).count();
+        let tgt_bad = rs
+            .iter()
+            .enumerate()
+            .filter(|(k, s)| {
+                let Some(t) = table.get(*k) else { return true };
+                s["expect"].as_str() != Some(t.as_str())
+                    || s["got"].as_str() != Some(t.as_str())
+                    || code(&s["clip_id"]).as_deref() != Some(t.as_str())
+                    || code(&s["opened"]).as_deref() != Some(t.as_str())
+            })
+            .count();
+        let mut got: std::collections::BTreeMap<Option<String>, usize> = std::collections::BTreeMap::new();
+        for s in &rs {
+            *got.entry(code(&s["opened"])).or_default() += 1;
+        }
+        if pos_bad > 0 || tgt_bad > 0 || got != want {
+            let keys: std::collections::BTreeSet<&Option<String>> = got.keys().chain(want.keys()).collect();
+            let dev: Vec<String> = keys
+                .into_iter()
+                .filter(|k| got.get(*k).copied().unwrap_or(0) != want.get(*k).copied().unwrap_or(0))
+                .map(|k| format!("{}×{}", k.as_deref().unwrap_or("None"), got.get(k).copied().unwrap_or(0)))
+                .collect();
+            out.push(format!(
+                "第 {r} 轮切换与轮转表不符：序号错位 {pos_bad} 条，目标/实际打开/画面与轮转表不符 {tgt_bad} 条{}",
+                if dev.is_empty() {
+                    String::new()
+                } else {
+                    format!("，各段实际打开次数 {}（轮转表每段 {} 次）", dev.join("，"), SWITCHES_PER_ROUND / CLIPS)
+                }
+            ));
+        }
+        if v2 {
+            let fb = rs.iter().filter(|s| s["frame"].as_u64() != Some(first)).count();
+            if fb > 0 {
+                out.push(format!("第 {r} 轮 {fb} 次切换的首帧不是第 {first} 帧或缺帧号（协议 {}）", protocol()));
+            }
+        }
+    }
+    out
+}
+
 /// U5：阶段时刻唯一、顺序正确、窗口不重叠；每轮压力结束到恢复采样开始的静置间隔符合协议（60 秒，容差 55～75 秒）。
 fn marks_problems(p2: &Value) -> Vec<String> {
     let mut out = Vec::new();
@@ -194,7 +281,22 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
     // 素材 ID → 预期画面码：所有 PLAY 记录必须一致（同一 ID 不能对应两个画面码，反之亦然）
     let mut map: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     let mut rev: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
-    let target_frame = play["config"]["target_frame"].as_u64().unwrap_or(0);
+    // W6：首帧期望来自场景清单（第 0 帧），不由样本或配置自定
+    let first_frame = scen_f64(&["play", "first_frame"]) as u64;
+    let clips_sc = scen_strs(&["play", "clips"]);
+    let order_sc = scen_strs(&["play", "round_order"]);
+    let file_pat = scenario()["play"]["file_name"].as_str().expect("bench-scenario.json 缺 file_name");
+    let timeout_ms = scen_f64(&["play", "timeout_ms"]);
+    if let Some(p) = play.get("protocol") {
+        if p.as_str() != Some(protocol()) {
+            problems.push(format!("附件声明协议 {p}，场景协议 {}", protocol()));
+        }
+    }
+    if let Some(tf) = play["config"].get("target_frame") {
+        if tf.as_u64() != Some(first_frame) {
+            problems.push(format!("配置自报首帧期望第 {tf} 帧，场景要求第 {first_frame} 帧（不采信自报期望）"));
+        }
+    }
     for s in &list {
         if let (Some(c), Some(e)) = (s["clip_id"].as_str(), s["expect"].as_str()) {
             if map.insert(c.to_string(), e.to_string()).is_some_and(|x| x != e)
@@ -203,6 +305,27 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
                 problems.push(format!("素材 {c} 与画面码 {e} 的对应关系不一致"));
             }
         }
+    }
+    let unknown: std::collections::BTreeSet<String> = list
+        .iter()
+        .map(|s| s["expect"].as_str().map_or_else(|| "None".to_string(), String::from))
+        .filter(|e| !clips_sc.contains(e))
+        .collect();
+    if !unknown.is_empty() {
+        problems.push(format!("画面码 {} 不在场景素材 {} 之内", unknown.into_iter().collect::<Vec<_>>().join("/"), clips_sc.concat()));
+    }
+    let self_exp: std::collections::BTreeSet<String> =
+        list.iter().filter_map(|s| s.get("expect_frame")).filter(|f| f.as_u64() != Some(first_frame)).map(|f| f.to_string()).collect();
+    if !self_exp.is_empty() {
+        problems.push(format!(
+            "样本自报首帧期望第 {} 帧，场景要求第 {first_frame} 帧（不采信样本自定期望）",
+            self_exp.into_iter().collect::<Vec<_>>().join("/")
+        ));
+    }
+    let off: Vec<&Value> = list.iter().filter(|s| s["code"]["frame"].as_u64() != Some(first_frame)).collect();
+    if !off.is_empty() {
+        let fr: std::collections::BTreeSet<String> = off.iter().map(|s| s["code"]["frame"].to_string()).collect();
+        problems.push(format!("{} 条首帧为第 {} 帧，场景要求第 {first_frame} 帧", off.len(), fr.into_iter().collect::<Vec<_>>().join("/")));
     }
     let mut first_set: Option<std::collections::BTreeSet<String>> = None;
     let mut ok_ms: Vec<f64> = Vec::new();
@@ -213,6 +336,10 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         if rs.len() != CLIPS || set.len() != CLIPS {
             problems.push(format!("第 {} 轮 {} 条、{} 个不同素材（要求各 {CLIPS}）", r + 1, rs.len(), set.len()));
         }
+        let seq: Vec<String> = rs.iter().map(|s| s["expect"].as_str().unwrap_or("None").to_string()).collect();
+        if rs.len() == CLIPS && seq != order_sc {
+            problems.push(format!("第 {} 轮播放顺序 {} 与场景 {} 不符", r + 1, seq.concat(), order_sc.concat()));
+        }
         match &first_set {
             None => first_set = Some(set.clone()),
             Some(f) if *f != set => problems.push(format!("第 {} 轮的素材集合与第 1 轮不同", r + 1)),
@@ -220,10 +347,10 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         }
         for s in rs {
             received += 1;
-            let ms = s["ms"].as_f64().filter(|m| m.is_finite() && *m > 0.0 && *m < 5000.0);
-            let want_frame = s["expect_frame"].as_u64().unwrap_or(target_frame);
+            let ms = s["ms"].as_f64().filter(|m| m.is_finite() && *m > 0.0 && *m < timeout_ms);
+            let want_frame = first_frame;
             let name_ok = match (s["clip"].as_str(), s["expect"].as_str()) {
-                (Some(n), Some(e)) => n.trim_end_matches(".mp4").ends_with(e),
+                (Some(n), Some(e)) => n == file_pat.replace("{code}", e),
                 _ => false,
             };
             let code_ok = s["correct"].as_bool() == Some(true)
@@ -244,7 +371,8 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
     }
     let missing = planned.saturating_sub(received);
     let (p50, p95) = if ok_ms.is_empty() { (f64::NAN, f64::NAN) } else { (pct(&ok_ms, 0.5), pct(&ok_ms, 0.95)) };
-    let pass = problems.is_empty() && ok_ms.len() == planned && failed == 0 && missing == 0 && p50 <= 300.0 && p95 <= 750.0;
+    let (p50_max, p95_max) = (scen_f64(&["play", "p50_max_ms"]), scen_f64(&["play", "p95_max_ms"]));
+    let pass = problems.is_empty() && ok_ms.len() == planned && failed == 0 && missing == 0 && p50 <= p50_max && p95 <= p95_max;
     rep.check_kind(
         "PLAY-01.diag",
         pass,
@@ -305,7 +433,9 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
             .collect();
         cc_ok += good_jobs.len();
         cc_failed += rc.len() - good_jobs.len();
-        if rc.len() != CANCELS_PER_ROUND || jobs.len() != CANCELS_PER_ROUND || good_jobs.len() != CANCELS_PER_ROUND {
+        let ks: std::collections::BTreeSet<Option<u64>> = rc.iter().map(|c| c["k"].as_u64()).collect();
+        let ks_ok = ks == (0..CANCELS_PER_ROUND as u64).map(Some).collect();
+        if rc.len() != CANCELS_PER_ROUND || jobs.len() != CANCELS_PER_ROUND || good_jobs.len() != CANCELS_PER_ROUND || !ks_ok {
             problems.push(format!(
                 "第 {r} 轮取消 {}/{CANCELS_PER_ROUND}（不同任务 {}），编码已开始后取消且终态为已取消的 {}",
                 rc.len(),
@@ -314,6 +444,7 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
             ));
         }
     }
+    problems.extend(rotation_problems(play, &sw, &map));
     problems.extend(marks_problems(p2));
     // 原始采样必须按时间先后（乱序说明采样或拼接出了问题）
     if let Some(i) = samples.windows(2).position(|p| p[1].t < p[0].t) {
@@ -389,13 +520,14 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
         })
         .collect();
     problems.extend(peak_problems);
+    let (mem_max, cpu_max) = (scen_f64(&["perf02", "recovery_mean_max_mib"]), scen_f64(&["perf02", "recovery_cpu_max_pct"]));
     for (i, r) in rec.iter().enumerate() {
         if let Some((m, cpu)) = r {
-            if *m > 300.0 {
-                problems.push(format!("第 {} 轮恢复内存 {m:.1} MiB > 300", i + 1));
+            if *m > mem_max {
+                problems.push(format!("第 {} 轮恢复内存 {m:.1} MiB > {mem_max}", i + 1));
             }
             match cpu {
-                Some(c) if *c >= 1.0 => problems.push(format!("第 {} 轮恢复 CPU {c:.3}% ≥ 1%", i + 1)),
+                Some(c) if *c >= cpu_max => problems.push(format!("第 {} 轮恢复 CPU {c:.3}% ≥ {cpu_max}%", i + 1)),
                 None => problems.push(format!("第 {} 轮恢复没有 CPU 样本", i + 1)),
                 _ => {}
             }
@@ -493,13 +625,15 @@ pub fn good_fixture() -> (Value, Value) {
         marks.push(json!({"name": format!("round{r}_recovery_end"), "t": t}));
         for i in 0..SWITCHES_PER_ROUND {
             let l = ((b'd' + (i % 10) as u8) as char).to_string();
-            switches.push(json!({"round": r, "i": i, "clip_id": format!("c-{l}"), "opened": format!("c-{l}"), "expect": l, "got": l, "ok": true, "ms": 50.0}));
+            switches.push(
+                json!({"round": r, "i": i, "clip_id": format!("c-{l}"), "opened": format!("c-{l}"), "expect": l, "got": l, "frame": 0, "ok": true, "ms": 50.0}),
+            );
         }
         for k in 0..CANCELS_PER_ROUND {
             cancels.push(json!({"round": r, "k": k, "job_id": format!("j{r}{k}"), "started": true, "progress_at_cancel": 0.1, "terminal": "cancelled", "error": null}));
         }
     }
-    let play = json!({"config": {"rounds": 5, "clips": 10}, "found_clips": 10, "planned": 50, "samples": samples_play,
+    let play = json!({"protocol": protocol(), "config": {"rounds": 5, "clips": 10}, "found_clips": 10, "planned": 50, "samples": samples_play,
         "perf02": {"marks": marks, "errors": [], "switches": switches, "cancels": cancels}});
     let end = t + 5_000;
     let mem: Vec<Value> = (0..=((end - t0) / 1000))
@@ -787,6 +921,57 @@ pub fn inject(kind: &str, play: &mut Value, mem: &mut Value) -> bool {
             let m = marks.iter().find(|m| m["name"] == "round2_start").unwrap().clone();
             marks.push(m);
         }
+        // 第七轮 W6：审核包 w6-bench.py 的双端变异（向量与期望见 docs/rewrite/tools/bench-vectors.json）
+        "w6_switch_one_clip_300" => {
+            let sw = play["perf02"]["switches"].as_array_mut().unwrap();
+            let first = sw[0].clone();
+            for s in sw.iter_mut() {
+                for f in ["clip_id", "opened", "expect", "got"] {
+                    s[f] = first[f].clone();
+                }
+            }
+        }
+        "w6_switch_order_swap" => {
+            let sw = play["perf02"]["switches"].as_array_mut().unwrap();
+            let (a, b) = (sw[0].clone(), sw[1].clone());
+            for f in ["clip_id", "opened", "expect", "got"] {
+                sw[0][f] = b[f].clone();
+                sw[1][f] = a[f].clone();
+            }
+        }
+        "w6_switch_frame_8" => {
+            play["perf02"]["switches"][120]["frame"] = json!(8);
+        }
+        "w6_switch_frame_missing" => {
+            play["perf02"]["switches"][230].as_object_mut().unwrap().remove("frame");
+        }
+        "w6_play_first_frame_8" => {
+            for s in play["samples"].as_array_mut().unwrap() {
+                s["code"]["frame"] = json!(8);
+                s["expect_frame"] = json!(8);
+            }
+        }
+        "w6_play_target_frame_8" => {
+            play["config"]["target_frame"] = json!(8);
+        }
+        "w6_play_order_swap" => {
+            let s = play["samples"].as_array_mut().unwrap();
+            s.swap(0, 1);
+        }
+        "w6_cancels_all_round1" => {
+            for c in play["perf02"]["cancels"].as_array_mut().unwrap() {
+                c["round"] = json!(1);
+            }
+        }
+        "w6_recovery_round2_512mib" => {
+            let (a, b) = mark_pair(play, "round2_recovery_start", "round2_recovery_end");
+            for x in mem.as_array_mut().unwrap() {
+                let t = x["t"].as_i64().unwrap();
+                if a <= t && t <= b {
+                    x["ws"] = json!(512.0 * 1048576.0);
+                }
+            }
+        }
         _ => return false,
     }
     true
@@ -841,6 +1026,15 @@ pub const INJECTIONS: &[&str] = &[
     "stress_head_missing",
     "recovery_inner_hole",
     "samples_out_of_order",
+    "w6_switch_one_clip_300",
+    "w6_switch_order_swap",
+    "w6_switch_frame_8",
+    "w6_switch_frame_missing",
+    "w6_play_first_frame_8",
+    "w6_play_target_frame_8",
+    "w6_play_order_swap",
+    "w6_cancels_all_round1",
+    "w6_recovery_round2_512mib",
 ];
 
 #[cfg(test)]
@@ -920,6 +1114,63 @@ mod tests {
         let (mut p, m) = good_fixture();
         p["perf02"].as_object_mut().unwrap().remove("switches");
         assert!(run(&p, &m, Some(0)).iter().any(|(id, s)| id == "PERF-02.ci" && s == "FAIL"));
+    }
+
+    /// W6：双端共用向量——每个向量拒绝的用例集合与原因关键词都与 bench-vectors.json 一致（合格对照全部通过）
+    #[test]
+    fn w6_shared_vectors_reject_with_expected_reason() {
+        let v: Value = serde_json::from_str(VECTORS_JSON).unwrap();
+        assert_eq!(v["protocol"].as_str(), Some(protocol()));
+        let vs = v["vectors"].as_array().unwrap();
+        assert!(vs.len() >= 10, "向量数 {}", vs.len());
+        for x in vs {
+            let name = x["name"].as_str().unwrap();
+            let (mut p, mut m) = good_fixture();
+            if name != "control" {
+                assert!(inject(name, &mut p, &mut m), "bench.rs 没有实现向量 {name}");
+                assert!(INJECTIONS.contains(&name), "{name} 不在 INJECTIONS");
+            }
+            let mut rep = Report::default();
+            analyze(&p, &parse_samples(&m), 4.0, Some(0), &mut rep);
+            let mut failed: Vec<&str> = rep.cases.iter().filter(|c| c.status != "PASS").map(|c| c.id.as_str()).collect();
+            failed.sort();
+            let mut want: Vec<&str> = x["rust_fail"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
+            want.sort();
+            assert_eq!(failed, want, "向量 {name} 拒绝的用例不符");
+            let reason = x["reason"].as_str().unwrap();
+            for c in rep.cases.iter().filter(|c| c.status != "PASS") {
+                assert!(c.actual.contains(reason), "向量 {name}：{} 的原因不含「{reason}」：{}", c.id, c.actual);
+            }
+        }
+    }
+
+    /// W6：场景清单与代码常量一致（轮转表 = 10 段循环 × 100、首帧 0、查询 50 条）；合法场景改动必须同步两端
+    #[test]
+    fn w6_scenario_matches_constants() {
+        let sc = scenario();
+        assert_eq!(scen_strs(&["play", "clips"]).len(), CLIPS);
+        assert_eq!(sc["play"]["rounds"].as_u64(), Some(PLAY_ROUNDS as u64));
+        assert_eq!(sc["play"]["first_frame"].as_u64(), Some(0));
+        assert_eq!(sc["perf02"]["rounds"].as_u64(), Some(ROUNDS as u64));
+        assert_eq!(sc["perf02"]["switches_per_round"].as_u64(), Some(SWITCHES_PER_ROUND as u64));
+        assert_eq!(sc["perf02"]["cancels_per_round"].as_u64(), Some(CANCELS_PER_ROUND as u64));
+        let clips = scen_strs(&["play", "clips"]);
+        let table = scen_strs(&["perf02", "switch_table"]);
+        assert_eq!(table.len(), SWITCHES_PER_ROUND);
+        assert!(table.iter().enumerate().all(|(i, c)| *c == clips[i % CLIPS]));
+        assert_eq!(scen_strs(&["search", "query_sequence"]).len(), sc["search"]["queries"].as_u64().unwrap() as usize);
+        assert_eq!(sc["sampling"]["edge_ms"].as_i64(), Some(EDGE_MS));
+        assert_eq!(sc["sampling"]["max_gap_ms"].as_i64(), Some(MAX_GAP_MS));
+        assert_eq!(sc["sampling"]["min_window_samples"].as_u64(), Some(MIN_WINDOW_SAMPLES as u64));
+        assert_eq!(sc["sampling"]["min_span_ms"].as_i64(), Some(MIN_WINDOW_SPAN_MS));
+    }
+
+    /// W6：应用侧采样（ui/src/lib/bench.ts）声明同一协议版本，并记录每次切换的帧号
+    #[test]
+    fn w6_app_bench_declares_protocol_and_switch_frame() {
+        let ts = include_str!("../../../ui/src/lib/bench.ts");
+        assert!(ts.contains(&format!("BENCH_PROTOCOL = '{}'", protocol())), "bench.ts 的协议版本与 bench-scenario.json 不一致");
+        assert!(ts.contains("frame: r.code?.frame ?? null"), "bench.ts 的切换记录缺帧号");
     }
 
     #[test]

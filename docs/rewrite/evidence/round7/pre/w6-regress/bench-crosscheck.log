@@ -1,0 +1,3 @@
+# 2026-12-31T03:22:58Z python3 <pre99cb副本>/docs/rewrite/tools/bench_crosscheck.py /workspace/work/round7/w6pre/target/release/vmtest <pre99cb副本>/desktop/tools/vmtest/src/bench.rs /workspace/work/round7/w6pre/regress/cross.json
+交叉核对 41 组（含合格对照），两端一致 41；不一致：[]
+exit=0

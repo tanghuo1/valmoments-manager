@@ -91,6 +91,9 @@ export const api = {
   /** confirmToken：后端在 RECONNECT_STALE 里给出的一次性确认凭据（只对当时展示的那个候选文件有效） */
   reconnectMedia: (id: string, expectedRevision: number, mediaId: string, newPath: string, force: boolean, confirmToken: string | null = null) =>
     call<T.ProjectView>('reconnect_media', { id, expectedRevision, mediaId, newPath, force, confirmToken }),
+  /** 第七轮 W5：高风险重连时后端对所选文件做完整内容核对；等待期间轮询进度（已读字节, 总字节），可取消 */
+  reconnectCheckProgress: () => call<[number, number]>('reconnect_check_progress'),
+  cancelReconnectCheck: () => call<void>('cancel_reconnect_check'),
   draftTemplate: (templateId: string, clipIds: string[], baseProject?: string) =>
     call<T.DraftView>('draft_template', { req: { template_id: templateId, clip_ids: clipIds, base_project: baseProject } }),
   planExport: (req: Record<string, unknown>) => call<T.PlanView>('plan_export', { req }),

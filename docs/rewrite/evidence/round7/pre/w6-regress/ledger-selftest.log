@@ -1,0 +1,50 @@
+# 2026-12-31T03:22:52Z python3 <pre99cb副本>/docs/rewrite/tools/ledger_selftest.py /workspace/work/round7/w6pre/regress/self.json
+[PASS] LEDGER.positive_control: ["v/summary.json"]
+[PASS] LEDGER.no_commit: [["v/summary.json", "缺少提交号"]]
+[PASS] LEDGER.no_dirty: [["v/summary.json", "工作区状态未知（缺 dirty）"]]
+[PASS] LEDGER.dirty_null: [["v/summary.json", "工作区状态未知（缺 dirty）"]]
+[PASS] LEDGER.dirty_true: [["v/summary.json", "工作区有未提交改动"]]
+[PASS] LEDGER.other_commit_summary: [["v/summary.json", "提交 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 与构建提交不符"]]
+[PASS] LEDGER.inject_dir: [["v/summary.json", "失败注入运行（fail_assert），不作为验收证据"]]
+[PASS] LEDGER.synthetic_dir: [["v/summary.json", "合成输入（判定自检），不作为验收证据"]]
+[PASS] LEDGER.no_manifest: []
+[PASS] LEDGER.wrong_run: []
+[PASS] LEDGER.old_attempt: []
+[PASS] LEDGER.manifest_other_commit: []
+[PASS] LEDGER.tampered_after_manifest: []
+[PASS] LEDGER.missing_attachment_reported: [["v/media-cases.json", "清单列出但文件缺失"]]
+[PASS] LEDGER.duplicate_manifest: {"used": ["a/summary.json"]}
+[PASS] LEDGER.stale_media_timing_excluded: "               收到 49/50              中位数 1234 ms（libx264，含成片校验）                    "
+[PASS] LEDGER.49_success_1_missing: {"实测总次数": "49", "失败次数": "0", "缺失次数": "1", "判定": "诊断未达标"}
+[PASS] LEDGER.text_only_counts_unknown: {"实测总次数": "未知", "失败次数": "未知", "缺失次数": "未知"}
+[PASS] LEDGER.t4_complete_keeps_pass: {"TEST.core.x": "PASS", "MED-03.x": "PASS"}
+[PASS] LEDGER.t4_required_missing_not_pass: {"media": "NOT_RUN", "why": "v/media/media-cases.json：附件缺失", "core": "PASS"}
+[PASS] LEDGER.t4_required_damaged_not_pass: {"media": "NOT_RUN", "why": "v/media/media-cases.json：附件校验值与清单不符"}
+[PASS] LEDGER.t4_unrelated_missing_keeps_others: {"TEST.core.x": "PASS", "MED-03.x": "PASS"}
+[PASS] LEDGER.t4_unlisted_attachment_not_pass: "v/media-cases.json：附件不在已验证的证据清单（按精确路径）"
+[PASS] LEDGER.t4_exit_complete: {"code": 0}
+[PASS] LEDGER.t4_exit_missing: {"code": 3}
+[PASS] LEDGER.u4_media_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_other_subdir: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件不在已验证的证据清单（按精确路径）"}
+[PASS] LEDGER.u4_empty_cases: {"status": "NOT_RUN", "why": "v/media/media-cases.json：用例列表为空"}
+[PASS] LEDGER.u4_wrong_suite: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件属于 bench 套件，不是 Media"}
+[PASS] LEDGER.u4_missing_id: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件里没有用例 MED-05.y"}
+[PASS] LEDGER.u4_duplicate_id: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件里 MED-05.y 重复 2 次"}
+[PASS] LEDGER.u4_summary_pass_attachment_fail: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件记录 MED-05.y 为 FAIL，与摘要 PASS 矛盾"}
+[PASS] LEDGER.u4_ui_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_ui_flat_name_wrong_place: {"status": "NOT_RUN", "why": "v/ui/e2e/e2e-results.json：附件不在已验证的证据清单（按精确路径）"}
+[PASS] LEDGER.u4_perf_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_perf_one_point: {"status": "NOT_RUN", "why": "v/bench/perf02-memory.json：基线窗口不合格：窗口内没有样本；第 1 轮恢复窗口不合格：窗口内没有样本；第 2 轮恢复窗口不合格：窗口内没有样本；第 3 轮恢复窗口不合格：窗口内没有样本；第 1 轮压力窗口不合格：窗口内没有样本；第 2 轮压力窗口不合格：窗口内没有样本；第 3 轮压力窗口不合格：窗口内没有样本"}
+[PASS] LEDGER.u4_perf_empty_samples: {"status": "NOT_RUN", "why": "v/bench/perf02-memory.json：缺少内存采样"}
+[PASS] LEDGER.u4_pkg_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_pkg_two_points: {"status": "NOT_RUN", "why": "v/package/perf01-idle.json：只有 2 个样本（至少 55）；样本只覆盖 1.0 秒"}
+[PASS] LEDGER.u4_pkg_empty: {"status": "NOT_RUN", "why": "v/package/perf01-idle.json：缺少空闲采样"}
+[PASS] LEDGER.u4_log_test_missing: {"status": "NOT_RUN", "why": "v/core/core.test.log：日志里没有 a::b 通过的记录"}
+[PASS] LEDGER.u4_empty_log_no_command: {"status": "NOT_RUN", "why": "v/core/core.fmt.log：内容为空"}
+[PASS] LEDGER.u4_empty_log_command_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.t5_recovery_counts_in_rounds: {"实测总次数": "2", "缺失次数": "1", "计数单位": "轮", "中位数或汇总值": "恢复均值 第1轮 61.0 / 第2轮 缺 / 第3轮 63.0 MiB"}
+[PASS] LEDGER.t5_peak_counts_in_rounds: {"实测总次数": "3", "计数单位": "轮"}
+[PASS] LEDGER.t5_no_315: "切换 300/300 次有效，取消 15/15 次有效（单位不同，不相加）；附件问题：PERF-02.ci：v/perf02-memory.json：缺少内存采样"
+[PASS] LEDGER.t5_query_from_structured: {"实测总次数": "48", "缺失次数": "2", "计数来源": "BENCH.query_10k.metrics"}
+台账自检：47/47 通过
+exit=0

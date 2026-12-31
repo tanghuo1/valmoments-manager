@@ -235,7 +235,10 @@ export interface ProjectView {
   changed: string[];
   autosave_error: string | null;
   saved_current?: string | null;
-  recovery: { key: string; error: string | null; autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number } | null;
+  /** 第七轮 W1：source_conflict 不为空 = 草稿来源与磁盘工程对不上，恢复后只能查看、编辑、另存 */
+  recovery: { key: string; error: string | null; autosave_path: string; autosave_ms: number; file_ms: number | null; segments: number; source_conflict?: string | null } | null;
+  /** 第七轮 W3：上次保存登记失败且文件没能还原（真实状态与备份位置） */
+  save_issue?: string | null;
 }
 
 export interface SlotResult {

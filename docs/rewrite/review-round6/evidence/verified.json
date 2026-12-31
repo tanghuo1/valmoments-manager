@@ -1,0 +1,143 @@
+{
+  "verified_files": 370,
+  "manifests": 5,
+  "setup_sha256": "a0f87f426c1de98b29f03753805c64611b8b9eb2c274d57dcb8ef72f131e6fbe",
+  "acceptance.csv": {
+    "n": 72,
+    "normalized_diff": 0
+  },
+  "benchmarks.csv": {
+    "n": 50,
+    "normalized_diff": 0
+  },
+  "perf_rows_with_values": 18,
+  "perf_rows_with_results": 18,
+  "queries": {
+    "1000": {
+      "n_samples": 50,
+      "p50_ms": 0.6402,
+      "p95_ms": 0.8019999999999999
+    },
+    "10000": {
+      "n_samples": 50,
+      "p50_ms": 6.3875,
+      "p95_ms": 7.7971
+    }
+  },
+  "reported_recovery_counts": [
+    "3",
+    "3",
+    "3"
+  ],
+  "play": {
+    "n": 50,
+    "p50_ms": 33.7,
+    "p95_ms": 39.5,
+    "max_ms": 43.2
+  },
+  "switches": 300,
+  "cancels": 15,
+  "windows": {
+    "baseline": {
+      "samples": 60,
+      "span_ms": 58986,
+      "max_gap_ms": 1031,
+      "mean": 73.0,
+      "peak": 76.9
+    },
+    "round1": {
+      "samples": 24,
+      "span_ms": 23018,
+      "max_gap_ms": 1037,
+      "mean": 126.9,
+      "peak": 163.3
+    },
+    "round1_recovery": {
+      "samples": 60,
+      "span_ms": 59016,
+      "max_gap_ms": 1039,
+      "mean": 63.7,
+      "peak": 65.1
+    },
+    "round2": {
+      "samples": 25,
+      "span_ms": 24039,
+      "max_gap_ms": 1033,
+      "mean": 142.6,
+      "peak": 366.7
+    },
+    "round2_recovery": {
+      "samples": 60,
+      "span_ms": 59018,
+      "max_gap_ms": 1034,
+      "mean": 62.9,
+      "peak": 63.7
+    },
+    "round3": {
+      "samples": 25,
+      "span_ms": 24204,
+      "max_gap_ms": 1168,
+      "mean": 129.0,
+      "peak": 181.8
+    },
+    "round3_recovery": {
+      "samples": 60,
+      "span_ms": 59017,
+      "max_gap_ms": 1030,
+      "mean": 59.8,
+      "peak": 65.9
+    }
+  },
+  "media": {
+    "passed": 47,
+    "failed": 0,
+    "blocked": 0
+  },
+  "exports": {
+    "单片拉伸 a": {
+      "n": 5,
+      "median": 2165,
+      "ms": [
+        2169,
+        2165,
+        2163,
+        2155,
+        2172
+      ]
+    },
+    "单片拉伸 b": {
+      "n": 5,
+      "median": 4491,
+      "ms": [
+        4490,
+        4522,
+        4491,
+        4472,
+        4544
+      ]
+    },
+    "手动": {
+      "n": 5,
+      "median": 7136,
+      "ms": [
+        7128,
+        7136,
+        7231,
+        7138,
+        7111
+      ]
+    },
+    "击杀速剪": {
+      "n": 5,
+      "median": 4511,
+      "ms": [
+        4551,
+        4409,
+        4487,
+        4520,
+        4511
+      ]
+    }
+  },
+  "rust_linux_pass": 89
+}

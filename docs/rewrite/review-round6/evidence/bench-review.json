@@ -1,0 +1,363 @@
+[
+ {
+  "case": "control",
+  "rc": 0,
+  "failed": [],
+  "expected_result": true,
+  "unique_cancel_ids": 15,
+  "stress_span_ms": 90000,
+  "expected_ms": 90000,
+  "distinct_stress_times": 91
+ },
+ {
+  "case": "zero_videos",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag",
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_sample",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_cancel",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_switch",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_mem_window",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "wrong_frame",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "one_clip_50",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag",
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "duplicate_fill",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "negative_ms",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "duplicate_cancel",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_ws",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "missing_peak_window",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "short_dense_window",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_missing_ms",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_string_ms",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_zero_ms",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_negative_ms",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_huge_ms",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_wrong_frame_ok",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_dup_seq",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_seq_out_of_range",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "play_missing_ms",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "play_string_ms",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "play_zero_ms",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "play_frame_8",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "play_clip_swapped",
+  "rc": 1,
+  "failed": [
+   "PLAY-01.diag"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_opened_wrong",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_mapping_shift",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_missing_opened",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "switch_missing_clip_id",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "reuse_recovery_window",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "truncate_peak_half",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "dense_duplicate_times",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "half_tail_missing",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "repeated_job_ids",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "coincident_stress_points",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "stress_head_missing",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "recovery_inner_hole",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci",
+   "PERF-03.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "samples_out_of_order",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "duplicate_mark",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "half_tail_missing",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "repeated_job_ids",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ },
+ {
+  "case": "coincident_stress_points",
+  "rc": 1,
+  "failed": [
+   "PERF-02.ci"
+  ],
+  "expected_result": true
+ }
+]

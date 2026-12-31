@@ -1,0 +1,193 @@
+{
+ "bench_crosscheck": {
+  "pre_total": 41,
+  "post_total": 50,
+  "original_cases_identical_fields": [
+   "rust_failed",
+   "rust_exit",
+   "threshold_only",
+   "ok",
+   "ledger_problems[0]"
+  ],
+  "original_cases_identical": 41,
+  "new_w6_vectors": {
+   "w6_switch_one_clip_300": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "轮转表",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 90 条，各段实际打开次数 d×100，e×0，f×0，g×0，h×0，i×0，j×0，k×0，l×0，m×0（轮转表每段 10 次）"
+    ]
+   },
+   "w6_switch_order_swap": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "轮转表",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 1 轮切换与轮转表不符：序号错位 0 条，目标/实际打开/画面与轮转表不符 2 条"
+    ]
+   },
+   "w6_switch_frame_8": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "首帧",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 2 轮 1 次切换的首帧不是第 0 帧或缺帧号（协议 vm-bench-protocol/2）"
+    ]
+   },
+   "w6_switch_frame_missing": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "首帧",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 3 轮 1 次切换的首帧不是第 0 帧或缺帧号（协议 vm-bench-protocol/2）"
+    ]
+   },
+   "w6_play_first_frame_8": {
+    "rust_failed": [
+     "PLAY-01.diag"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "首帧",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "正确 0/50，无效 50"
+    ]
+   },
+   "w6_play_target_frame_8": {
+    "rust_failed": [
+     "PLAY-01.diag"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "首帧期望",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "配置自报首帧期望第 8 帧，场景要求第 0 帧（不采信自报期望）"
+    ]
+   },
+   "w6_play_order_swap": {
+    "rust_failed": [
+     "PLAY-01.diag"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "播放顺序",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 1 轮播放顺序 edfghijklm 与场景 defghijklm 不符"
+    ]
+   },
+   "w6_cancels_all_round1": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "evidence",
+     "reason": "取消",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 1 轮取消 15 条、不同任务 15、有效 15（协议每轮 5 个不同的真实任务，序号 0～4）"
+    ]
+   },
+   "w6_recovery_round2_512mib": {
+    "rust_failed": [
+     "PERF-02.ci"
+    ],
+    "rust_exit": 1,
+    "vector": {
+     "kind": "threshold",
+     "reason": "恢复内存",
+     "rust_ok": true,
+     "ledger_ok": true
+    },
+    "ledger": [
+     "第 2 轮恢复内存 512.0 MiB > 300"
+    ]
+   }
+  },
+  "post_all_ok": true
+ },
+ "retest_bench": {
+  "pre_rows": 44,
+  "post_rows": 53,
+  "post_unique_cases": 50,
+  "original_rows_identical": 44,
+  "post_all_expected": true,
+  "note": "脚本对 half_tail_missing/repeated_job_ids/coincident_stress_points 各跑两遍，所以行数比不同用例数多 3"
+ },
+ "ledger_selftest": {
+  "pre_total": 47,
+  "post_total": 60,
+  "original_pass_kept": 47,
+  "post_pass": 60
+ },
+ "perf5.json": {
+  "identical_to_pre": true
+ },
+ "perf6.json": {
+  "identical_to_pre": true
+ },
+ "gate.json": {
+  "identical_to_pre": true
+ },
+ "omission.json": {
+  "identical_to_pre": true
+ },
+ "paths.json": {
+  "identical_to_pre": true
+ },
+ "real.json": {
+  "identical_to_pre": true
+ },
+ "verdict.json": {
+  "identical_to_pre": true
+ },
+ "verified.json": {
+  "identical_to_pre": true
+ },
+ "audit_perf5_rows": 4,
+ "audit_perf6_rows": 13,
+ "ledger_recalc_csv_identical_to_pre_and_ci": true
+}

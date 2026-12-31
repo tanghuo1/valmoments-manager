@@ -1,0 +1,4 @@
+release exit=0
+query1 exit=0
+query2 exit=0
+query3 exit=0

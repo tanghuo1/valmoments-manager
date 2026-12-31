@@ -1,0 +1,10 @@
+# 2026-12-31T03:40:43Z nice -n 15 cargo test --locked -p valmoments-studio --bin valmoments-studio cmd_w5_confirm_token_expires_after_10_minutes -- --nocapture --test-threads=1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.85s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 1 test
+test commands::tests::cmd_w5_confirm_token_expires_after_10_minutes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.19s
+
+exit=0

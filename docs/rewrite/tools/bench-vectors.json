@@ -1,0 +1,166 @@
+{
+ "protocol": "vm-bench-protocol/2",
+ "about": "双端共用测试向量。vectors：bench.rs inject() 实现、vmtest bench-fixture 生成，Rust 单元测试与 bench_crosscheck.py 都按这里核对拒绝的用例与原因关键词；ledger_vectors：台账专属（摘要/查询/CSV），由 ledger_selftest.py 实现并按这里核对判定与原因。",
+ "vectors": [
+  {
+   "name": "control",
+   "kind": "control",
+   "rust_fail": [],
+   "reason": ""
+  },
+  {
+   "name": "w6_switch_one_clip_300",
+   "kind": "evidence",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "轮转表",
+   "about": "300 次切换全部指向第一条记录的素材（clip_id/opened/expect/got 同改，ok 仍为真）"
+  },
+  {
+   "name": "w6_switch_order_swap",
+   "kind": "evidence",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "轮转表",
+   "about": "第 1 轮第 0、1 次切换的目标互换（各段次数不变，顺序与轮转表不符）"
+  },
+  {
+   "name": "w6_switch_frame_8",
+   "kind": "evidence",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "首帧",
+   "about": "协议 2：第 2 轮一次切换读到第 8 帧"
+  },
+  {
+   "name": "w6_switch_frame_missing",
+   "kind": "evidence",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "首帧",
+   "about": "协议 2：第 3 轮一次切换缺帧号"
+  },
+  {
+   "name": "w6_play_first_frame_8",
+   "kind": "evidence",
+   "rust_fail": [
+    "PLAY-01.diag"
+   ],
+   "reason": "首帧",
+   "about": "首帧实值与样本自报期望（expect_frame）同时改为第 8 帧"
+  },
+  {
+   "name": "w6_play_target_frame_8",
+   "kind": "evidence",
+   "rust_fail": [
+    "PLAY-01.diag"
+   ],
+   "reason": "首帧期望",
+   "about": "配置自报 target_frame=8（样本仍是第 0 帧）"
+  },
+  {
+   "name": "w6_play_order_swap",
+   "kind": "evidence",
+   "rust_fail": [
+    "PLAY-01.diag"
+   ],
+   "reason": "播放顺序",
+   "about": "第 1 轮前两段播放顺序互换"
+  },
+  {
+   "name": "w6_cancels_all_round1",
+   "kind": "evidence",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "取消",
+   "about": "15 次取消全部标成第 1 轮（总数与不同任务数不变）"
+  },
+  {
+   "name": "w6_recovery_round2_512mib",
+   "kind": "threshold",
+   "rust_fail": [
+    "PERF-02.ci"
+   ],
+   "reason": "恢复内存",
+   "about": "第 2 轮恢复窗口内存全部 512 MiB（数据完整，真实超标：应判不达标而不是证据无效）"
+  }
+ ],
+ "ledger_vectors": [
+  {
+   "name": "w6_ledger_control",
+   "expect": "PASS",
+   "about": "合格对照：附件、重算、摘要、CSV 一致"
+  },
+  {
+   "name": "w6_ledger_switch_one_clip_300",
+   "expect": "证据无效",
+   "reason": "轮转表"
+  },
+  {
+   "name": "w6_ledger_play_first_frame_8",
+   "expect": "证据无效",
+   "reason": "首帧"
+  },
+  {
+   "name": "w6_ledger_cancels_all_round1",
+   "expect": "证据无效",
+   "reason": "第 1 轮取消"
+  },
+  {
+   "name": "w6_ledger_recovery_512_summary_stale",
+   "expect": "证据无效",
+   "reason": "恢复均值",
+   "about": "原始改为 512 MiB、摘要仍是旧值：证据矛盾"
+  },
+  {
+   "name": "w6_ledger_recovery_512_real_fail",
+   "expect": "未达标",
+   "reason": "",
+   "about": "原始与摘要一致都是 512 MiB、摘要判 FAIL：完整数据未达标，不是证据无效"
+  },
+  {
+   "name": "w6_ledger_recovery_512_summary_pass",
+   "expect": "证据无效",
+   "reason": "判通过",
+   "about": "数值一致但摘要仍判 PASS"
+  },
+  {
+   "name": "w6_ledger_query_five_fakes",
+   "expect": "证据无效",
+   "reason": "查询序列与协议"
+  },
+  {
+   "name": "w6_ledger_query_sort_changed",
+   "expect": "证据无效",
+   "reason": "排序"
+  },
+  {
+   "name": "w6_ledger_query_index_size",
+   "expect": "证据无效",
+   "reason": "索引规模"
+  },
+  {
+   "name": "w6_ledger_play_summary_p95",
+   "expect": "证据无效",
+   "reason": "P95",
+   "about": "只改摘要 metrics.p95_ms"
+  },
+  {
+   "name": "w6_ledger_play_actual_text_p95",
+   "expect": "证据无效",
+   "reason": "P95",
+   "about": "只改摘要文字里的 P95（最终 CSV 取这段文字）"
+  },
+  {
+   "name": "w6_ledger_query_summary_p95",
+   "expect": "证据无效",
+   "reason": "P95",
+   "about": "只改查询摘要 metrics.p95_ms"
+  }
+ ]
+}

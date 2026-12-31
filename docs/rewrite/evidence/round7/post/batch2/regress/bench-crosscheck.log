@@ -1,0 +1,3 @@
+# 2026-12-31T03:42:45Z python3 ValMoments/docs/rewrite/tools/bench_crosscheck.py /workspace/.vmtarget/release/vmtest ValMoments/desktop/tools/vmtest/src/bench.rs ValMoments/docs/rewrite/evidence/round7/post/batch2/regress/cross.json
+交叉核对 50 组（含合格对照；其中第七轮 W6 双端向量 9 组），两端一致 50；不一致：[]
+exit=0

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+for a in "$@"; do case "$a" in "/?"|"-?"|"-V") echo "OVERVIEW: LLVM Resource Converter (zig rc wrapper)"; echo "  /no-preprocess  Disable preprocessing (input already preprocessed)"; exit 0;; esac; done
+out=""; in=""; prev=""; after=0
+for a in "$@"; do
+  if [ $after = 1 ]; then in="$a"; continue; fi
+  case "$prev" in /fo|-fo|/FO) out="$a";; esac
+  [ "$a" = "--" ] && after=1
+  prev="$a"
+done
+[ -n "$out" ] && [ -n "$in" ] || { echo "llvm-rc-zig: 缺少 /fo 或输入" >&2; exit 2; }
+exec /workspace/.tools/zigpkg/zig rc /:no-preprocess /c65001 /fo "$out" -- "$in"

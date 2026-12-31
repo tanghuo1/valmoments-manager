@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 47s
+     Running unittests src\main.rs (<REVIEW>/target\debug\build\valmoments-studio/69f3a4b546329ab2\out\valmoments_studio-69f3a4b546329ab2.exe)
+
+running 3 tests
+test commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project ... ok
+test commands::tests::cmd_v2_v3_reconnect_token_and_rollback ... ok
+test media_proto::tests::ranges ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
