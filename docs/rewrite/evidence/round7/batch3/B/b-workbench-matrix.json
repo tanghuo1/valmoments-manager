@@ -1,0 +1,549 @@
+{
+  "rows": [
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": true
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "新建并保存 A，第 1 段锁定",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 2,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "A_saved"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "恢复草稿",
+            "保留原版",
+            "稍后处理"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "崩溃重启后打开：提示有更新的草稿",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "newer_draft",
+          "segments": 2,
+          "text": null
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "restart_open_newer_draft"
+    },
+    {
+      "dirty": true,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "恢复草稿：内容 = D1，可直接保存",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "direct_restore"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "保存：原路径写入 D1",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "saved_after_restore"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "保留当前版",
+            "查看草稿",
+            "另存副本"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": "外部同 ID 改盘后打开：草稿 D2 来源不可靠",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "source_conflict",
+          "segments": 3,
+          "text": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "open_changed_same_id"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": {
+        "pending": 1
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "later_keeps_pending"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "保留当前版",
+            "查看草稿",
+            "另存副本"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": "稍后重开：仍标出来源不可靠",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "source_conflict",
+          "segments": 3,
+          "text": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "reopen_pending_after_restart"
+    },
+    {
+      "dirty": true,
+      "expect_ui": {
+        "banners": [
+          [
+            "另存为新工程"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": false,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": {
+        "save_error": "SAVE_CONFLICT"
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": "原路径上的工程在草稿之后被修改或替换过。为免覆盖，这份草稿不会保存回原位置；可以查看、继续编辑或另存为新工程，原工程与草稿都保留",
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "view_draft_save_blocked"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "副本",
+      "note": "另存为新工程：新路径，原文件不变",
+      "path": "副本.vmproj",
+      "project_id": "b-copy",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "save_as_copy"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "副本",
+      "note": "重开副本",
+      "path": "副本.vmproj",
+      "project_id": "b-copy",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "reopen_copy"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "另一个工程 B",
+      "note": {
+        "pending_for_a": true
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "proj-other-b",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "different_id_at_path"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "重试归档",
+            "另存为新工程"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": false,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [],
+      "name": null,
+      "note": "草稿未能归档：只读，可重试归档或另存",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": "工程只读：无法把草稿移到安全位置（归档失败（测试注入））。可以重试归档，或另存为新工程",
+        "recovery": {
+          "kind": "error",
+          "segments": 2,
+          "text": "无法把草稿移到安全位置（归档失败（测试注入）），工程以只读打开以免覆盖它"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "read_only_archive_failed"
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "恢复草稿",
+            "保留原版",
+            "稍后处理"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [],
+      "name": null,
+      "note": "重试归档成功：可写，出现恢复选择",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "newer_draft",
+          "segments": 2,
+          "text": null
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "retry_archive_ok"
+    }
+  ]
+}

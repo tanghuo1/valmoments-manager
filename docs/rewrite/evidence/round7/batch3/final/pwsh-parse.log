@@ -1,0 +1,7 @@
+verify.ps1: 0 个解析错误
+perf-sample.ps1: 0 个解析错误
+minrestore-check.ps1: 0 个解析错误
+foreground-ab.ps1: 0 个解析错误
+case-merge.ps1: 0 个解析错误
+case-merge.selftest.ps1: 0 个解析错误
+exit=0 pwsh 7.7.1 linux-arm64

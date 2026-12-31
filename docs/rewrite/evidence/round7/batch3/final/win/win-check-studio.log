@@ -1,0 +1,8 @@
+# 2026-12-31T14:20:34Z RC=/workspace/.tools/bin/llvm-rc-zig nice -n 15 cargo check --locked --target x86_64-pc-windows-msvc -p valmoments-studio --tests
+    Checking vm-core v0.1.0 (ValMoments/desktop/crates/core)
+    Checking vm-library v0.1.0 (ValMoments/desktop/crates/library)
+    Checking vm-media v0.1.0 (ValMoments/desktop/crates/media)
+    Checking vm-jobs v0.1.0 (ValMoments/desktop/crates/jobs)
+    Checking valmoments-studio v0.1.0 (ValMoments/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 57.41s
+exit=0

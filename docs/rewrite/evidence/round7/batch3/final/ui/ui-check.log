@@ -1,0 +1,6 @@
+# 2026-12-31T14:17:14Z ./node_modules/.bin/svelte-check --tsconfig ./tsconfig.json --fail-on-warnings false
+Loading svelte-check in workspace: /workspace/.tools/uibuild
+Getting Svelte diagnostics...
+
+svelte-check found 0 errors and 0 warnings
+exit=0

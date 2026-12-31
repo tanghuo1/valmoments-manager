@@ -365,7 +365,7 @@ pub fn analyze(play: &Value, samples: &[Sample], lp: f64, residue: Option<i64>, 
             }
         }
     }
-    let stray = list.len() - list.iter().filter(|s| s["round"].as_u64().map_or(false, |r| (r as usize) < PLAY_ROUNDS)).count();
+    let stray = list.len() - list.iter().filter(|s| s["round"].as_u64().is_some_and(|r| (r as usize) < PLAY_ROUNDS)).count();
     if stray > 0 {
         problems.push(format!("{stray} 条记录不属于 1～{PLAY_ROUNDS} 轮"));
     }

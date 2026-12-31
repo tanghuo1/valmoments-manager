@@ -1,0 +1,79 @@
+{
+  "steps": [
+    {
+      "complete": false,
+      "segments": 2,
+      "slots": [
+        {
+          "media_id": "m1",
+          "range_sec": [
+            [
+              2,
+              1
+            ],
+            [
+              8,
+              1
+            ]
+          ],
+          "reason": "3 杀，锚点 已确认",
+          "slot": 0,
+          "status": "filled"
+        },
+        {
+          "media_id": "m2",
+          "range_sec": [
+            [
+              3,
+              1
+            ],
+            [
+              8,
+              1
+            ]
+          ],
+          "reason": "4 杀，锚点 已确认",
+          "slot": 1,
+          "status": "filled"
+        },
+        {
+          "media_id": null,
+          "range_sec": null,
+          "reason": "缺少 5 杀素材，请补选",
+          "slot": 2,
+          "status": "missing"
+        }
+      ],
+      "step": "insufficient"
+    },
+    {
+      "complete": true,
+      "frames": 1080,
+      "locked_kept": "p1a2cc7b60aa-s1",
+      "new_project": "p1a2cc7b6131",
+      "step": "supplement_rerun"
+    },
+    {
+      "errors": [
+        "INVALID_EDIT",
+        "SEGMENT_LOCKED"
+      ],
+      "revision": 1,
+      "step": "batch_fail_no_change"
+    },
+    {
+      "can_undo_after_reopen": false,
+      "segments": [
+        [
+          "p1a2cc7b60aa-s1",
+          true
+        ],
+        [
+          "p1a2cc7b6131-s3",
+          false
+        ]
+      ],
+      "step": "undo_redo_save_reopen"
+    }
+  ]
+}

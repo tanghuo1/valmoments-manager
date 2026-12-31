@@ -15,7 +15,7 @@ vm-library.workspace = true
 vm-media.workspace = true
 vm-jobs.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }

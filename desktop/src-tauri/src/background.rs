@@ -62,7 +62,7 @@ impl Handler for ScanHandler {
         let flag = ctx.cancel_flag();
         let total = ids.len().max(1);
         for (i, (id, kind, root)) in ids.into_iter().enumerate() {
-            if only.as_ref().map_or(false, |o| o != &id) {
+            if only.as_ref().is_some_and(|o| o != &id) {
                 continue;
             }
             if ctx.is_cancelled() {
@@ -168,6 +168,29 @@ pub struct ExportHandler(pub tauri::AppHandle);
 impl Handler for ExportHandler {
     fn run(&self, ctx: &JobCtx) -> Result<Value, AppError> {
         let st = state(&self.0);
+        run_export_job(&st, ctx)
+    }
+}
+
+/// 测试接缝（只在 cfg(test) 编译）：模拟目标盘剩余空间，验证工作线程的盘满分支；产品构建恒为 None。
+#[cfg(test)]
+pub static TEST_FREE_SPACE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(test)]
+fn test_free_space() -> Option<u64> {
+    match TEST_FREE_SPACE.load(Ordering::SeqCst) {
+        0 => None,
+        v => Some(v),
+    }
+}
+#[cfg(not(test))]
+fn test_free_space() -> Option<u64> {
+    None
+}
+
+/// 导出任务本体（工作线程里执行；命令层测试直接调用同一函数）。
+/// 结果记录 job_id、project_id、revision、源身份、编码参数、耗时与成片校验，供导出链路追溯（第七轮 C）。
+pub fn run_export_job(st: &AppState, ctx: &JobCtx) -> Result<Value, AppError> {
+    {
         let tools = st.tools()?.clone();
         // 后台开始读之前再校验一次来源记录：旧任务、字段缺失/损坏/不完整一律阻断（不退回只查文件存在）
         let (plan, guards) =
@@ -208,7 +231,7 @@ impl Handler for ExportHandler {
             out_dir: Path::new(&out_dir),
             base_name: &name,
             job_id: &ctx.id,
-            free_space_override: None,
+            free_space_override: test_free_space(),
             guard: Some(&guard_fn),
         };
         let mut committed = false;
@@ -225,7 +248,12 @@ impl Handler for ExportHandler {
             let c = st.db.lock().unwrap();
             let _ = scan::register_output(&c, &out.output.to_string_lossy(), "export", Some(&ctx.id));
         }
-        Ok(json!({"output": out.output, "encoder": out.encoder, "millis": out.millis, "verify": out.verify}))
+        let args = vm_media::compile::export_args(&plan, &enc, &vm_media::export::temp_path(Path::new(&out_dir), &ctx.id));
+        let bytes = std::fs::metadata(&out.output).map(|m| m.len()).unwrap_or(0);
+        Ok(json!({"output": out.output, "encoder": out.encoder, "millis": out.millis, "verify": out.verify,
+            "trace": {"job_id": ctx.id, "project_id": ctx.request["trace"]["project_id"], "revision": ctx.request["trace"]["revision"],
+                "plan_id": ctx.request["trace"]["plan_id"], "plan_fingerprint": plan.fingerprint(), "sources": guards, "encode_args": args,
+                "total_frames": plan.total_frames, "output_bytes": bytes}}))
     }
 }
 

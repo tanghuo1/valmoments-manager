@@ -56,6 +56,8 @@ class AppState {
   /** 窄窗：素材与预览分页面 */
   narrowShowPreview = $state(false);
   search = $state('');
+  /** 第七轮 A：最近一次搜索框输入的时点（performance.now），作为查询时间线的「提交」 */
+  searchAt = 0;
   private tid = 0;
 
   toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action']) {

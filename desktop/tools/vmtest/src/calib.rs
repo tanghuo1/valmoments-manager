@@ -154,9 +154,9 @@ pub fn render(spec: &Spec, n: u32) -> Frame {
     }
     let px = (h / 120).max(2);
     text(&mut f, s + 8, 8, &format!("{} {:05}", spec.id.to_ascii_uppercase(), n), px);
-    if n % spec.fps == 0 {
-        let (fx0, fx1) = (w * 2 / 5 & !1, w * 3 / 5 & !1);
-        f.rect(fx0, h * 85 / 100 & !1, fx1, h * 95 / 100 & !1, (255, 255, 255));
+    if n.is_multiple_of(spec.fps) {
+        let (fx0, fx1) = ((w * 2 / 5) & !1, (w * 3 / 5) & !1);
+        f.rect(fx0, (h * 85 / 100) & !1, fx1, (h * 95 / 100) & !1, (255, 255, 255));
     }
     f
 }

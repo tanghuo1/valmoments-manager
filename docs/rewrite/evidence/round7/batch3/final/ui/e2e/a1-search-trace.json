@@ -1,0 +1,121 @@
+{
+  "marks": [
+    {
+      "request_id": "qmybnganl-1-1",
+      "seq": 1,
+      "text": "",
+      "sort": "new",
+      "submit": 74.29999999981374,
+      "outcome": "applied",
+      "send": 74.39999999990687,
+      "recv": 76.29999999981374,
+      "items": 4,
+      "total": 4,
+      "backend": {
+        "request_id": "qmybnganl-1-1",
+        "recv_us": 5,
+        "search_us": 50,
+        "serialize_us": 20
+      },
+      "list": 81.69999999995343,
+      "visible": 111.39999999990687
+    },
+    {
+      "request_id": "qmybngb02-2-2",
+      "seq": 2,
+      "text": "慢",
+      "sort": "new",
+      "submit": 523,
+      "outcome": "stale",
+      "send": 523.0999999998603,
+      "recv": 1423.3999999999069,
+      "items": 1,
+      "total": 1,
+      "backend": {
+        "request_id": "qmybngb02-2-2",
+        "recv_us": 5,
+        "search_us": 50,
+        "serialize_us": 20
+      }
+    },
+    {
+      "request_id": "qmybngb25-3-3",
+      "seq": 3,
+      "text": "快",
+      "sort": "new",
+      "submit": 523.3999999999069,
+      "outcome": "applied",
+      "send": 598.5999999998603,
+      "recv": 598.7999999998137,
+      "items": 2,
+      "total": 2,
+      "backend": {
+        "request_id": "qmybngb25-3-3",
+        "recv_us": 5,
+        "search_us": 50,
+        "serialize_us": 20
+      },
+      "list": 600.8999999999069,
+      "visible": 627
+    }
+  ],
+  "merged": [
+    {
+      "request_id": "qmybnganl-1-1",
+      "seq": 1,
+      "text": "",
+      "sort": "new",
+      "outcome": "applied",
+      "items": 4,
+      "total": 4,
+      "submit_to_send_ms": 0.1,
+      "round_trip_ms": 1.9,
+      "recv_to_list_ms": 5.4,
+      "list_to_visible_ms": 29.7,
+      "input_to_visible_ms": 37.1,
+      "backend_request_id": "qmybnganl-1-1",
+      "backend_recv_ms": 0.005,
+      "backend_search_ms": 0.05,
+      "backend_serialize_ms": 0.02,
+      "backend_ms": 0.075,
+      "ipc_ms": 1.825
+    },
+    {
+      "request_id": "qmybngb02-2-2",
+      "seq": 2,
+      "text": "慢",
+      "sort": "new",
+      "outcome": "stale",
+      "items": 1,
+      "total": 1,
+      "submit_to_send_ms": 0.1,
+      "round_trip_ms": 900.3,
+      "backend_request_id": "qmybngb02-2-2",
+      "backend_recv_ms": 0.005,
+      "backend_search_ms": 0.05,
+      "backend_serialize_ms": 0.02,
+      "backend_ms": 0.075,
+      "ipc_ms": 900.225
+    },
+    {
+      "request_id": "qmybngb25-3-3",
+      "seq": 3,
+      "text": "快",
+      "sort": "new",
+      "outcome": "applied",
+      "items": 2,
+      "total": 2,
+      "submit_to_send_ms": 75.2,
+      "round_trip_ms": 0.2,
+      "recv_to_list_ms": 2.1,
+      "list_to_visible_ms": 26.1,
+      "input_to_visible_ms": 103.6,
+      "backend_request_id": "qmybngb25-3-3",
+      "backend_recv_ms": 0.005,
+      "backend_search_ms": 0.05,
+      "backend_serialize_ms": 0.02,
+      "backend_ms": 0.075,
+      "ipc_ms": 0.125
+    }
+  ]
+}

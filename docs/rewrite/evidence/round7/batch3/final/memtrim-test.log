@@ -1,0 +1,14 @@
+# 2026-12-31T14:17:13Z nice -n 15 cargo test --locked -p valmoments-studio --bin valmoments-studio -- memtrim::tests --test-threads=1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.37s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 5 tests
+test memtrim::tests::d_every_call_and_async_result_recorded ... ok
+test memtrim::tests::d_failures_recorded_and_show_retried_on_next_event ... ok
+test memtrim::tests::d_log_file_and_ring_cap ... ok
+test memtrim::tests::d_rollback_switch_and_rapid_toggle ... ok
+test memtrim::tests::d_suspend_rejected_and_sync_failure_recorded ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.01s
+
+exit=0

@@ -68,7 +68,14 @@ function mockInit(fmt) {
       const M = window.__mock;
       if (cmd === 'plugin:event|listen') { window.__handlers[args.event] = cbs[args.handler]; return ++cbid; }
       if (cmd === 'bootstrap') return { prefs: M.prefs ?? {}, version: '0.2', sources: [{ id: 's', kind: 'clip_dir' }], index_version: 1, clip_count: 3, unfinished_jobs: [], templates: [], suggested_dirs: [], tools_ok: true };
-      if (cmd === 'search_clips') { const items = M.order.map((k, i) => summary(CLIPS[k], i)); return { items, total: items.length, counts: { all: items.length }, hidden_selected: 0, next_offset: null, index_version: 1, seq: args.query.seq }; }
+      if (cmd === 'search_clips') {
+        // 第七轮 A：可按查询词注入延迟与结果；回包原样带回 request_id 并附模拟的后端三段耗时（真实数值由 vmtest searchtrace 提供，见 e2e/search-bench.cjs）
+        const q = args.query; const d = M.searchDelay?.[q.text]; if (d) await sleep(d);
+        if (M.searchResponder) { const r = M.searchResponder(q); if (r) return r; }
+        const items = (M.searchOrder?.[q.text] ?? M.order).map((k, i) => summary(CLIPS[k], i));
+        return { items, total: items.length, counts: { all: items.length }, hidden_selected: 0, next_offset: null, index_version: 1, seq: q.seq,
+          request_id: q.request_id ?? undefined, timing: { request_id: q.request_id ?? null, recv_us: 5, search_us: 50, serialize_us: 20 } };
+      }
       if (cmd === 'list_recoverable') return M.pendingList ?? [];
       if (cmd === 'reopen_pending') { const p = Object.values(projects)[0]; p.recovery = { key: args.key, error: null, autosave_path: 'x', autosave_ms: 2, file_ms: 1, segments: 3 }; return view(p); }
       if (cmd === 'list_jobs' || cmd === 'list_projects') return [];
@@ -86,6 +93,8 @@ function mockInit(fmt) {
         let i = Math.floor(Number(args.pts) / f); if (args.step === 'next') i++; if (args.step === 'prev') i = Math.max(0, i - 1);
         return { index_in_window: 0, start_pts: String(i * f), end_pts: String((i + 1) * f), start_sec: i / 60, end_sec: (i + 1) / 60 };
       }
+      // 第七轮 B：直接渲染命令层测试生成的真实视图（ui/e2e/fixtures/b-matrix.json）
+      if (M.rawView && (cmd === 'new_project' || cmd === 'get_project')) return JSON.parse(JSON.stringify(M.rawView));
       if (cmd === 'new_project') {
         const media = [], timeline = [];
         args.req.items.forEach((it, i) => { const m = mediaOf(it.clip_id, 'm' + (i + 1)); media.push(m);

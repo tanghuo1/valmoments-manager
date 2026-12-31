@@ -1117,7 +1117,7 @@ mod tests {
         resolve_recovery(&store, &mut s, "restore", None).unwrap();
         assert_eq!(*s.session.project(), b);
         assert_eq!(pending_with(&store, &c).len(), 1);
-        assert_eq!(*s.session.project() != a, true);
+        assert!(*s.session.project() != a);
 
         // 另一入口对照：先恢复 C，B 仍在列表
         let env = Env::new("u1cfirst");

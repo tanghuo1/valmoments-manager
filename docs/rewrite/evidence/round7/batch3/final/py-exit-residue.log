@@ -1,0 +1,6 @@
+# 2026-12-31T14:19:39Z python3 scripts/test_exit_residue_check.py
+good_tree_passes True {"cmd": ["/usr/local/bin/python3", "/tmp/vm-exit-3rb7yffs/app.py"], "ran_sec": 2.5, "alive_before_close": true, "exit_code": 0, "forced": false, "tree_seen": 2, "residue": [], "residue_by_profile": [], "wait_sec": 1.0, "ok": true}
+orphan_detected True {"cmd": ["/usr/local/bin/python3", "/tmp/vm-exit-wi7k4ije/app.py"], "ran_sec": 2.5, "alive_before_close": true, "exit_code": 0, "forced": false, "tree_seen": 2, "residue": [{"pid": 17599, "cmd": "/usr/local/bin/python3 -c import time; time.sleep(40)"}], "residue_by_profile": [], "wait_sec": 1.0, "ok
+stubborn_forced_fails True {"cmd": ["/usr/local/bin/python3", "/tmp/vm-exit-r6ttni9s/app.py"], "ran_sec": 4.5, "alive_before_close": true, "exit_code": -9, "forced": true, "tree_seen": 1, "residue": [], "residue_by_profile": [], "wait_sec": 1.0, "ok": false}
+running 3 checks: PASS
+exit=0

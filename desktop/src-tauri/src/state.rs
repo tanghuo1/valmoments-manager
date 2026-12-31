@@ -40,6 +40,8 @@ pub struct MediaStats {
 
 pub use vm_library::workspace::{Recovery, Slot as ProjectSlot};
 
+pub type PlanEntry = (RenderPlan, Vec<vm_library::identity::Guard>, vm_core::ProjectV1, Option<u64>);
+
 pub struct AppState {
     pub db: Mutex<Connection>,
     pub index: RwLock<(u64, Arc<Vec<ClipSummary>>)>,
@@ -49,7 +51,8 @@ pub struct AppState {
     pub projects: Mutex<HashMap<String, ProjectSlot>>,
     /// 迁移预检快照（后端保存，提交只认这里的版本）
     pub imports: Mutex<HashMap<String, vm_library::legacy::ImportPreview>>,
-    pub plans: Mutex<HashMap<String, (RenderPlan, Vec<vm_library::identity::Guard>, vm_core::ProjectV1)>>,
+    /// 导出计划：计划、源身份、工程快照、计划时的工程 revision（单片快剪没有工程，为空）
+    pub plans: Mutex<HashMap<String, PlanEntry>>,
     pub queue: vm_jobs::Queue,
     pub tools: Option<MediaTools>,
     pub tools_error: Option<String>,

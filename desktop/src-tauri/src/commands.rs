@@ -150,10 +150,18 @@ pub fn rename_account(st: St, app: tauri::AppHandle, account_id: String, alias: 
 
 // ------------------------------------------------------------------ 检索
 
+/// 第七轮 A：结果 JSON 附三段耗时（接收、检索、序列化）与原样带回的 request_id，前端按 request_id 合并自己的 5 个时点。
 #[tauri::command]
-pub fn search_clips(st: St, query: search::Query, selected: Option<Vec<String>>) -> R<search::SearchResult> {
+pub fn search_clips(st: St, query: search::Query, selected: Option<Vec<String>>) -> R<Box<serde_json::value::RawValue>> {
+    search_clips_inner(&st, query, selected)
+}
+
+pub fn search_clips_inner(st: &AppState, query: search::Query, selected: Option<Vec<String>>) -> R<Box<serde_json::value::RawValue>> {
+    let entered = std::time::Instant::now();
     let (ver, idx) = st.index();
-    Ok(search::search(&idx, ver, &query, &selected.unwrap_or_default()))
+    let ready = std::time::Instant::now();
+    let (s, _) = search::search_json(&idx, ver, &query, &selected.unwrap_or_default(), entered, ready);
+    serde_json::value::RawValue::from_string(s).map_err(|e| AppError::new(codes::IO, format!("检索结果编码失败：{e}")))
 }
 
 #[tauri::command]
@@ -427,7 +435,7 @@ pub fn project_refs(st: &AppState) -> Vec<String> {
     };
     for dir in [st.paths.projects.clone(), st.paths.projects.join(".autosave"), st.paths.projects.join(".autosave").join("pending")] {
         if let Ok(rd) = std::fs::read_dir(&dir) {
-            files.extend(rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "vmproj")));
+            files.extend(rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "vmproj")));
         }
     }
     files.sort();
@@ -513,7 +521,7 @@ pub fn preview_import(st: St, req: ImportReq) -> R<legacy::ImportPreview> {
             }
             "manifest" => {
                 let p = req.path.ok_or_else(|| invalid("请选择清单文件"))?;
-                legacy::preview_manifest(&c, Path::new(&p)).map(|x| x.1).map_err(|e| invalid(e))
+                legacy::preview_manifest(&c, Path::new(&p)).map(|x| x.1).map_err(invalid)
             }
             _ => Err(invalid("未知导入类型")),
         }
@@ -662,7 +670,7 @@ fn view(st: &AppState, id: &str, slot: &ProjectSlot) -> ProjectView {
         total_sec: p.total_duration().map(|r| r.to_f64()).unwrap_or(0.0),
         upscaled: plan
             .as_ref()
-            .map_or(false, |v| v["warnings"].as_array().map_or(false, |w| w.iter().any(|x| x.as_str().unwrap_or("").contains("放大")))),
+            .is_some_and(|v| v["warnings"].as_array().is_some_and(|w| w.iter().any(|x| x.as_str().unwrap_or("").contains("放大")))),
         project: p.clone(),
         path: slot.path.as_ref().map(|x| x.to_string_lossy().to_string()),
         dirty: slot.dirty,
@@ -697,13 +705,13 @@ fn changed_media(st: &AppState, p: &ProjectV1) -> Vec<String> {
             match row {
                 None => false, // 库里没有（工程来自别处），按路径处理
                 Some((k, v, sup)) => {
-                    sup.is_some() || k != vm_library::paths::path_key(&m.path) || m.media_version.map_or(false, |mv| mv as i64 != v)
+                    sup.is_some() || k != vm_library::paths::path_key(&m.path) || m.media_version.is_some_and(|mv| mv as i64 != v)
                 }
             }
         })
         // 未重扫前就被换掉的文件：库记录还没变，但磁盘身份已与引用时不同
         .chain(p.media.iter().filter(|m| used.contains(&m.id)).filter(|m| {
-            m.ident.as_ref().map_or(false, |id| {
+            m.ident.as_ref().is_some_and(|id| {
                 matches!(
                     vm_library::identity::check(id, Path::new(&m.path)),
                     Err(vm_library::identity::Mismatch::Replaced(_) | vm_library::identity::Mismatch::Changing(_))
@@ -718,6 +726,11 @@ fn changed_media(st: &AppState, p: &ProjectV1) -> Vec<String> {
 
 #[tauri::command]
 pub fn new_project(st: St, req: NewProjectReq) -> R<ProjectView> {
+    new_project_inner(&st, req)
+}
+
+/// 选片 → 新工程（命令层可测入口）
+pub fn new_project_inner(st: &AppState, req: NewProjectReq) -> R<ProjectView> {
     if req.items.is_empty() {
         return Err(invalid("至少选择一段素材"));
     }
@@ -725,7 +738,7 @@ pub fn new_project(st: St, req: NewProjectReq) -> R<ProjectView> {
     let mut segs = Vec::new();
     for (i, it) in req.items.iter().enumerate() {
         let mid = format!("m{}", i + 1);
-        let m = media_ref_for(&st, &it.clip_id, &mid)?;
+        let m = media_ref_for(st, &it.clip_id, &mid)?;
         let inp = it.in_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.start_pts);
         let outp = it.out_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.end_pts());
         segs.push(Segment {
@@ -762,8 +775,8 @@ pub fn new_project(st: St, req: NewProjectReq) -> R<ProjectView> {
     project.validate().map_err(|e| invalid(e.to_string()))?;
     let mut slot = ProjectSlot::new(EditSession::new(project), None, true);
     // 新建未保存的工程也立即写自动保存，崩溃后可在启动时找回
-    slot.autosave_error = autosave(&st, &mut slot).err();
-    let v = view(&st, &id, &slot);
+    slot.autosave_error = autosave(st, &mut slot).err();
+    let v = view(st, &id, &slot);
     st.projects.lock().unwrap().insert(id, slot);
     Ok(v)
 }
@@ -777,6 +790,10 @@ pub fn get_project(st: St, id: String) -> R<ProjectView> {
 
 #[tauri::command]
 pub fn apply_edit(st: St, id: String, expected_revision: u64, edit: Edit) -> R<ProjectView> {
+    apply_edit_inner(&st, id, expected_revision, edit)
+}
+
+pub fn apply_edit_inner(st: &AppState, id: String, expected_revision: u64, edit: Edit) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
     writable(slot, &id)?;
@@ -784,12 +801,22 @@ pub fn apply_edit(st: St, id: String, expected_revision: u64, edit: Edit) -> R<P
         slot.session.apply(expected_revision, &edit).map_err(|e| AppError::new(e.code(), e.to_string()).entity(id.clone()))?;
     let _ = r;
     slot.dirty = true;
-    slot.autosave_error = autosave(&st, slot).err();
-    Ok(view(&st, &id, slot))
+    slot.autosave_error = autosave(st, slot).err();
+    Ok(view(st, &id, slot))
 }
 
 #[tauri::command]
 pub fn add_to_project(st: St, id: String, expected_revision: u64, items: Vec<NewItem>, index: Option<usize>) -> R<ProjectView> {
+    add_to_project_inner(&st, id, expected_revision, items, index)
+}
+
+pub fn add_to_project_inner(
+    st: &AppState,
+    id: String,
+    expected_revision: u64,
+    items: Vec<NewItem>,
+    index: Option<usize>,
+) -> R<ProjectView> {
     let mut edits = Vec::new();
     let (existing_media, n_segs) = {
         let g = st.projects.lock().unwrap();
@@ -804,7 +831,7 @@ pub fn add_to_project(st: St, id: String, expected_revision: u64, items: Vec<New
             Some(m) => m.clone(),
             None => {
                 let mid = format!("m{:x}", now_ms() + at as i64);
-                let m = media_ref_for(&st, &it.clip_id, &mid)?;
+                let m = media_ref_for(st, &it.clip_id, &mid)?;
                 edits.push(Edit::AddMedia { media: m.clone() });
                 m
             }
@@ -824,13 +851,17 @@ pub fn add_to_project(st: St, id: String, expected_revision: u64, items: Vec<New
         edits.push(Edit::Insert { index: at, segment: seg });
         at += 1;
     }
-    apply_edit(st, id, expected_revision, Edit::Batch { edits })
+    apply_edit_inner(st, id, expected_revision, Edit::Batch { edits })
 }
 
 /// 用素材库里的一段替换时间线上的一段：添加素材（如需要）与替换合成一次编辑，
 /// 校验一次修订号、一条撤销记录；任何一步失败工程保持原样，不留中间片段。
 #[tauri::command]
 pub fn replace_segment(st: St, id: String, expected_revision: u64, segment_id: String, item: NewItem) -> R<ProjectView> {
+    replace_segment_inner(&st, id, expected_revision, segment_id, item)
+}
+
+pub fn replace_segment_inner(st: &AppState, id: String, expected_revision: u64, segment_id: String, item: NewItem) -> R<ProjectView> {
     let existing = {
         let g = st.projects.lock().unwrap();
         let slot = g.get(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
@@ -849,13 +880,14 @@ pub fn replace_segment(st: St, id: String, expected_revision: u64, segment_id: S
         let c = st.db.lock().unwrap();
         c.query_row("SELECT media_version FROM clips WHERE id=?1", params![item.clip_id], |r| r.get::<_, i64>(0)).ok()
     };
-    let m = match existing.iter().find(|m| {
-        m.clip_id.as_deref() == Some(&item.clip_id) && cur_ver.map_or(true, |v| m.media_version.map_or(true, |mv| mv as i64 == v))
-    }) {
+    let m = match existing
+        .iter()
+        .find(|m| m.clip_id.as_deref() == Some(&item.clip_id) && cur_ver.is_none_or(|v| m.media_version.is_none_or(|mv| mv as i64 == v)))
+    {
         Some(m) => m.clone(),
         None => {
             let mid = format!("m{:x}", now_ms());
-            let m = media_ref_for(&st, &item.clip_id, &mid)?;
+            let m = media_ref_for(st, &item.clip_id, &mid)?;
             edits.push(Edit::AddMedia { media: m.clone() });
             m
         }
@@ -863,29 +895,37 @@ pub fn replace_segment(st: St, id: String, expected_revision: u64, segment_id: S
     let inp = item.in_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.start_pts);
     let outp = item.out_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.end_pts());
     edits.push(Edit::Replace { segment_id, media_id: m.id.clone(), in_pts: inp, out_pts: outp });
-    apply_edit(st, id, expected_revision, Edit::Batch { edits })
+    apply_edit_inner(st, id, expected_revision, Edit::Batch { edits })
 }
 
 #[tauri::command]
 pub fn undo_project(st: St, id: String, expected_revision: u64) -> R<ProjectView> {
+    undo_project_inner(&st, id, expected_revision)
+}
+
+pub fn undo_project_inner(st: &AppState, id: String, expected_revision: u64) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
     writable(slot, &id)?;
     slot.session.undo(expected_revision).map_err(|e| AppError::new(e.code(), e.to_string()))?;
     slot.dirty = true;
-    slot.autosave_error = autosave(&st, slot).err();
-    Ok(view(&st, &id, slot))
+    slot.autosave_error = autosave(st, slot).err();
+    Ok(view(st, &id, slot))
 }
 
 #[tauri::command]
 pub fn redo_project(st: St, id: String, expected_revision: u64) -> R<ProjectView> {
+    redo_project_inner(&st, id, expected_revision)
+}
+
+pub fn redo_project_inner(st: &AppState, id: String, expected_revision: u64) -> R<ProjectView> {
     let mut g = st.projects.lock().unwrap();
     let slot = g.get_mut(&id).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
     writable(slot, &id)?;
     slot.session.redo(expected_revision).map_err(|e| AppError::new(e.code(), e.to_string()))?;
     slot.dirty = true;
-    slot.autosave_error = autosave(&st, slot).err();
-    Ok(view(&st, &id, slot))
+    slot.autosave_error = autosave(st, slot).err();
+    Ok(view(st, &id, slot))
 }
 
 /// 写入许可：只读工程（归档失败）拒绝一切原位写入；返回 READ_ONLY 与原因
@@ -1086,7 +1126,7 @@ pub fn list_recoverable(st: St) -> R<Vec<Value>> {
     let Ok(rd) = std::fs::read_dir(st.paths.projects.join(".autosave")) else { return Ok(out) };
     for e in rd.flatten() {
         let p = e.path();
-        if p.extension().map_or(true, |x| x != "vmproj") {
+        if p.extension().is_none_or(|x| x != "vmproj") {
             continue;
         }
         let pr = match std::fs::read_to_string(&p)
@@ -1519,12 +1559,16 @@ pub struct DraftView {
 
 #[tauri::command]
 pub fn draft_template(st: St, req: DraftReq) -> R<DraftView> {
+    draft_template_inner(&st, req)
+}
+
+pub fn draft_template_inner(st: &AppState, req: DraftReq) -> R<DraftView> {
     let t = vm_core::template::builtin_templates().into_iter().find(|t| t.id == req.template_id).ok_or_else(|| invalid("模板不存在"))?;
     let (_, idx) = st.index();
     let mut cands = Vec::new();
     for (i, cid) in req.clip_ids.iter().enumerate() {
         let Some(sum) = idx.iter().find(|c| &c.id == cid) else { continue };
-        let m = match media_ref_for(&st, cid, &format!("m{}", i + 1)) {
+        let m = match media_ref_for(st, cid, &format!("m{}", i + 1)) {
             Ok(m) => m,
             Err(_) => continue, // 离线素材不参与
         };
@@ -1550,9 +1594,9 @@ pub fn draft_template(st: St, req: DraftReq) -> R<DraftView> {
     let d = vm_core::template::draft(&t, &cands, base.as_ref(), &id, out);
     let mut slot = ProjectSlot::new(EditSession::new(d.project.clone()), None, true);
     if !d.project.timeline.is_empty() {
-        slot.autosave_error = autosave(&st, &mut slot).err();
+        slot.autosave_error = autosave(st, &mut slot).err();
     }
-    let pv = view(&st, &id, &slot);
+    let pv = view(st, &id, &slot);
     if !d.project.timeline.is_empty() {
         st.projects.lock().unwrap().insert(id, slot);
     }
@@ -1590,15 +1634,22 @@ pub struct PlanView {
 
 #[tauri::command]
 pub fn plan_export(st: St, req: PlanReq) -> R<PlanView> {
+    plan_export_inner(&st, req)
+}
+
+/// 导出计划（命令层可测入口）：源文件核对 → 计划 → 记下工程 revision（进入任务记录，供导出链路追溯）
+pub fn plan_export_inner(st: &AppState, req: PlanReq) -> R<PlanView> {
+    let mut revision = None;
     let (project, name) = if let Some(pid) = &req.project_id {
         let g = st.projects.lock().unwrap();
         let slot = g.get(pid).ok_or_else(|| AppError::new(codes::NOT_FOUND, "工程未打开"))?;
         let p = slot.session.project().clone();
+        revision = Some(slot.session.revision());
         let n = p.name.clone().unwrap_or_else(|| "集锦".into());
         (p, n)
     } else {
         let cid = req.clip_id.clone().ok_or_else(|| invalid("缺少素材"))?;
-        let m = media_ref_for(&st, &cid, "m1")?;
+        let m = media_ref_for(st, &cid, "m1")?;
         let inp = req.in_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.start_pts);
         let outp = req.out_pts.as_deref().and_then(|s| s.parse().ok()).unwrap_or(m.end_pts());
         let canvas = match (req.aspect, req.width, req.height) {
@@ -1635,7 +1686,7 @@ pub fn plan_export(st: St, req: PlanReq) -> R<PlanView> {
         (p, format!("{stem}_{}x{}", canvas.width, canvas.height))
     };
     // 源文件核对（只看时间线实际用到的素材）：离线、同路径已换成另一个文件、或内容已更新 → 拒绝导出
-    let changed = changed_media(&st, &project);
+    let changed = changed_media(st, &project);
     let used = used_media(&project);
     for m in project.media.iter().filter(|m| used.contains(&m.id)) {
         if !Path::new(&m.path).is_file() {
@@ -1651,12 +1702,12 @@ pub fn plan_export(st: St, req: PlanReq) -> R<PlanView> {
             .entity(m.id.clone()));
         }
     }
-    let guards = export_guards(&st, &project)?;
+    let guards = export_guards(st, &project)?;
     if let Err((mid, e)) = vm_library::identity::check_all(&guards) {
         return Err(guard_error(&project, &mid, &e));
     }
     let plan = RenderPlan::compile(&project).map_err(|e| invalid(e.to_string()))?;
-    let enc = encoder_choice(&st);
+    let enc = encoder_choice(st);
     let out_dir = {
         let c = st.db.lock().unwrap();
         db::get_pref(&c, "export_dir")
@@ -1675,7 +1726,7 @@ pub fn plan_export(st: St, req: PlanReq) -> R<PlanView> {
         out_dir,
         default_name: name,
     };
-    st.plans.lock().unwrap().insert(plan_id, (plan, guards, project));
+    st.plans.lock().unwrap().insert(plan_id, (plan, guards, project, revision));
     Ok(v)
 }
 
@@ -1704,7 +1755,12 @@ pub struct QueueReq {
 
 #[tauri::command]
 pub fn queue_export(st: St, req: QueueReq) -> R<String> {
-    let (plan, guards, project) = st
+    queue_export_inner(&st, req)
+}
+
+/// 入队（命令层可测入口）：持久化的请求带 trace（工程 ID、revision、计划 ID），任务结果再补 job_id、源身份、编码参数、耗时与成片校验
+pub fn queue_export_inner(st: &AppState, req: QueueReq) -> R<String> {
+    let (plan, guards, project, revision) = st
         .plans
         .lock()
         .unwrap()
@@ -1717,7 +1773,7 @@ pub fn queue_export(st: St, req: QueueReq) -> R<String> {
     }
     let enc = match &req.encoder {
         Some(n) => vm_media::encoders::ALL.into_iter().find(|e| e.ffmpeg_name() == n),
-        None => encoder_choice(&st),
+        None => encoder_choice(st),
     }
     .ok_or_else(|| AppError::new(codes::NO_ENCODER, "没有可用的编码器（显卡和系统编码器都不可用）"))?;
     {
@@ -1727,7 +1783,8 @@ pub fn queue_export(st: St, req: QueueReq) -> R<String> {
     st.queue.enqueue(
         "export",
         {
-            let r = json!({"schema": vm_library::identity::EXPORT_REQUEST_SCHEMA, "plan": plan, "guards": guards, "out_dir": req.out_dir, "name": req.name, "encoder": enc});
+            let r = json!({"schema": vm_library::identity::EXPORT_REQUEST_SCHEMA, "plan": plan, "guards": guards, "out_dir": req.out_dir, "name": req.name, "encoder": enc,
+                "trace": {"project_id": project.id, "revision": revision, "plan_id": req.plan_id, "request_id": req.request_id}});
             // 入队前用与重试、后台开始读相同的规则自检：来源必须与计划一一对应
             vm_library::identity::validate_export_request(&r).map_err(|e| AppError::new(codes::INVALID, e.message()))?;
             r
@@ -1743,11 +1800,19 @@ pub fn list_jobs(st: St) -> Vec<vm_jobs::JobSnapshot> {
 
 #[tauri::command]
 pub fn cancel_job(st: St, id: String) -> R<vm_jobs::JobSnapshot> {
+    cancel_job_inner(&st, id)
+}
+
+pub fn cancel_job_inner(st: &AppState, id: String) -> R<vm_jobs::JobSnapshot> {
     st.queue.cancel(&id)
 }
 
 #[tauri::command]
 pub fn retry_job(st: St, id: String) -> R<String> {
+    retry_job_inner(&st, id)
+}
+
+pub fn retry_job_inner(st: &AppState, id: String) -> R<String> {
     // 导出任务：持久化的请求必须能证明素材来源（格式版本、guards 与计划一一对应），否则不重试，
     // 提示重新选择素材并重新生成计划。不重新采集当前文件的身份来冒充原素材。
     if let Some(j) = st.queue.get(&id) {
@@ -1844,6 +1909,18 @@ pub fn save_bench(st: St, report: Value) -> R<String> {
     Ok(p.to_string_lossy().to_string())
 }
 
+/// 第七轮 D：最小化挂起的逐步记录（系统调用、异步结果、计数）与前端还原检查记录。只在调用时读取，不进启动路径。
+#[tauri::command]
+pub fn memtrim_status() -> Value {
+    crate::memtrim::status()
+}
+
+/// 第七轮 D：前端在窗口还原后上报一次检查（滚动、选区、声音、进度、草稿、队列、恢复到可交互的耗时）
+#[tauri::command]
+pub fn report_resume(record: Value) {
+    crate::memtrim::report_resume(record)
+}
+
 #[tauri::command]
 pub fn exit_app(app: tauri::AppHandle) {
     app.exit(0);
@@ -1852,6 +1929,14 @@ pub fn exit_app(app: tauri::AppHandle) {
 // ------------------------------------------------------------------ 命令层实测（第六轮 V1～V3）
 // 不起窗口：直接构造应用状态，调用桌面命令实际执行的同一函数（save_project_inner、open_autosave_inner、
 // reconnect_media_inner）。真实临时目录、真实 SQLite；探测用固定结果代替 ffprobe（核对的是登记与确认）。
+// 第七轮批次 3：应用级导出链路（C）与工作台贯通矩阵（B）。模块名以 tests 开头，CI 的 `commands::tests` 过滤器会一并运行并逐条计数。
+#[cfg(test)]
+#[path = "commands_tests_b.rs"]
+mod tests_b;
+#[cfg(test)]
+#[path = "commands_tests_c.rs"]
+mod tests_c;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1859,7 +1944,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicU64};
     use std::sync::{Mutex, RwLock};
 
-    fn state(dir: &Path) -> AppState {
+    pub(super) fn state(dir: &Path) -> AppState {
         let conn = vm_library::db::open(&dir.join("library.db")).unwrap();
         AppState {
             db: Mutex::new(conn),
@@ -1890,14 +1975,14 @@ mod tests {
         }
     }
 
-    fn tmp(tag: &str) -> PathBuf {
+    pub(super) fn tmp(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("vmcmd-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
-    const SAMPLE: &str = include_str!("../../tests/fixtures/valmoments/three-clips.vmproj.json");
+    pub(super) const SAMPLE: &str = include_str!("../../tests/fixtures/valmoments/three-clips.vmproj.json");
 
     #[test]
     fn cmd_v1_restored_draft_does_not_overwrite_other_project() {
@@ -2173,7 +2258,7 @@ mod tests {
     }
 
     // ================= 第七轮 W1–W5 桌面命令层（调用 *_inner 命令实现、真实临时文件与 SQLite，不起窗口）
-    fn cmd_edit_autosave(st: &AppState, id: &str, e: Edit) {
+    pub(super) fn cmd_edit_autosave(st: &AppState, id: &str, e: Edit) {
         let mut g = st.projects.lock().unwrap();
         let slot = g.get_mut(id).unwrap();
         let r = slot.session.revision();
@@ -2182,13 +2267,13 @@ mod tests {
         autosave(st, slot).unwrap();
     }
 
-    fn cmd_view(st: &AppState, id: &str) -> ProjectView {
+    pub(super) fn cmd_view(st: &AppState, id: &str) -> ProjectView {
         let g = st.projects.lock().unwrap();
         view(st, id, g.get(id).unwrap())
     }
 
     /// 会话一：保存 A，编辑成 C（自动保存），崩溃。返回 (A, C, 工程路径)
-    fn cmd_crash_with_c(d: &Path) -> (ProjectV1, ProjectV1, PathBuf) {
+    pub(super) fn cmd_crash_with_c(d: &Path) -> (ProjectV1, ProjectV1, PathBuf) {
         let a = ProjectV1::from_json(SAMPLE).unwrap();
         let path = d.join("工程 A.vmproj");
         let st = state(d);
@@ -2436,7 +2521,7 @@ mod tests {
     }
 
     /// 用随包（或 PATH 上的）ffmpeg 生成纯色亮度为 `y` 的可解码 H.264（rawvideo 管道输入，不依赖 lavfi）
-    fn gen_marked_video(tools: &vm_media::MediaTools, out: &Path, y: u8) {
+    pub(super) fn gen_marked_video(tools: &vm_media::MediaTools, out: &Path, y: u8) {
         use std::io::Write;
         let (w, h, n) = (320usize, 240usize, 60usize);
         let mut child = std::process::Command::new(&tools.ffmpeg)
@@ -2454,7 +2539,7 @@ mod tests {
                 "-r",
                 "60",
                 "-i",
-                "-",
+                "pipe:0",
             ])
             .args(["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "1"])
             .arg(out)
@@ -2472,11 +2557,11 @@ mod tests {
     }
 
     /// 解码成片第 `idx` 帧并缩成 1×1 灰度，返回亮度
-    fn luma_at(tools: &vm_media::MediaTools, f: &Path, idx: u32) -> u8 {
+    pub(super) fn luma_at(tools: &vm_media::MediaTools, f: &Path, idx: u32) -> u8 {
         let o = std::process::Command::new(&tools.ffmpeg)
             .args(["-hide_banner", "-loglevel", "error", "-i"])
             .arg(f)
-            .args(["-vf", &format!("select=eq(n\\,{idx}),scale=1:1,format=gray"), "-frames:v", "1", "-f", "rawvideo", "-"])
+            .args(["-vf", &format!("select=eq(n\\,{idx}),scale=1:1,format=gray"), "-frames:v", "1", "-f", "rawvideo", "pipe:1"])
             .output()
             .unwrap();
         assert!(o.status.success() && !o.stdout.is_empty(), "{}", String::from_utf8_lossy(&o.stderr));

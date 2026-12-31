@@ -211,14 +211,14 @@ pub fn draft(t: &TemplateV1, candidates: &[Candidate], base: Option<&ProjectV1>,
         }
         let mut pool: Vec<&Candidate> = candidates
             .iter()
-            .filter(|c| slot.required_kills.map_or(true, |k| c.kills == k))
+            .filter(|c| slot.required_kills.is_none_or(|k| c.kills == k))
             .filter(|c| t.allow_duplicate || !used_media.contains(&c.media.id))
             .collect();
         let had_kind = !pool.is_empty();
         pool.retain(|c| c.anchor_sec.is_some());
         pool.sort_by(|a, b| {
-            let da = a.match_key.as_ref().map_or(false, |k| used_match.contains(k));
-            let db = b.match_key.as_ref().map_or(false, |k| used_match.contains(k));
+            let da = a.match_key.as_ref().is_some_and(|k| used_match.contains(k));
+            let db = b.match_key.as_ref().is_some_and(|k| used_match.contains(k));
             let key = |c: &Candidate, dup: bool| {
                 (
                     t.prefer_distinct_match && dup,

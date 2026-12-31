@@ -212,7 +212,7 @@ impl DraftStore {
         let Ok(rd) = std::fs::read_dir(self.pending_dir()) else { return out };
         for e in rd.flatten() {
             let p = e.path();
-            if p.extension().map_or(true, |x| x != "vmproj") {
+            if p.extension().is_none_or(|x| x != "vmproj") {
                 continue;
             }
             let key = p.file_stem().unwrap().to_string_lossy().to_string();

@@ -1,0 +1,553 @@
+[
+  {
+    "step": "A_saved",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": true
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": true,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "集锦"
+    },
+    "errors": []
+  },
+  {
+    "step": "restart_open_newer_draft",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "恢复草稿",
+          "保留原版",
+          "稍后处理"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "恢复草稿",
+          "保留原版",
+          "稍后处理"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "集锦"
+    },
+    "errors": []
+  },
+  {
+    "step": "direct_restore",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "集锦 *"
+    },
+    "errors": []
+  },
+  {
+    "step": "saved_after_restore",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "集锦"
+    },
+    "errors": []
+  },
+  {
+    "step": "open_changed_same_id",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "保留当前版",
+          "查看草稿",
+          "另存副本"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "保留当前版",
+          "查看草稿",
+          "另存副本"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "外部程序改过（同 ID）"
+    },
+    "errors": []
+  },
+  {
+    "step": "later_keeps_pending",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "外部程序改过（同 ID）"
+    },
+    "errors": []
+  },
+  {
+    "step": "reopen_pending_after_restart",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "保留当前版",
+          "查看草稿",
+          "另存副本"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "保留当前版",
+          "查看草稿",
+          "另存副本"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "外部程序改过（同 ID）"
+    },
+    "errors": []
+  },
+  {
+    "step": "view_draft_save_blocked",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "另存为新工程"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": false,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": false,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "另存为新工程"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "集锦 *"
+    },
+    "errors": []
+  },
+  {
+    "step": "save_as_copy",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "副本"
+    },
+    "errors": []
+  },
+  {
+    "step": "reopen_copy",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "副本"
+    },
+    "errors": []
+  },
+  {
+    "step": "different_id_at_path",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 2,
+      "title": "另一个工程 B"
+    },
+    "errors": []
+  },
+  {
+    "step": "read_only_archive_failed",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "重试归档",
+          "另存为新工程"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": false,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": false,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "重试归档",
+          "另存为新工程"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "集锦"
+    },
+    "errors": []
+  },
+  {
+    "step": "retry_archive_ok",
+    "ok": true,
+    "expect": {
+      "banners": [
+        [
+          "恢复草稿",
+          "保留原版",
+          "稍后处理"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "export": false,
+      "redo": false,
+      "save": true,
+      "save_as": true,
+      "undo": false
+    },
+    "got": {
+      "save": true,
+      "save_as": true,
+      "undo": false,
+      "redo": false,
+      "export": false,
+      "banners": [
+        [
+          "恢复草稿",
+          "保留原版",
+          "稍后处理"
+        ],
+        [
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…",
+          "确认来源",
+          "重新选择…"
+        ]
+      ],
+      "segs": 3,
+      "title": "集锦"
+    },
+    "errors": []
+  }
+]

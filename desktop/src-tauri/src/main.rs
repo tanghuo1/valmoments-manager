@@ -3,6 +3,7 @@
 
 mod background;
 mod commands;
+mod jobstore;
 mod media_proto;
 mod memtrim;
 mod state;
@@ -75,48 +76,19 @@ fn main() {
                 Ok(t) => (Some(t), None),
                 Err(e) => (None, Some(e.to_string())),
             };
-            let encoders = std::fs::read_to_string(paths.cache.join("encoders.json")).ok().and_then(|s| serde_json::from_str::<vm_media::EncoderReport>(&s).ok());
+            let encoders = std::fs::read_to_string(paths.cache.join("encoders.json"))
+                .ok()
+                .and_then(|s| serde_json::from_str::<vm_media::EncoderReport>(&s).ok());
             let handle = app.handle().clone();
             let h2 = handle.clone();
-            let conn_persist = rusqlite::Connection::open(paths.data.join("library.sqlite")).ok().map(Mutex::new);
             let queue = vm_jobs::Queue::new(
-                Some(Box::new(move |s: &vm_jobs::JobSnapshot| {
-                    if let Some(c) = &conn_persist {
-                        let c = c.lock().unwrap();
-                        let _ = c.execute(
-                            "INSERT INTO jobs(id, kind, state, request_key, request_json, result_json, error_json, progress, created_ms, updated_ms) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
-                             ON CONFLICT(id) DO UPDATE SET state=excluded.state, result_json=excluded.result_json, error_json=excluded.error_json, progress=excluded.progress, updated_ms=excluded.updated_ms",
-                            rusqlite::params![s.id, s.kind, serde_json::to_string(&s.state).unwrap().trim_matches('"'), s.request_key.as_ref().map(|k| format!("{k}#{}", s.id)),
-                                serde_json::to_string(&s.request).unwrap(), s.result.as_ref().map(|v| v.to_string()), s.error.as_ref().map(|e| serde_json::to_string(e).unwrap()), s.progress, s.created_ms, s.updated_ms],
-                        );
-                    }
-                })),
+                Some(jobstore::persist(&paths.data.join("library.sqlite"))),
                 Some(Box::new(move |e: &vm_jobs::JobEvent| {
                     let _ = h2.emit("job", e);
                 })),
             );
             // 恢复上次未完成的导出记录（标为中断，可重试）
-            let restored: Vec<vm_jobs::JobSnapshot> = {
-                let mut s = conn.prepare("SELECT id, kind, state, request_json, created_ms, updated_ms FROM jobs WHERE kind='export' ORDER BY created_ms DESC LIMIT 30")?;
-                let v = s.query_map([], |r| {
-                    Ok(vm_jobs::JobSnapshot {
-                        id: r.get(0)?,
-                        kind: r.get(1)?,
-                        lane: vm_jobs::Lane::Export,
-                        state: serde_json::from_value(json!(r.get::<_, String>(2)?)).unwrap_or(vm_jobs::State::Interrupted),
-                        progress: 0.0,
-                        request: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default(),
-                        request_key: None,
-                        result: None,
-                        error: None,
-                        retry_of: None,
-                        seq: 0,
-                        created_ms: r.get(4)?,
-                        updated_ms: r.get(5)?,
-                    })
-                })?.flatten().collect();
-                v
-            };
+            let restored: Vec<vm_jobs::JobSnapshot> = jobstore::load_exports(&conn)?;
             let st = Arc::new(AppState {
                 db: Mutex::new(conn),
                 index: RwLock::new((0, Arc::new(Vec::new()))),
@@ -159,7 +131,8 @@ fn main() {
             let h3 = handle.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(800));
-                let has_sources = { st2.db.lock().unwrap().query_row("SELECT count(*) FROM sources", [], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0 };
+                let has_sources =
+                    { st2.db.lock().unwrap().query_row("SELECT count(*) FROM sources", [], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0 };
                 if has_sources {
                     let _ = st2.queue.enqueue("scan", json!({"source_id": null}), Some("scan:startup".into()));
                 }
@@ -240,6 +213,8 @@ fn main() {
             commands::make_proxy,
             commands::bench_config,
             commands::save_bench,
+            commands::memtrim_status,
+            commands::report_resume,
             commands::exit_app,
         ])
         .build(tauri::generate_context!())

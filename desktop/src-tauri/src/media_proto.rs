@@ -161,7 +161,7 @@ pub fn handle_thumb(state: &Arc<AppState>, req: &Request<Vec<u8>>) -> Response<V
             let bytes = std::fs::metadata(&out).map(|m| m.len() as i64).unwrap_or(0);
             let c = state.db.lock().unwrap();
             let _ = vm_library::clips::touch_cache(&c, &key, "thumb", &out.to_string_lossy(), bytes, Some(&info.id));
-            let _ = vm_library::clips::evict(&c, "thumb", 512 * 1024 * 1024, &[key.clone()]);
+            let _ = vm_library::clips::evict(&c, "thumb", 512 * 1024 * 1024, std::slice::from_ref(&key));
             out
         }
     };

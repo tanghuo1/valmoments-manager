@@ -1,0 +1,175 @@
+{
+  "protocol": "vm-bench-protocol/2",
+  "tool": "e2e/search-bench.cjs",
+  "backend_build": "release",
+  "viewport": "1366x800",
+  "sizes": {
+    "1k": {
+      "n": 1000,
+      "runs": 50,
+      "complete": 50,
+      "transitions_excluded": 50,
+      "page_errors": [],
+      "stat": {
+        "input_to_visible_ms": {
+          "p50": 25.9,
+          "p95": 31.5,
+          "n": 50
+        },
+        "submit_to_send_ms": {
+          "p50": 0,
+          "p95": 0.1,
+          "n": 50
+        },
+        "round_trip_ms": {
+          "p50": 1.2,
+          "p95": 1.7,
+          "n": 50
+        },
+        "recv_to_list_ms": {
+          "p50": 3.3,
+          "p95": 11.2,
+          "n": 50
+        },
+        "list_to_visible_ms": {
+          "p50": 20.4,
+          "p95": 27.1,
+          "n": 50
+        },
+        "backend_recv_ms": {
+          "p50": 0,
+          "p95": 0,
+          "n": 50
+        },
+        "backend_search_ms": {
+          "p50": 0.464,
+          "p95": 0.61,
+          "n": 50
+        },
+        "backend_serialize_ms": {
+          "p50": 0.064,
+          "p95": 0.083,
+          "n": 50
+        },
+        "backend_ms": {
+          "p50": 0.491,
+          "p95": 0.684,
+          "n": 50
+        },
+        "ipc_ms": {
+          "p50": 0.822,
+          "p95": 1.585,
+          "n": 50
+        }
+      },
+      "backend_summary": {
+        "backend": {
+          "max": 0.722,
+          "p50": 0.491,
+          "p95": 0.684
+        },
+        "count": 50,
+        "recv": {
+          "max": 0,
+          "p50": 0,
+          "p95": 0
+        },
+        "search": {
+          "max": 0.643,
+          "p50": 0.464,
+          "p95": 0.61
+        },
+        "serialize": {
+          "max": 0.114,
+          "p50": 0.064,
+          "p95": 0.083
+        },
+        "unit": "ms"
+      }
+    },
+    "10k": {
+      "n": 10000,
+      "runs": 50,
+      "complete": 50,
+      "transitions_excluded": 50,
+      "page_errors": [],
+      "stat": {
+        "input_to_visible_ms": {
+          "p50": 27.3,
+          "p95": 39.7,
+          "n": 50
+        },
+        "submit_to_send_ms": {
+          "p50": 0,
+          "p95": 0.1,
+          "n": 50
+        },
+        "round_trip_ms": {
+          "p50": 4.4,
+          "p95": 6.7,
+          "n": 50
+        },
+        "recv_to_list_ms": {
+          "p50": 2.9,
+          "p95": 5.7,
+          "n": 50
+        },
+        "list_to_visible_ms": {
+          "p50": 21.2,
+          "p95": 31.3,
+          "n": 50
+        },
+        "backend_recv_ms": {
+          "p50": 0,
+          "p95": 0,
+          "n": 50
+        },
+        "backend_search_ms": {
+          "p50": 4.604,
+          "p95": 5.646,
+          "n": 50
+        },
+        "backend_serialize_ms": {
+          "p50": 0.062,
+          "p95": 0.093,
+          "n": 50
+        },
+        "backend_ms": {
+          "p50": 4.665,
+          "p95": 5.712,
+          "n": 50
+        },
+        "ipc_ms": {
+          "p50": 0.186,
+          "p95": 2.058,
+          "n": 50
+        }
+      },
+      "backend_summary": {
+        "backend": {
+          "max": 5.748,
+          "p50": 4.665,
+          "p95": 5.712
+        },
+        "count": 50,
+        "recv": {
+          "max": 0,
+          "p50": 0,
+          "p95": 0
+        },
+        "search": {
+          "max": 5.673,
+          "p50": 4.604,
+          "p95": 5.646
+        },
+        "serialize": {
+          "max": 0.126,
+          "p50": 0.062,
+          "p95": 0.093
+        },
+        "unit": "ms"
+      }
+    }
+  },
+  "ok": true
+}

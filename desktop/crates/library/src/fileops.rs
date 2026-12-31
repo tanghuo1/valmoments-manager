@@ -320,13 +320,13 @@ mod tests {
         // 复制两次同名：原目标不变，第二份自动编号
         let dest = d.join("备份");
         for _ in 0..2 {
-            let p = plan(&c, &[a.clone()], Action::Copy, Some(&dest), &[]).unwrap();
+            let p = plan(&c, std::slice::from_ref(&a), Action::Copy, Some(&dest), &[]).unwrap();
             let r = apply(&c, &p, &[], &recycle);
             assert!(r[0].ok, "{}", r[0].message);
         }
         assert!(dest.join("同名.mp4").exists() && dest.join("同名 (2).mp4").exists());
         // 确认后换文件 → 拒绝该项；工程引用 → 阻止；回收站不可用 → 失败而不是永久删除
-        let p = plan(&c, &[a.clone(), b.clone(), cc.clone()], Action::Recycle, None, &[cc.clone()]).unwrap();
+        let p = plan(&c, &[a.clone(), b.clone(), cc.clone()], Action::Recycle, None, std::slice::from_ref(&cc)).unwrap();
         std::fs::write(root.join("b.mp4"), vec![1u8; 99]).unwrap();
         let unavailable = |_: &Path| -> Result<(), String> { Err("回收站不可用，文件未删除".into()) };
         let r = apply(&c, &p, &[], &unavailable);
@@ -374,7 +374,7 @@ mod tests {
         // y 的修改时间变化
         std::fs::File::options().write(true).open(root.join("y.mp4")).unwrap().set_modified(std::time::SystemTime::now()).unwrap();
         // z 在确认后才被一个已保存工程引用
-        let r = apply(&c, &p, &[z.clone()], &recycle);
+        let r = apply(&c, &p, std::slice::from_ref(&z), &recycle);
         assert!(!r[0].ok && r[0].message.contains("内容"), "{}", r[0].message);
         assert!(!r[1].ok && r[1].message.contains("修改时间"), "{}", r[1].message);
         assert!(!r[2].ok && r[2].message.contains("工程"), "{}", r[2].message);
@@ -384,7 +384,7 @@ mod tests {
         assert!(!d.join("目标").join("x.mp4").exists());
         // 离线素材不进入可执行计划
         c.execute("UPDATE clips SET status='offline' WHERE id=?1", params![y]).unwrap();
-        let p = plan(&c, &[y.clone()], Action::Recycle, None, &[]).unwrap();
+        let p = plan(&c, std::slice::from_ref(&y), Action::Recycle, None, &[]).unwrap();
         assert!(p.items[0].blocked.is_some());
         let _ = std::fs::remove_dir_all(&d);
     }

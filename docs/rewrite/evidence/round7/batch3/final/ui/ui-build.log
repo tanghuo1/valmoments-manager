@@ -1,0 +1,17 @@
+# 2026-12-31T14:17:21Z ./node_modules/.bin/vite build
+vite v6.4.6 building for production...
+transforming...
+✓ 148 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.40 kB │ gzip:  0.27 kB
+dist/assets/Settings-BS7l_FbE.css     0.41 kB │ gzip:  0.23 kB
+dist/assets/Templates--E6jBila.css    0.89 kB │ gzip:  0.40 kB
+dist/assets/Workbench-B4qEehO-.css    1.72 kB │ gzip:  0.69 kB
+dist/assets/index-Df6eyG7H.css       10.54 kB │ gzip:  2.80 kB
+dist/assets/Templates-BWUlJeRe.js     4.83 kB │ gzip:  2.59 kB
+dist/assets/Settings--0QJYVBg.js      9.15 kB │ gzip:  3.96 kB
+dist/assets/Workbench-Cmbtb0DF.js    26.40 kB │ gzip: 10.06 kB
+dist/assets/index-D9-d1x04.js       140.93 kB │ gzip: 51.98 kB
+✓ built in 2.03s
+exit=0

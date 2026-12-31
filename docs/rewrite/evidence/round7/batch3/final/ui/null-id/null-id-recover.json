@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "name": "reject",
+      "opens": [],
+      "plans": 0,
+      "reconnects": 0,
+      "inDisabled": true,
+      "exportDisabled": true,
+      "retryButtons": 2,
+      "toast": "",
+      "ok": true
+    },
+    {
+      "name": "retry_prompt",
+      "opens": [],
+      "plans": 0,
+      "reconnects": 1,
+      "inDisabled": true,
+      "exportDisabled": true,
+      "retryButtons": 2,
+      "toast": "素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择",
+      "ok": true
+    },
+    {
+      "name": "filled",
+      "opens": [
+        "clipB"
+      ],
+      "plans": 0,
+      "reconnects": 2,
+      "inDisabled": false,
+      "exportDisabled": false,
+      "retryButtons": 0,
+      "toast": "素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择\n已重新连接",
+      "planReq": {
+        "project_id": "p1"
+      },
+      "ok": true
+    },
+    {
+      "name": "page_errors",
+      "ok": true,
+      "errors": []
+    }
+  ]
+}

@@ -51,7 +51,7 @@ pub fn fxhash(s: &str) -> u64 {
 }
 
 pub fn is_video(p: &Path) -> bool {
-    p.extension().and_then(|e| e.to_str()).map_or(false, |e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| VIDEO_EXT.contains(&e.to_lowercase().as_str()))
 }
 
 fn mtime_ms(m: &std::fs::Metadata) -> i64 {

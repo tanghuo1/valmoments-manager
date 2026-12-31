@@ -1,0 +1,7 @@
+# 2026-12-31T14:20:27Z env VM_ALLOW_PATH_FFMPEG=1 python3 scripts/test_export_ab.py
+PASS cpu_5_pairs_decidable 5 对交替，new/old 耗时比中位数 0.993（门槛 1.05）
+PASS non_equivalent_output_fails 完整等价的对数 0/5（至少 5 对、全部成功且输出等价才能判定）
+PASS fewer_than_5_pairs_fails 完整等价的对数 3/3（至少 5 对、全部成功且输出等价才能判定）
+PASS gpu_columns_blocked_without_hardware {'nvenc': 'BLOCKED', 'qsv': 'BLOCKED', 'amf': 'BLOCKED'}
+running 4 checks: PASS
+exit=0

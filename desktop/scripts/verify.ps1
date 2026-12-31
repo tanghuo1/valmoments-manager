@@ -65,12 +65,15 @@ $ExeSuffix = if ($OnWindows) { '.exe' } else { '' }
 $FfDir = Join-Path $Desktop 'ffmpeg-bin'
 $Target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Desktop 'target' }
 
+. (Join-Path $PSScriptRoot 'case-merge.ps1')
 function Add-Case([string]$id, [string]$status, [string]$expected, [string]$actual, [string]$evidence = '', [string]$reason = '', [string]$kind = 'automated', $metrics = $null) {
   $c0 = [ordered]@{ id = $id; status = $status; expected = $expected; actual = $actual; evidence = $evidence; reason = $reason; kind = $kind }
   if ($null -ne $metrics) { $c0['metrics'] = $metrics }
-  [void]$Cases.Add($c0)
-  $c = @{ PASS = 'Green'; FAIL = 'Red'; BLOCKED = 'Yellow'; NOT_RUN = 'DarkYellow' }[$status]
-  Write-Host ("[{0}] {1}: {2}" -f $status, $id, $actual) -ForegroundColor $c
+  # 同一 ID 再次出现（如全量里 ignored、--ignored 单跑又出结果）时合并为一条：FAIL > BLOCKED > PASS > NOT_RUN（见 case-merge.ps1）
+  $m = Add-MergedCase $Cases $c0
+  $c = @{ PASS = 'Green'; FAIL = 'Red'; BLOCKED = 'Yellow'; NOT_RUN = 'DarkYellow' }[$m.status]
+  $tag = if (-not [object]::ReferenceEquals($m, $c0)) { "（与先前结果合并为 $($m.status)）" } else { '' }
+  Write-Host ("[{0}] {1}: {2}{3}" -f $status, $id, $actual, $tag) -ForegroundColor $c
 }
 function Expect([string[]]$ids) { foreach ($i in $ids) { if (-not $Expected.Contains($i)) { [void]$Expected.Add($i) } } }
 function Has-Tool([string]$t) {
@@ -196,8 +199,16 @@ function Suite-Core {
         'TEST.valmoments-studio.commands::tests::cmd_w4_commit_failure_keeps_session_connection_and_retry',
         'TEST.valmoments-studio.commands::tests::cmd_w5_mismatch_and_stale_share_one_token_flow',
         'TEST.valmoments-studio.commands::tests::cmd_w5_two_decodable_videos_probe_reconnect_undo_save_export',
-        'TEST.valmoments-studio.commands::tests::cmd_w5_confirm_token_expires_after_10_minutes')
+        'TEST.valmoments-studio.commands::tests::cmd_w5_confirm_token_expires_after_10_minutes',
+        # 第七轮批次 3：C 应用级导出链路（选片→队列→工作线程→校验→发布→历史→重启/重开、画幅矩阵、异常）与 B 工作台贯通矩阵、击杀速剪补选
+        'TEST.valmoments-studio.commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen',
+        'TEST.valmoments-studio.commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar',
+        'TEST.valmoments-studio.commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry',
+        'TEST.valmoments-studio.commands::tests_b::cmd_b_workbench_flow_matrix',
+        'TEST.valmoments-studio.commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen')
       Expect $cmdTests
+      # 第七轮 A：查询 request_id 与后端三段耗时（在上面的 Rust 全量测试里运行）
+      Expect @('TEST.vm-library.search::tests::a_search_json_echoes_request_id_and_three_timings', 'TEST.vmtest.searchtrace::tests::a_trace_per_request_ids_segments_and_percentiles')
       # 第七轮 W3：审核包的 Windows 真实文件锁回滚用例（cfg(windows)，在上面的 Rust 全量测试里运行）
       Expect @('TEST.vm-library.workspace::tests::review6_rollback_locked_target_reports_truth')
       # 第七轮 W6：合法场景清单 / 双端共用向量 / 应用侧协议声明（在上面的 Rust 全量测试里运行）
@@ -206,6 +217,17 @@ function Suite-Core {
       $r2 = Run-Step 'core.cmd_test' 'cargo' @('test', '-p', 'valmoments-studio', '--bin', 'valmoments-studio', '--', 'commands::tests', '--test-threads=1') $Desktop @{ VM_FFMPEG_DIR = $FfDir }
       $n += Parse-CargoTests $r2.log
       if ($r2.code -ne 0) { $code = $r2.code }
+      # 第七轮 D：最小化挂起的逐步记录（状态机与记录；Windows 另跑真实 TrySuspend 回调对象的 HRESULT/结果回传）
+      $mtTests = @('TEST.valmoments-studio.memtrim::tests::d_every_call_and_async_result_recorded',
+        'TEST.valmoments-studio.memtrim::tests::d_failures_recorded_and_show_retried_on_next_event',
+        'TEST.valmoments-studio.memtrim::tests::d_suspend_rejected_and_sync_failure_recorded',
+        'TEST.valmoments-studio.memtrim::tests::d_rollback_switch_and_rapid_toggle',
+        'TEST.valmoments-studio.memtrim::tests::d_log_file_and_ring_cap')
+      if ($OnWindows) { $mtTests += 'TEST.valmoments-studio.memtrim::tests::d_win_trysuspend_handler_reports_hresult_and_result' }
+      Expect $mtTests
+      $r5 = Run-Step 'core.memtrim_test' 'cargo' @('test', '-p', 'valmoments-studio', '--bin', 'valmoments-studio', '--', 'memtrim::tests', '--test-threads=1') $Desktop
+      $n += Parse-CargoTests $r5.log
+      if ($r5.code -ne 0) { $code = $r5.code }
       # 第七轮 W3：审核包跨卷用例（默认 ignored）。CI 的 RUNNER_TEMP 与系统临时目录在不同盘时才能运行；同盘则如实记 BLOCKED
       $xv = 'TEST.vm-library.workspace::tests::review6_cross_volume_db_rollback'
       $sysTmp = [IO.Path]::GetTempPath()
@@ -338,7 +360,8 @@ $E2ERequired = @('R1.wide_duration_and_controls', 'R1.export_range_8_to_18', 'R1
   'R7.autosave_error_visible', 'R7.recovery_choices',
   'S1.offline_B_selected_delete', 'S1.changed_B_selected_delete', 'S1.first_offline', 'S1.all_offline', 'S1.slow_A_after_B', 'S1.keyboard_select',
   'S1.undo_then_reselect', 'S1.switch_project_then_delete', 'S1.reconnect_then_delete', 'S2.later_keeps_pending_reenter', 'S9.replace_one_undo', 'T1.restore_confirm_dirty', 'T3.register_and_reconnect', 'T3.null_id_fallback', 'U2.read_only_blocks_writes', 'U3.unverified_blocks_export', 'V1.conflict_blocks_overwrite', 'V3.confirm_token_bound_to_candidate',
-  'W1.source_conflict_prompt_and_save_blocked', 'W1.keep_current_keeps_draft', 'W3.not_restored_reported_and_retry', 'W5.mismatch_confirm_uses_token')
+  'W1.source_conflict_prompt_and_save_blocked', 'W1.keep_current_keeps_draft', 'W3.not_restored_reported_and_retry', 'W5.mismatch_confirm_uses_token',
+  'A.stale_search_keeps_selection_and_player', 'A.request_timeline_merged_by_id', 'B.workbench_matrix_buttons', 'D.resume_state_preserved', 'D.resume_rapid_toggle_workbench_dirty')
 
 function Suite-UI {
   Expect (@('UI.build') + ($E2ERequired | ForEach-Object { "E2E.$_" }))
@@ -375,6 +398,11 @@ function Suite-UI {
   $i4 = Join-Path $Out 'independent-r4'
   $r = Run-Step 'ui.independent_r4' 'node' @('e2e/independent-r4.cjs', $i4) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
   Add-Case 'E2E.audit_independent_r4' ($(if ($r.code -eq 0) { 'PASS' } elseif ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) 'independent-r4：normal / archive_failed / no_clip_id / offline 四项通过' "exit=$($r.code)" ((Split-Path $r.log -Leaf))
+  # 第七轮 B：空素材 ID 新脚本（拒绝播放与导出 → 提示重试 → 补齐合法 ID 后恢复）；第三轮 independent-r3 保留为历史对照
+  Expect @('E2E.null_id_recover')
+  $ni = Join-Path $Out 'null-id-recover'
+  $r = Run-Step 'ui.null_id_recover' 'node' @('e2e/null-id-recover.cjs', $ni) $ui @{ VM_UI_DIST = (Join-Path $ui 'dist') }
+  Add-Case 'E2E.null_id_recover' ($(if ($r.code -eq 0) { 'PASS' } elseif ($r.code -eq 2) { 'BLOCKED' } else { 'FAIL' })) 'null-id-recover.cjs：空 ID 拒绝播放/入出点/导出；再次空 ID 提示重试不报成功；补齐后播放与导出恢复' "exit=$($r.code)" 'null-id-recover/null-id-recover.json'
   if ($OnWindows) {
     Expect @('UI.smoke_window', 'UI.exit_no_residue')
     $exe = Find-AppExe
@@ -585,6 +613,11 @@ function Suite-GateSelfTest {
     $ok = if ($c.want -eq 'nonzero_no_run') { $r.code -ne 0 -and $r.newRuns -eq 0 } else { $r.code -eq $c.want -and $r.newRuns -eq 1 }
     Add-Case $c.id ($(if ($ok) { 'PASS' } else { 'FAIL' })) $c.desc "退出码 $($r.code)，新生成结果目录 $($r.newRuns) 个" $r.log
   }
+  # 第七轮：同 ID 合并规则自测（case-merge.selftest.ps1，纯逻辑，不起 cargo）
+  $mlog = Join-Path $Out 'case-merge-selftest.log'
+  & $pw -NoProfile -File (Join-Path $PSScriptRoot 'case-merge.selftest.ps1') *>&1 | ForEach-Object { "$_" } | Out-File -Encoding utf8 $mlog
+  $mcode = $LASTEXITCODE
+  Add-Case 'GATE.case_merge_selftest' ($(if ($mcode -eq 0) { 'PASS' } else { 'FAIL' })) '同一用例 ID 多次结果合并：PASS 覆盖 NOT_RUN，FAIL 优先，BLOCKED 保留，只有 NOT_RUN 不算过' "退出码 $mcode" (Split-Path $mlog -Leaf)
   # missing_dep 的结果必须完整、无脚本异常
   $last = Get-ChildItem (Join-Path $Desktop 'artifacts/verify') -Directory | Where-Object { $_.Name -like '*-core-*' } | Sort-Object LastWriteTime | Select-Object -Last 2
   $md = $last | ForEach-Object { Get-Content (Join-Path $_.FullName 'summary.json') -Raw | ConvertFrom-Json } | Where-Object { $_.inject -eq 'missing_dep' } | Select-Object -First 1

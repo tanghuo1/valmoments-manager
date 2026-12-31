@@ -138,6 +138,9 @@ pub struct Query {
     pub limit: usize,
     #[serde(default)]
     pub now_ms: Option<i64>,
+    /// 第七轮 A：前端为每次查询分配的请求号，后端原样带回并用于合并各段耗时（不跨进程相减时钟）
+    #[serde(default)]
+    pub request_id: Option<String>,
 }
 fn page() -> usize {
     PAGE
@@ -152,6 +155,49 @@ pub struct SearchResult {
     pub next_offset: Option<usize>,
     pub index_version: u64,
     pub hidden_selected: usize,
+    /// 第七轮 A：原样带回请求号（旧前端不发时为空）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+}
+
+/// 第七轮 A：后端三段耗时（微秒，单一进程内的单调时钟）。
+/// recv = 命令函数入口到拿到索引快照（含读锁等待）；search = 过滤、计数、排序、分页；serialize = 结果写成 JSON 文本。
+/// IPC 反序列化发生在命令函数之前，进程内无法单独计时，由前端往返时长减去本三段之和得到（时长相减，不是跨进程时刻相减）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct SearchTiming {
+    pub request_id: Option<String>,
+    pub recv_us: u64,
+    pub search_us: u64,
+    pub serialize_us: u64,
+}
+
+/// 第七轮 A：执行查询并写成 JSON 文本，末尾附 `timing`（三段耗时）。`entered` 为命令函数入口时刻，`ready` 为拿到索引快照的时刻。
+/// 输出与 `SearchResult` 的序列化完全相同，只多一个 `timing` 字段（旧前端忽略）。
+pub fn search_json(
+    index: &[ClipSummary],
+    version: u64,
+    q: &Query,
+    selected: &[String],
+    entered: std::time::Instant,
+    ready: std::time::Instant,
+) -> (String, SearchTiming) {
+    let t0 = std::time::Instant::now();
+    let r = search(index, version, q, selected);
+    let t1 = std::time::Instant::now();
+    let mut s = serde_json::to_string(&r).expect("检索结果总能序列化");
+    let t2 = std::time::Instant::now();
+    let timing = SearchTiming {
+        request_id: q.request_id.clone(),
+        recv_us: ready.saturating_duration_since(entered).as_micros() as u64,
+        search_us: t1.saturating_duration_since(t0).as_micros() as u64,
+        serialize_us: t2.saturating_duration_since(t1).as_micros() as u64,
+    };
+    debug_assert!(s.ends_with('}'));
+    s.pop();
+    s.push_str(",\"timing\":");
+    s.push_str(&serde_json::to_string(&timing).expect("耗时总能序列化"));
+    s.push('}');
+    (s, timing)
 }
 
 pub enum Tok {
@@ -237,7 +283,7 @@ pub fn matches(c: &ClipSummary, q: &Query, toks: &[Tok], with_category: bool) ->
     if let Some(n) = q.days.filter(|n| *n > 0) {
         let now = q.now_ms.unwrap_or_else(crate::db::now_ms);
         let start = local_day_start(now, q.tz_offset_min, n - 1);
-        if c.time_ms.map_or(true, |t| t < start) {
+        if c.time_ms.is_none_or(|t| t < start) {
             return false;
         }
     }
@@ -292,6 +338,7 @@ pub fn search(index: &[ClipSummary], version: u64, q: &Query, selected: &[String
         next_offset: if end < hits.len() { Some(end) } else { None },
         index_version: version,
         hidden_selected: selected.iter().filter(|s| !shown.contains(s.as_str())).count(),
+        request_id: q.request_id.clone(),
     }
 }
 
@@ -358,6 +405,33 @@ mod tests {
         assert_eq!(r.counts["all"], 2);
         assert_eq!(r.hidden_selected, 2);
     }
+    #[test]
+    fn a_search_json_echoes_request_id_and_three_timings() {
+        // 第七轮 A：JSON 与 SearchResult 序列化一致，多出 timing；请求号原样带回；三段耗时来自同一进程单调时钟
+        let idx: Vec<ClipSummary> = (0..500).map(|i| clip(&format!("{i:03}"), "芮娜", "x", 3, "f.mp4", 1000 + i)).collect();
+        let q = Query { text: "芮娜 三杀".into(), limit: 60, seq: 7, request_id: Some("r-7".into()), ..Default::default() };
+        let entered = std::time::Instant::now();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let ready = std::time::Instant::now();
+        let (s, t) = search_json(&idx, 3, &q, &[], entered, ready);
+        let v: serde_json::Value = serde_json::from_str(&s).unwrap();
+        let mut plain = serde_json::to_value(search(&idx, 3, &q, &[])).unwrap();
+        assert_eq!(v["request_id"], "r-7");
+        assert_eq!(v["seq"], 7);
+        assert_eq!(v["timing"]["request_id"], "r-7");
+        assert!(t.recv_us >= 2000, "接收段包含锁等待：{}", t.recv_us);
+        assert_eq!(serde_json::from_value::<SearchTiming>(v["timing"].clone()).unwrap(), t);
+        let mut without = v.clone();
+        without.as_object_mut().unwrap().remove("timing");
+        plain.as_object_mut().unwrap().remove("timing");
+        assert_eq!(without, plain, "除 timing 外与原结果逐字段相同");
+        // 旧前端不发请求号：结果里不出现 request_id 字段，timing.request_id 为空
+        let q0 = Query { text: "芮娜".into(), ..Default::default() };
+        let (s0, t0) = search_json(&idx, 3, &q0, &[], ready, ready);
+        let v0: serde_json::Value = serde_json::from_str(&s0).unwrap();
+        assert!(v0.get("request_id").is_none() && t0.request_id.is_none() && t0.recv_us == 0);
+    }
+
     #[test]
     fn paging_stable_and_relocate() {
         let idx: Vec<ClipSummary> = (0..150).map(|i| clip(&format!("{i:03}"), "芮娜", "x", 3, "f.mp4", 1000)).collect();

@@ -1,0 +1,4414 @@
+{
+  "generated_by": "commands::tests_b::cmd_b_workbench_flow_matrix",
+  "rows": [
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": true
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "新建并保存 A，第 1 段锁定",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 2,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "A_saved",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": true,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b",
+          "c"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": null,
+              "duration": [
+                11,
+                1
+              ],
+              "first_frame": 1140,
+              "first_sample": 912000,
+              "frames": 660,
+              "in_sec": [
+                14,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "contain",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "c",
+              "out_sec": [
+                25,
+                1
+              ],
+              "path": "media/c.mp4",
+              "samples": 528000,
+              "segment_id": "seg-3",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            30,
+            1
+          ],
+          "total_frames": 1800,
+          "total_samples": 1440000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "contain",
+              "id": "seg-3",
+              "in_pts": 1260000,
+              "locked": false,
+              "media_id": "c",
+              "out_pts": 2250000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 2,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 30.0,
+        "unverified": [
+          "a",
+          "b",
+          "c"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "恢复草稿",
+            "保留原版",
+            "稍后处理"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "崩溃重启后打开：提示有更新的草稿",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "newer_draft",
+          "segments": 2,
+          "text": null
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "restart_open_newer_draft",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b",
+          "c"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": null,
+              "duration": [
+                11,
+                1
+              ],
+              "first_frame": 1140,
+              "first_sample": 912000,
+              "frames": 660,
+              "in_sec": [
+                14,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "contain",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "c",
+              "out_sec": [
+                25,
+                1
+              ],
+              "path": "media/c.mp4",
+              "samples": 528000,
+              "segment_id": "seg-3",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            30,
+            1
+          ],
+          "total_frames": 1800,
+          "total_samples": 1440000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "contain",
+              "id": "seg-3",
+              "in_pts": 1260000,
+              "locked": false,
+              "media_id": "c",
+              "out_pts": 2250000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": {
+          "autosave_ms": 0,
+          "autosave_path": "D:/B矩阵/工程/.autosave/pending/example-hardcut-30s-1798726393137-5.vmproj",
+          "error": null,
+          "file_ms": 0,
+          "key": "k",
+          "segments": 2,
+          "source_conflict": null
+        },
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 30.0,
+        "unverified": [
+          "a",
+          "b",
+          "c"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": true,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "恢复草稿：内容 = D1，可直接保存",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "direct_restore",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": true,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": "保存：原路径写入 D1",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "saved_after_restore",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "保留当前版",
+            "查看草稿",
+            "另存副本"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": "外部同 ID 改盘后打开：草稿 D2 来源不可靠",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "source_conflict",
+          "segments": 3,
+          "text": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "open_changed_same_id",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "外部程序改过（同 ID）",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": {
+          "autosave_ms": 0,
+          "autosave_path": "D:/B矩阵/工程/.autosave/pending/example-hardcut-30s-1798726393150-13.vmproj",
+          "error": null,
+          "file_ms": 0,
+          "key": "k",
+          "segments": 3,
+          "source_conflict": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": {
+        "pending": 1
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "later_keeps_pending",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "外部程序改过（同 ID）",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "保留当前版",
+            "查看草稿",
+            "另存副本"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "外部程序改过（同 ID）",
+      "note": "稍后重开：仍标出来源不可靠",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "source_conflict",
+          "segments": 3,
+          "text": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "reopen_pending_after_restart",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "外部程序改过（同 ID）",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": {
+          "autosave_ms": 0,
+          "autosave_path": "D:/B矩阵/工程/.autosave/pending/example-hardcut-30s-1798726393150-13.vmproj",
+          "error": null,
+          "file_ms": 0,
+          "key": "k",
+          "segments": 3,
+          "source_conflict": "磁盘上的工程与这份草稿的来源对不上：原路径上的工程在草稿之后被修改或替换过"
+        },
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": true,
+      "expect_ui": {
+        "banners": [
+          [
+            "另存为新工程"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": false,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": null,
+      "note": {
+        "save_error": "SAVE_CONFLICT"
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": "原路径上的工程在草稿之后被修改或替换过。为免覆盖，这份草稿不会保存回原位置；可以查看、继续编辑或另存为新工程，原工程与草稿都保留",
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "view_draft_save_blocked",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": "原路径上的工程在草稿之后被修改或替换过。为免覆盖，这份草稿不会保存回原位置；可以查看、继续编辑或另存为新工程，原工程与草稿都保留",
+        "dirty": true,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 270,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                21,
+                2
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 870,
+              "first_sample": 696000,
+              "frames": 270,
+              "in_sec": [
+                21,
+                2
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2b",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 630000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2b",
+              "in_pts": 630000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "副本",
+      "note": "另存为新工程：新路径，原文件不变",
+      "path": "副本.vmproj",
+      "project_id": "b-copy",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "save_as_copy",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "b-copy",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程/副本.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "b-copy",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 270,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                21,
+                2
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 870,
+              "first_sample": 696000,
+              "frames": 270,
+              "in_sec": [
+                21,
+                2
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2b",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "b-copy",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "副本",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 630000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2b",
+              "in_pts": 630000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "副本",
+      "note": "重开副本",
+      "path": "副本.vmproj",
+      "project_id": "b-copy",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-2b"
+      ],
+      "step": "reopen_copy",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "b-copy",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程/副本.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "b-copy",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 270,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                21,
+                2
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                2
+              ],
+              "first_frame": 870,
+              "first_sample": 696000,
+              "frames": 270,
+              "in_sec": [
+                21,
+                2
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 216000,
+              "segment_id": "seg-2b",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "b-copy",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "副本",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 630000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2b",
+              "in_pts": 630000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [
+        "seg-1"
+      ],
+      "name": "另一个工程 B",
+      "note": {
+        "pending_for_a": true
+      },
+      "path": "工程 A.vmproj",
+      "project_id": "proj-other-b",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": null,
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2"
+      ],
+      "step": "different_id_at_path",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "proj-other-b",
+        "offline": [
+          "a",
+          "b"
+        ],
+        "path": "D:/B矩阵/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "proj-other-b",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            19,
+            1
+          ],
+          "total_frames": 1140,
+          "total_samples": 912000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "proj-other-b",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "name": "另一个工程 B",
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": true,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": null,
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 19.0,
+        "unverified": [
+          "a",
+          "b"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "重试归档",
+            "另存为新工程"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": false,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [],
+      "name": null,
+      "note": "草稿未能归档：只读，可重试归档或另存",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": "工程只读：无法把草稿移到安全位置（归档失败（测试注入））。可以重试归档，或另存为新工程",
+        "recovery": {
+          "kind": "error",
+          "segments": 2,
+          "text": "无法把草稿移到安全位置（归档失败（测试注入）），工程以只读打开以免覆盖它"
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "read_only_archive_failed",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b",
+          "c"
+        ],
+        "path": "D:/B矩阵/只读/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": null,
+              "duration": [
+                11,
+                1
+              ],
+              "first_frame": 1140,
+              "first_sample": 912000,
+              "frames": 660,
+              "in_sec": [
+                14,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "contain",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "c",
+              "out_sec": [
+                25,
+                1
+              ],
+              "path": "media/c.mp4",
+              "samples": 528000,
+              "segment_id": "seg-3",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            30,
+            1
+          ],
+          "total_frames": 1800,
+          "total_samples": 1440000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": false,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "contain",
+              "id": "seg-3",
+              "in_pts": 1260000,
+              "locked": false,
+              "media_id": "c",
+              "out_pts": 2250000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": true,
+        "read_only_reason": "工程只读：无法把草稿移到安全位置（归档失败（测试注入））。可以重试归档，或另存为新工程",
+        "recovery": {
+          "autosave_ms": 0,
+          "autosave_path": "D:/B矩阵/只读/工程/.autosave/example-hardcut-30s.vmproj",
+          "error": "无法把草稿移到安全位置（归档失败（测试注入）），工程以只读打开以免覆盖它",
+          "file_ms": 0,
+          "key": "k",
+          "segments": 2,
+          "source_conflict": null
+        },
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 30.0,
+        "unverified": [
+          "a",
+          "b",
+          "c"
+        ],
+        "upscaled": true
+      }
+    },
+    {
+      "dirty": false,
+      "expect_ui": {
+        "banners": [
+          [
+            "恢复草稿",
+            "保留原版",
+            "稍后处理"
+          ],
+          [
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…",
+            "确认来源",
+            "重新选择…"
+          ]
+        ],
+        "export": false,
+        "redo": false,
+        "save": true,
+        "save_as": true,
+        "undo": false
+      },
+      "locked": [],
+      "name": null,
+      "note": "重试归档成功：可写，出现恢复选择",
+      "path": "工程 A.vmproj",
+      "project_id": "example-hardcut-30s",
+      "prompt": {
+        "conflict": null,
+        "read_only": null,
+        "recovery": {
+          "kind": "newer_draft",
+          "segments": 2,
+          "text": null
+        },
+        "save_issue": null
+      },
+      "revision": 1,
+      "segments": [
+        "seg-1",
+        "seg-2",
+        "seg-3"
+      ],
+      "step": "retry_archive_ok",
+      "view": {
+        "autosave_error": null,
+        "can_redo": false,
+        "can_undo": false,
+        "changed": [],
+        "conflict": null,
+        "dirty": false,
+        "id": "example-hardcut-30s",
+        "offline": [
+          "a",
+          "b",
+          "c"
+        ],
+        "path": "D:/B矩阵/只读/工程 A.vmproj",
+        "plan": {
+          "channels": 2,
+          "codec": "h264",
+          "container": "mp4",
+          "fps": [
+            60,
+            1
+          ],
+          "height": 720,
+          "pixel_format": "yuv420p",
+          "project_id": "example-hardcut-30s",
+          "sample_rate": 48000,
+          "segments": [
+            {
+              "audio_stream": 1,
+              "duration": [
+                10,
+                1
+              ],
+              "first_frame": 0,
+              "first_sample": 0,
+              "frames": 600,
+              "in_sec": [
+                8,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": true
+              },
+              "media_id": "a",
+              "out_sec": [
+                18,
+                1
+              ],
+              "path": "media/a.mp4",
+              "samples": 480000,
+              "segment_id": "seg-1",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": 1,
+              "duration": [
+                9,
+                1
+              ],
+              "first_frame": 600,
+              "first_sample": 480000,
+              "frames": 540,
+              "in_sec": [
+                6,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "stretch",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "b",
+              "out_sec": [
+                15,
+                1
+              ],
+              "path": "media/b.mp4",
+              "samples": 432000,
+              "segment_id": "seg-2",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            },
+            {
+              "audio_stream": null,
+              "duration": [
+                11,
+                1
+              ],
+              "first_frame": 1140,
+              "first_sample": 912000,
+              "frames": 660,
+              "in_sec": [
+                14,
+                1
+              ],
+              "layout": {
+                "canvas": {
+                  "height": 720,
+                  "width": 1280
+                },
+                "crop_x": 0,
+                "crop_y": 0,
+                "fit": "contain",
+                "pad_x": 0,
+                "pad_y": 0,
+                "scale_h": 720,
+                "scale_w": 1280,
+                "upscaled": false
+              },
+              "media_id": "c",
+              "out_sec": [
+                25,
+                1
+              ],
+              "path": "media/c.mp4",
+              "samples": 528000,
+              "segment_id": "seg-3",
+              "source_fps": [
+                60,
+                1
+              ],
+              "video_stream": 0
+            }
+          ],
+          "total_duration": [
+            30,
+            1
+          ],
+          "total_frames": 1800,
+          "total_samples": 1440000,
+          "warnings": [
+            "片段 seg-1 会被放大到 1280×720"
+          ],
+          "width": 1280
+        },
+        "plan_error": null,
+        "project": {
+          "id": "example-hardcut-30s",
+          "media": [
+            {
+              "audio_stream": 1,
+              "duration_pts": 2970000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 720,
+              "id": "a",
+              "path": "media/a.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 960
+            },
+            {
+              "audio_stream": 1,
+              "duration_pts": 1620000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "b",
+              "path": "media/b.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                60000
+              ],
+              "video_stream": 0,
+              "width": 1440
+            },
+            {
+              "audio_stream": null,
+              "duration_pts": 3780000,
+              "fps": [
+                60,
+                1
+              ],
+              "height": 1080,
+              "id": "c",
+              "path": "media/c.mp4",
+              "rotation": 0,
+              "sar": [
+                1,
+                1
+              ],
+              "start_pts": 0,
+              "time_base": [
+                1,
+                90000
+              ],
+              "video_stream": 0,
+              "width": 1920
+            }
+          ],
+          "output": {
+            "audio": {
+              "channels": 2,
+              "codec": "aac",
+              "missing": "pad_silence",
+              "sample_rate": 48000
+            },
+            "codec": "h264",
+            "container": "mp4",
+            "fps": [
+              60,
+              1
+            ],
+            "height": 720,
+            "pixel_format": "yuv420p",
+            "sar": [
+              1,
+              1
+            ],
+            "width": 1280
+          },
+          "provenance": {
+            "source": "manual",
+            "synthetic": true,
+            "template": null
+          },
+          "timeline": [
+            {
+              "fit": "stretch",
+              "id": "seg-1",
+              "in_pts": 720000,
+              "locked": false,
+              "media_id": "a",
+              "out_pts": 1620000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "stretch",
+              "id": "seg-2",
+              "in_pts": 360000,
+              "locked": false,
+              "media_id": "b",
+              "out_pts": 900000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            },
+            {
+              "fit": "contain",
+              "id": "seg-3",
+              "in_pts": 1260000,
+              "locked": false,
+              "media_id": "c",
+              "out_pts": 2250000,
+              "speed": [
+                1,
+                1
+              ],
+              "transition": "cut"
+            }
+          ],
+          "version": 1
+        },
+        "protected": [],
+        "read_only": false,
+        "read_only_reason": null,
+        "recovery": {
+          "autosave_ms": 0,
+          "autosave_path": "D:/B矩阵/只读/工程/.autosave/pending/example-hardcut-30s-1798726393179-22.vmproj",
+          "error": null,
+          "file_ms": 0,
+          "key": "k",
+          "segments": 2,
+          "source_conflict": null
+        },
+        "revision": 1,
+        "save_issue": null,
+        "saved_current": null,
+        "total_sec": 30.0,
+        "unverified": [
+          "a",
+          "b",
+          "c"
+        ],
+        "upscaled": true
+      }
+    }
+  ]
+}

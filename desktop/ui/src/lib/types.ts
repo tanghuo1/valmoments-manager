@@ -57,6 +57,16 @@ export interface Query {
   index_version: number;
   after_id?: string | null;
   limit: number;
+  /** 第七轮 A：每次查询的请求号，后端原样带回 */
+  request_id?: string | null;
+}
+
+/** 第七轮 A：后端三段耗时（微秒，后端进程内计时） */
+export interface SearchTiming {
+  request_id?: string | null;
+  recv_us: number;
+  search_us: number;
+  serialize_us: number;
 }
 
 export interface SearchResult {
@@ -67,6 +77,8 @@ export interface SearchResult {
   next_offset: number | null;
   index_version: number;
   hidden_selected: number;
+  request_id?: string | null;
+  timing?: SearchTiming;
 }
 
 export interface VideoInfo {

@@ -385,7 +385,7 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
     let later = onsets(&pcm);
     rep.check(
         "B6.c_first_silent_open",
-        open_peak < 100 && later.first().map_or(false, |t| (*t - 11.0).abs() < 0.04),
+        open_peak < 100 && later.first().is_some_and(|t| (*t - 11.0).abs() < 0.04),
         "开场 11 秒无声，11 秒处恢复脉冲",
         format!("开场峰值 {open_peak}，首个脉冲 {:?}", later.first()),
         ev,
@@ -482,7 +482,7 @@ pub fn run(ctx: &Ctx, rep: &mut Report) -> Result<(), String> {
         let r = vm_media::thumbs::quick_sar(&ctx.tools, &src, (4, 3), &q, (16, 9));
         let pr = probe(&ctx.tools, &q).ok();
         let ok = r.is_ok()
-            && pr.as_ref().map_or(false, |p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
+            && pr.as_ref().is_some_and(|p| p.video.width == 960 && p.video.height == 720 && p.video.sar == Rational::new(4, 3).unwrap());
         rep.check(
             "VM-07.quick_sar",
             ok,
@@ -523,7 +523,7 @@ fn luma_at(ctx: &Ctx, p: &Path, from_end: Option<f64>) -> Result<f64, String> {
     let o = c
         .arg("-i")
         .arg(p)
-        .args(["-frames:v", "1", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "-"])
+        .args(["-frames:v", "1", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "pipe:1"])
         .output()
         .map_err(|e| e.to_string())?;
     if o.stdout.len() != 32 * 18 {
@@ -1263,7 +1263,7 @@ fn failures(ctx: &Ctx, rep: &mut Report, p: &ProjectV1) -> Result<(), String> {
         let e = r.err();
         rep.check(
             "MED-06.encoder_failure",
-            e.as_ref().map_or(false, |e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
+            e.as_ref().is_some_and(|e| e.retryable && (e.code == codes::NO_ENCODER || e.code == codes::IO))
                 && !temp_path(&ctx.out, "enc1").exists()
                 && snapshot(&ctx.out) == out_before,
             "编码器失败可重试，无残留",

@@ -1,0 +1,4 @@
+# 2026-12-31T14:19:25Z nice -n 10 node e2e/search-bench.cjs ValMoments/docs/rewrite/evidence/round7/batch3/A/searchtrace ValMoments/docs/rewrite/evidence/round7/batch3/A/search-bench
+1k: 50/50 完整；输入→首屏 P50 25.9 ms P95 31.5 ms；后端 P50 0.491 P95 0.684 ms
+10k: 50/50 完整；输入→首屏 P50 27.3 ms P95 39.7 ms；后端 P50 4.665 P95 5.712 ms
+exit=0

@@ -780,6 +780,109 @@ async function w5(browser, fmt) {
   await page.close();
 }
 
+// ---------------- 第七轮 A：陈旧查询回包不改变列表、选中项和播放对象；请求时间线 5 个时点 + 后端三段按 request_id 合并
+async function a1(browser, fmt) {
+  const { page, errors } = await newPage(browser, fmt);
+  await cardClick(page, 0); // 选中并播放 A
+  await page.waitForFunction(() => (document.querySelector('section[aria-label="预览与截取"] video')?.currentTime ?? 0) > 0.2, null, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => { window.__mock.searchDelay = { 慢: 900 }; window.__mock.searchOrder = { 慢: ['clipW'], 快: ['clipB', 'clipA'] }; });
+  const box = page.locator('input[aria-label="搜索素材"]');
+  await box.fill('慢');
+  await sleep(60);
+  await box.fill('快');
+  await sleep(400);
+  const mid = { list: await page.locator('.item[role=option] .cap b').allTextContents() };
+  await sleep(1100); // 「慢」的回包在这期间到达
+  const st = await page.evaluate(() => {
+    const opts = [...document.querySelectorAll('.item[role=option]')];
+    const sel = opts.filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.querySelector('.cap b')?.textContent);
+    const v = document.querySelector('section[aria-label="预览与截取"] video');
+    const tr = window.__vmSearchTrace;
+    return { list: opts.map((o) => o.querySelector('.cap b')?.textContent), sel, src: v?.currentSrc ?? '', marks: tr.marks.map((m) => ({ ...m })), merged: tr.merged() };
+  });
+  const slow = st.marks.find((m) => m.text === '慢');
+  const fast = st.marks.find((m) => m.text === '快');
+  const fm = st.merged.find((m) => m.text === '快');
+  const mono = fast && [fast.submit, fast.send, fast.recv, fast.list, fast.visible].every((x, i, a) => typeof x === 'number' && (i === 0 || x >= a[i - 1]));
+  const sameList = JSON.stringify(mid.list) === JSON.stringify(st.list);
+  add('A.stale_search_keeps_selection_and_player', !!slow && slow.outcome === 'stale' && slow.list == null && !!fast && fast.outcome === 'applied' && sameList &&
+    st.list.length === 2 && /校准 B|合成 B/.test(st.list[0]) && st.sel.length === 1 && /合成 A/.test(st.sel[0]) && st.src.includes('clipA') && errors.length === 0,
+    '「慢」的回包晚于「快」到达：被丢弃（stale），列表仍是「快」的两条，选中项与播放对象仍是 A', { mid: mid.list, list: st.list, sel: st.sel, src: st.src.replace(/\?.*/, ''), slow: slow?.outcome, fast: fast?.outcome, errors });
+  add('A.request_timeline_merged_by_id', !!fm && mono && fm.backend_request_id === fast.request_id && fm.backend_ms === 0.075 && typeof fm.ipc_ms === 'number' &&
+    st.marks.every((m) => m.request_id && new Set(st.marks.map((x) => x.request_id)).size === st.marks.length),
+    '每次查询一个请求号；当前请求有提交≤发请求≤收结果≤列表更新≤首屏可见 5 个时点，后端三段按请求号并入（ipc = 往返 − 后端，时长相减）', { fast, merged: fm });
+  fs.writeFileSync(path.join(out, 'a1-search-trace.json'), JSON.stringify({ marks: st.marks, merged: st.merged }, null, 2));
+  await page.close();
+}
+
+// ---------------- 第七轮 B：工作台贯通矩阵——命令层测试生成的每一步视图交给真实前端渲染，核对按钮与提示条和后端规则一致
+async function b1(browser, fmt) {
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'b-matrix.json'), 'utf8'));
+  const rows = [];
+  for (const r of fx.rows) {
+    const { page, errors } = await newPage(browser, fmt);
+    await page.evaluate((v) => { window.__mock.rawView = v; }, r.view);
+    await openProject(page, [0]);
+    await sleep(250);
+    const got = await page.evaluate(() => {
+      const sec = document.querySelector('section[aria-label="成片预览"]');
+      const tb = [...sec.querySelectorAll('.row.spread button')];
+      const en = (f) => { const b = tb.find(f); return b ? !b.disabled : 'missing'; };
+      const banners = [...sec.querySelectorAll(':scope > div.err, :scope > div.warn')].map((d) => [...d.querySelectorAll('button')].map((b) => b.innerText.trim())).filter((x) => x.length);
+      return {
+        save: en((b) => b.innerText.trim() === '保存'), save_as: en((b) => b.innerText.trim() === '另存为'),
+        undo: en((b) => (b.getAttribute('aria-label') ?? '').startsWith('撤销')), redo: en((b) => (b.getAttribute('aria-label') ?? '').startsWith('重做')),
+        export: en((b) => b.innerText.trim() === '导出'), banners,
+        segs: document.querySelectorAll('.seg').length, title: sec.querySelector('h2')?.innerText ?? '',
+      };
+    });
+    const exp = r.expect_ui;
+    const same = ['save', 'save_as', 'undo', 'redo', 'export'].every((k) => got[k] === exp[k]) && JSON.stringify(got.banners) === JSON.stringify(exp.banners) && got.segs === r.segments.length && errors.length === 0;
+    rows.push({ step: r.step, ok: same, expect: exp, got, errors });
+    await page.close();
+  }
+  fs.writeFileSync(path.join(out, 'b1-workbench-matrix.json'), JSON.stringify(rows, null, 2));
+  const bad = rows.filter((x) => !x.ok);
+  add('B.workbench_matrix_buttons', rows.length === fx.rows.length && rows.length >= 12 && bad.length === 0,
+    `命令层 ${fx.rows.length} 步视图逐一渲染：保存/另存为/撤销/重做/导出的可点状态与提示条按钮都与后端规则一致`, bad.length ? bad : rows.map((x) => x.step));
+}
+
+// ---------------- 第七轮 D：最小化/还原后的状态自检（无窗口：用模拟的 visibilitychange 驱动；真机计时见 scripts/minrestore-check.ps1）
+async function d1(browser, fmt) {
+  const vis = async (page, state) => page.evaluate((st) => {
+    if (!window.__visPatched) { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis ?? 'visible' }); window.__visPatched = true; }
+    window.__vis = st; document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  {
+    const { page, errors } = await newPage(browser, fmt);
+    await cardClick(page, 1);
+    await page.waitForFunction(() => (document.querySelector('section[aria-label="预览与截取"] video')?.currentTime ?? 0) > 0.2, null, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => { const v = document.querySelector('section[aria-label="预览与截取"] video'); v.pause(); v.currentTime = 1.0; });
+    await sleep(300);
+    await page.evaluate(() => (window.__trace.length = 0));
+    await vis(page, 'hidden'); await sleep(300); await vis(page, 'visible'); await sleep(400);
+    const st = await page.evaluate(() => ({ recs: (window.__vmResume ?? []).map((r) => ({ ...r })), sent: window.__trace.filter((t) => t.cmd === 'report_resume').map((t) => t.args.record) }));
+    const r = st.recs[st.recs.length - 1];
+    add('D.resume_state_preserved', st.recs.length === 1 && r.diffs.length === 0 && r.before.highlight === 'clipB' && r.before.player && r.before.player.playing === false &&
+      Math.abs(r.after.player.t - 1.0) < 0.06 && typeof r.to_interactive_ms === 'number' && r.hidden_ms >= 250 && st.sent.length === 1 && st.sent[0].diffs.length === 0 && errors.length === 0,
+      '隐藏 → 再可见：页面、高亮、预览对象、暂停位置、音量一致；记录恢复到可交互耗时并上报 report_resume', { rec: r, sent: st.sent.length, errors });
+    await page.close();
+  }
+  {
+    const { page, errors } = await newPage(browser, fmt);
+    await openProject(page, [0, 1]);
+    await page.locator('.seg').nth(1).click(); await sleep(300);
+    await page.getByRole('button', { name: /锁定/ }).first().click().catch(() => {}); await sleep(300); // 产生未保存的修改
+    await page.evaluate(() => (window.__trace.length = 0));
+    for (let i = 0; i < 5; i++) { await vis(page, 'hidden'); await sleep(40); await vis(page, 'visible'); await sleep(120); }
+    await sleep(300);
+    const st = await page.evaluate(() => ({ recs: (window.__vmResume ?? []).map((r) => ({ diffs: r.diffs, before: r.before.project, after: r.after.project, page: r.after.page })), sent: window.__trace.filter((t) => t.cmd === 'report_resume').length }));
+    add('D.resume_rapid_toggle_workbench_dirty', st.recs.length === 5 && st.sent === 5 && st.recs.every((r) => r.diffs.length === 0 && r.page === 'workbench' && r.before && r.before.dirty === true && r.after.selected === '#1') && errors.length === 0,
+      '工作台有未保存修改时快速连续最小化还原 5 次：5 条记录全部无差异（工程、revision、未保存标记、选中片段不变）', { recs: st.recs, sent: st.sent, errors });
+    await page.close();
+  }
+}
+
 (async () => {
   const L = await launch();
   if (L.error) {
@@ -791,7 +894,7 @@ async function w5(browser, fmt) {
   const browser = L.browser;
   const fmt = await pickFormat(browser);
   try {
-    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3], ['v1', v1], ['v3', v3], ['w1', w1], ['w3', w3], ['w5', w5]]) {
+    for (const [name, fn] of [['r1', r1], ['r2', r2], ['r3', r3], ['r4', r4], ['r5', r5], ['r7', r7], ['s1', s1], ['s2', s2], ['s9', s9], ['t1', t1], ['t3', t3], ['u2', u2], ['u3', u3], ['v1', v1], ['v3', v3], ['w1', w1], ['w3', w3], ['w5', w5], ['a1', a1], ['b1', b1], ['d1', d1]]) {
       try {
         await fn(browser, fmt);
       } catch (e) {

@@ -51,7 +51,7 @@ pub fn verify_output(tools: &MediaTools, path: &Path, plan: &RenderPlan) -> Resu
             r.frames = s["nb_read_packets"].as_str().and_then(|x| x.parse().ok()).unwrap_or(0);
             r.video_duration_sec = s["duration"].as_str().and_then(|x| x.parse().ok()).unwrap_or(0.0);
             r.has_rotation =
-                s["side_data_list"].as_array().map_or(false, |l| l.iter().any(|d| d["rotation"].as_i64().map_or(false, |x| x != 0)));
+                s["side_data_list"].as_array().is_some_and(|l| l.iter().any(|d| d["rotation"].as_i64().is_some_and(|x| x != 0)));
         }
         None => r.problems.push("没有视频轨".into()),
     }

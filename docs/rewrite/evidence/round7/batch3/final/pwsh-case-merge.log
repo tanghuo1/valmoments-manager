@@ -1,0 +1,25 @@
+# 2026-12-31T14:23:32Z /workspace/.tools/pwsh/pwsh -NoProfile -File ValMoments/desktop/scripts/case-merge.selftest.ps1
+[PASS] ignored→ok 只留一条
+[PASS] ignored→ok 记 PASS
+[PASS] ignored→ok 证据取单跑日志
+[PASS] ignored→ok actual 保留两次原始结果
+[PASS] ignored→ok merged_from=NOT_RUN,PASS
+[PASS] ignored→ok 阻塞计数 0
+[PASS] ignored→FAILED 记 FAIL
+[PASS] FAIL→PASS 记 FAIL
+[PASS] FAIL→BLOCKED 记 FAIL
+[PASS] FAIL→NOT_RUN 记 FAIL
+[PASS] PASS→FAIL 记 FAIL
+[PASS] BLOCKED→FAIL 记 FAIL
+[PASS] ignored→BLOCKED 记 BLOCKED
+[PASS] ignored→BLOCKED kind 取 environment
+[PASS] ignored→BLOCKED 阻塞计数 1（未执行不算过）
+[PASS] BLOCKED→PASS 仍记 BLOCKED
+[PASS] 只有 ignored 仍 NOT_RUN
+[PASS] 只有 ignored 且必测 ⇒ 阻塞计数 1
+[PASS] 两次 ignored 仍一条 NOT_RUN
+[PASS] 不同 ID 各一条
+[PASS] 三次出现 NOT_RUN→PASS→FAIL 记 FAIL
+[PASS] 未知状态报错
+case-merge 自测：PASS 22 / FAIL 0
+exit=0

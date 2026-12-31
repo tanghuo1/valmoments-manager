@@ -1,0 +1,70 @@
+{
+  "cases": {
+    "cancel": {
+      "queued": "cancelled",
+      "running": "cancelled"
+    },
+    "disk_full": {
+      "code": "DISK_FULL",
+      "retry": "succeeded",
+      "simulated": "TEST_FREE_SPACE=1024（cfg(test) 接缝）"
+    },
+    "file_busy": {
+      "lock": "Linux 无强制锁（模拟：仅持有只读句柄）",
+      "output": "占用 (2).mp4"
+    },
+    "restart_retry": {
+      "after_restart": "interrupted",
+      "outputs": [
+        "重启.mp4"
+      ],
+      "persisted_state_before_crash": "running",
+      "retry": "succeeded"
+    },
+    "retry_after_restore_copy": {
+      "error": {
+        "code": "OUTPUT_CHANGED",
+        "details": null,
+        "entity_id": "m1",
+        "message": "素材已被换成另一个文件（文件号不同）：m1，请重新连接核对后再导出（BeforeRead）",
+        "retryable": false
+      },
+      "job": "j1a2cc7bfa6e16",
+      "state": "failed"
+    },
+    "same_name": [
+      "同名.mp4",
+      "同名 (2).mp4"
+    ],
+    "swap_after_plan_before_queue": {
+      "code": "OUTPUT_CHANGED"
+    },
+    "swap_after_select": {
+      "code": "OUTPUT_CHANGED",
+      "message": "素材已被替换或内容已更新：x.mp4，请在工程里重新连接核对"
+    },
+    "swap_during_encode": {
+      "error": {
+        "code": "OUTPUT_CHANGED",
+        "details": null,
+        "entity_id": "m1",
+        "message": "素材已被换成另一个文件（文件号不同）：m1，请重新连接核对后再导出（AfterEncode）",
+        "retryable": false
+      },
+      "final_state": "failed",
+      "job": "j1a2cc7bf30f14",
+      "outcome": "replaced → rejected",
+      "progress_at_swap": 0.27944445610046387,
+      "state_at_swap": "running",
+      "swap": {
+        "Ok": "ok"
+      }
+    },
+    "swap_while_queued": {
+      "code": "OUTPUT_CHANGED",
+      "job": "j1a2cc7bf31015",
+      "message": "素材已被换成另一个文件（文件号不同）：m1，请重新连接核对后再导出（BeforeRead）"
+    }
+  },
+  "test": "commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry"
+}

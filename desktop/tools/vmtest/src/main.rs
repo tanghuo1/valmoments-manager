@@ -6,11 +6,13 @@
 //!   vmtest bench-fixture <目录> [注入类型]   生成判定自检用的合成输入（可注入单一缺陷）
 //!   vmtest livematch-watch <测试资料目录> <结果目录> [分钟]   MATCH-02 真机新录像取证
 //!   vmtest livematch-recheck <测试资料目录> <结果目录>        MATCH-03 重启/重复同步/断开恢复复核
+//!   vmtest searchtrace <结果目录>           第七轮 A：1k/10k 合成库各 50 次查询的逐次后端三段耗时（request_id）与完整回包
 mod bench;
 mod calib;
 mod livematch;
 mod media;
 mod report;
+mod searchtrace;
 
 use std::path::PathBuf;
 
@@ -65,41 +67,7 @@ fn main() {
         "search10k" => {
             // 查询基准：1 万条合成记录（只测检索，不含界面渲染），50 次不同查询
             let out = PathBuf::from(&args[2]);
-            let agents = ["芮娜", "捷风", "霓虹", "贤者", "猎枭", "幽影", "雷兹", "零"];
-            let maps = ["天枢云网", "森寒冬港", "日落之城", "幽邃地窟", "隐世修所", "亚海悬城"];
-            let make = |count: usize| -> Vec<vm_library::search::ClipSummary> {
-                (0..count)
-                    .map(|i| vm_library::search::ClipSummary {
-                        id: format!("c{i:05}"),
-                        file_name: format!("{}_{}.mp4", if i % 97 == 0 { "space" } else { "clip" }, i),
-                        path: String::new(),
-                        status: "ok".into(),
-                        kind: "game".into(),
-                        duration_ms: Some(20_000 + (i as i64 % 40) * 1000),
-                        size: 10_000_000 + i as i64,
-                        width: Some(if i % 50 == 0 { 3840 } else { 1440 }),
-                        height: Some(if i % 50 == 0 { 2160 } else { 1080 }),
-                        time_ms: Some(1_700_000_000_000 + i as i64 * 600_000),
-                        kills: [0, 3, 3, 4, 5, 0, 3][i % 7],
-                        kills_manual: false,
-                        type_name: Some(["击杀集锦", "三杀时刻", "三杀时刻", "四杀时刻", "五杀时刻", "死亡集锦", "三杀时刻"][i % 7].into()),
-                        agent: Some(agents[i % agents.len()].into()),
-                        map: Some(maps[i % maps.len()].into()),
-                        mode: Some("竞技模式".into()),
-                        score: None,
-                        kda: None,
-                        won: if i % 3 == 0 { None } else { Some(i % 3 == 1) },
-                        favorite: i % 11 == 0,
-                        tags: if i % 13 == 0 { vec!["待剪".into()] } else { vec![] },
-                        note: None,
-                        account_id: Some("u1".into()),
-                        account_alias: Some("演示".into()),
-                        match_key: Some(format!("u1/m{}", i / 3)),
-                        media_version: 1,
-                        anchor_ms: None,
-                    })
-                    .collect()
-            };
+            let make = searchtrace::synthetic_index;
             // W6：查询序列（词 + 排序）、索引规模、每次上限都取自合法场景清单 bench-scenario.json（台账按同一份逐项核对）
             let sc = &bench::scenario()["search"];
             let seq: Vec<String> = sc["query_sequence"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
@@ -141,6 +109,30 @@ fn main() {
             } else {
                 1
             }
+        }
+        "searchtrace" => {
+            // 第七轮 A：查询层逐次三段耗时（与 search10k 同一合成规则、同一协议查询序列），完整回包供前端全链路回放
+            let out = PathBuf::from(&args[2]);
+            let sc = &bench::scenario()["search"];
+            let seq: Vec<String> = sc["query_sequence"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+            let limit = sc["limit"].as_u64().unwrap() as usize;
+            std::fs::create_dir_all(&out).unwrap();
+            let mut summary = serde_json::json!({"protocol": bench::protocol(), "limit": limit, "queries": seq.len(),
+                "build": if cfg!(debug_assertions) { "debug" } else { "release" },
+                "note": "后端三段（接收、检索、序列化）在同一进程单调时钟内计时，按 request_id 记录；不含 IPC 与界面渲染。完整回包另存于 search-trace-responses-*.json"});
+            for (tag, key) in [("s1k", "1k"), ("s10k", "10k")] {
+                let n = sc["index_sizes"][key].as_u64().unwrap() as usize;
+                let idx = searchtrace::synthetic_index(n);
+                let (recs, resp) = searchtrace::run(tag, &idx, &seq, limit);
+                summary[key] = serde_json::json!({"n": n, "summary": searchtrace::summarize(&recs), "runs": recs});
+                std::fs::write(out.join(format!("search-trace-responses-{key}.json")), serde_json::to_string(&resp).unwrap()).unwrap();
+                println!(
+                    "searchtrace {key}: 后端合计 P50 {:.3} ms P95 {:.3} ms",
+                    summary[key]["summary"]["backend"]["p50"], summary[key]["summary"]["backend"]["p95"]
+                );
+            }
+            std::fs::write(out.join("search-trace-backend.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
+            0
         }
         "analyze-bench" => {
             let read = |p: &str| -> Option<serde_json::Value> { serde_json::from_slice(&std::fs::read(p).ok()?).ok() };

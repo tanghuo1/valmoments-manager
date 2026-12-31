@@ -294,7 +294,7 @@ pub fn poll(dirs: &[PathBuf]) -> PollResult {
                                 res.video_dirs.push(parts[2].to_string());
                             }
                         }
-                        let keep = by_id.get(&r.record_id).map_or(true, |o| o.revision <= r.revision);
+                        let keep = by_id.get(&r.record_id).is_none_or(|o| o.revision <= r.revision);
                         if keep {
                             by_id.insert(r.record_id.clone(), r);
                         }

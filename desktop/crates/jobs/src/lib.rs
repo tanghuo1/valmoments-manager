@@ -144,7 +144,7 @@ impl Inner {
         }
         j.snap.seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
         j.snap.updated_ms = now_ms();
-        let emit = force || j.snap.state.is_terminal() || j.last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
+        let emit = force || j.snap.state.is_terminal() || j.last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(100));
         if !emit {
             return;
         }

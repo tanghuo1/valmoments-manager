@@ -1,0 +1,6 @@
+# 2026-12-31T14:19:20Z nice -n 10 node e2e/null-id-recover.cjs ValMoments/docs/rewrite/evidence/round7/batch3/final/ui/null-id
+[PASS] reject: {"name":"reject","opens":[],"plans":0,"reconnects":0,"inDisabled":true,"exportDisabled":true,"retryButtons":2,"toast":"","ok":true}
+[PASS] retry_prompt: {"name":"retry_prompt","opens":[],"plans":0,"reconnects":1,"inDisabled":true,"exportDisabled":true,"retryButtons":2,"toast":"素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择","ok":true}
+[PASS] filled: {"name":"filled","opens":["clipB"],"plans":0,"reconnects":2,"inDisabled":false,"exportDisabled":false,"retryButtons":0,"toast":"素材还没登记到素材库，暂时不能预览或导出；可以再点「登记并重连」或重新选择\n已重新连接","planReq":{"project_id":"p1"},"ok":true}
+[PASS] page_errors: {"name":"page_errors","ok":true,"errors":[]}
+exit=0

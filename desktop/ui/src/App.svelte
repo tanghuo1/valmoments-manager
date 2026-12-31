@@ -10,6 +10,7 @@
   import Export from './pages/Export.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { runBench } from './lib/bench';
+  import { installResumeCheck } from './lib/resumecheck';
 
   // 时间线、模板、设置按需加载
   const loadWorkbench = () => import('./pages/Workbench.svelte');
@@ -67,7 +68,23 @@
         });
       }
     }).catch(() => {});
-    return () => { removeEventListener('resize', measure); un.then((f) => f()); unClose.then((f) => f()); };
+    // 第七轮 D：最小化/还原后的状态自检（只读取、只记录；上报给后端，VM_MEMTRIM_LOG 时写入日志）
+    const unResume = installResumeCheck(() => {
+      const sec = document.querySelector(app.page === 'workbench' ? 'section[aria-label="成片预览"]' : 'section[aria-label="预览与截取"]');
+      const v = sec?.querySelector('video') as HTMLVideoElement | null;
+      const segs = [...document.querySelectorAll('.seg')];
+      const si = segs.findIndex((x) => x.classList.contains('sel'));
+      return {
+        page: app.page,
+        scroll: (document.querySelector('.list[role=listbox]') as HTMLElement | null)?.scrollTop ?? null,
+        highlight: app.highlight,
+        previewId: app.previewId,
+        player: v && v.currentSrc ? { playing: !v.paused, t: v.currentTime, volume: v.volume, muted: v.muted } : null,
+        project: app.project ? { id: app.project.id, revision: app.project.revision, dirty: app.project.dirty, selected: si >= 0 ? '#' + si : null } : null,
+        jobs: Object.fromEntries(app.jobs.map((j) => [j.id, j.state])),
+      };
+    }, (r) => void invoke('report_resume', { record: r }).catch(() => {}));
+    return () => { removeEventListener('resize', measure); un.then((f) => f()); unClose.then((f) => f()); unResume(); };
   });
 
   function goExport(req: Record<string, unknown>) {
@@ -116,7 +133,7 @@
     </nav>
     <div class="search row grow">
       <Icon name="search" />
-      <input bind:this={searchEl} bind:value={app.search} placeholder="搜索英雄、地图、类型、标签、文件名（空格分词）" aria-label="搜索素材"
+      <input bind:this={searchEl} bind:value={app.search} oninput={() => (app.searchAt = performance.now())} placeholder="搜索英雄、地图、类型、标签、文件名（空格分词）" aria-label="搜索素材"
         onfocus={() => (app.page = 'library')} onkeydown={(e) => e.key === 'Escape' && ((app.search = ''), (e.target as HTMLInputElement).blur())} />
     </div>
     <button class="quiet" aria-label="任务" title="任务" onclick={() => (app.jobsOpen = !app.jobsOpen)}><Icon name="tasks" /><span class="lbl">任务</span>{#if running}<span class="badge">{running}</span>{/if}</button>

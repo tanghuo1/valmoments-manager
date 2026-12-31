@@ -10,6 +10,7 @@
   import Preview from '../components/Preview.svelte';
   import RangeBar from '../components/RangeBar.svelte';
   import { IDLE, type Player, type PlayerSnapshot } from '../lib/player';
+  import { SearchTracer, applyMore, applyReload, newRequestId, type LibView } from '../lib/searchflow';
 
   let { onexport, onworkbench, ontemplates }: { onexport: (req: Record<string, unknown>) => void; onworkbench: () => void; ontemplates: () => void } = $props();
 
@@ -28,6 +29,12 @@
   let nextOffset = $state<number | null>(null);
   let seq = 0;
   let version = 0;
+  // 第七轮 A：请求时间线（5 个时点 + 回包带回的后端三段），挂到 window.__vmSearchTrace 供测试和基准读取
+  const tracer = new SearchTracer();
+  (globalThis as any).__vmSearchTrace = tracer;
+  let currentRid: string | null = null;
+  let filterAt = 0;
+  let lastSend = 0;
   let loading = $state(false);
   let listEl: HTMLDivElement | undefined = $state();
   let scrollTop = $state(0);
@@ -65,8 +72,17 @@
   const rowH = $derived(grid ? Math.round((listW / cols - 12) * 9 / 16) + 58 : 58);
 
   function query(offset: number, limit = 60): Query {
+    const s = ++seq;
+    const rid = newRequestId(s);
+    currentRid = rid;
+    // 提交时点：最近一次输入/筛选操作（还没被前一次请求认领）；否则就是此刻（例如库变化触发的刷新）
+    const now = performance.now();
+    const typed = Math.max(app.searchAt, filterAt);
+    tracer.begin({ request_id: rid, seq: s, text: app.search, sort, submit: typed > lastSend ? typed : now });
+    lastSend = now;
     return {
-      seq: ++seq,
+      request_id: rid,
+      seq: s,
       text: app.search,
       category: matchKey ? null : category,
       days: matchKey ? null : days,
@@ -83,34 +99,56 @@
   export async function reload(keep = false) {
     const want = keep ? Math.max(60, items.length) : 60;
     const q = query(0, want);
+    const rid = q.request_id!;
     loading = true;
-    const r = await api.search(q, app.basket).catch((e) => (app.toast(hint(e), 'error'), null));
+    tracer.get(rid)!.send = performance.now();
+    let err = '';
+    const r = await api.search(q, app.basket).catch((e) => ((err = hint(e)), app.toast(err, 'error'), null));
+    tracer.received(rid, r, performance.now(), err);
     loading = false;
-    if (!r || r.seq !== seq) return; // 查询变更后丢弃旧回包
-    items = r.items;
-    total = r.total;
-    counts = r.counts;
-    hiddenSel = r.hidden_selected;
-    nextOffset = r.next_offset;
-    version = r.index_version;
+    if (!r) return;
+    // 查询变更后丢弃旧回包：不改列表、首屏、选中项和播放对象（规则见 lib/searchflow.ts，单测覆盖）
+    const next = applyReload(libView(), r, { seq, requestId: currentRid });
+    if (!next) return tracer.settle(rid, 'stale');
+    setLibView(next);
     if (!keep && listEl) listEl.scrollTop = 0;
-    if (app.previewId) {
-      const c = r.items.find((x) => x.id === app.previewId);
-      if (c) app.previewClip = c;
-    }
+    tracer.settle(rid, 'applied');
+    await tick();
+    tracer.mark(rid, 'list', performance.now());
+    // 首屏可见：列表 DOM 已更新后的下一帧绘制（两次 rAF，第二次回调时上一帧已提交）
+    requestAnimationFrame(() => requestAnimationFrame(() => tracer.mark(rid, 'visible', performance.now())));
+  }
+
+  function libView(): LibView {
+    return { items, total, counts, hiddenSel, nextOffset, version, highlight: app.highlight, previewId: app.previewId, previewClip: app.previewClip, playingId: snap.info?.clip_id ?? null };
+  }
+  function setLibView(n: LibView) {
+    items = n.items;
+    total = n.total;
+    counts = n.counts;
+    hiddenSel = n.hiddenSel;
+    nextOffset = n.nextOffset;
+    version = n.version;
+    if (n.previewClip !== app.previewClip) app.previewClip = n.previewClip;
   }
 
   async function more() {
     if (loading || nextOffset == null) return;
     loading = true;
-    const r = await api.search(query(nextOffset), app.basket).catch(() => null);
+    const q = query(nextOffset);
+    const rid = q.request_id!;
+    tracer.get(rid)!.send = performance.now();
+    const r = await api.search(q, app.basket).catch(() => null);
+    tracer.received(rid, r, performance.now(), r ? undefined : '翻页失败');
     loading = false;
-    if (!r || r.seq !== seq) return;
-    const have = new Set(items.map((c) => c.id));
-    items = [...items, ...r.items.filter((c) => !have.has(c.id))]; // 版本变化重新定位，不重复追加
-    nextOffset = r.next_offset;
-    version = r.index_version;
-    total = r.total;
+    if (!r) return;
+    const next = applyMore(libView(), r, { seq, requestId: currentRid }); // 版本变化重新定位，不重复追加
+    if (!next) return tracer.settle(rid, 'stale');
+    setLibView(next);
+    tracer.settle(rid, 'applied');
+    await tick();
+    tracer.mark(rid, 'list', performance.now());
+    requestAnimationFrame(() => requestAnimationFrame(() => tracer.mark(rid, 'visible', performance.now())));
   }
 
   $effect(() => {
@@ -376,7 +414,7 @@
       {:else}
         <div class="row wrap cats" role="tablist" aria-label="分类">
           {#each CATS as [k, label]}
-            <button role="tab" aria-selected={category === k} onclick={() => (category = k)}>
+            <button role="tab" aria-selected={category === k} onclick={() => ((filterAt = performance.now()), (category = k))}>
               {label}<span class="cnt">{counts[k] ?? 0}</span>
             </button>
           {/each}
@@ -386,7 +424,7 @@
         <select aria-label="时间范围" bind:value={days}>
           <option value={null}>全部时间</option><option value={1}>今天</option><option value={3}>最近 3 天</option><option value={7}>最近 7 天</option><option value={30}>最近 30 天</option>
         </select>
-        <select aria-label="排序" bind:value={sort}>{#each SORTS as [k, l]}<option value={k}>{l}</option>{/each}</select>
+        <select aria-label="排序" bind:value={sort} onchange={() => (filterAt = performance.now())}>{#each SORTS as [k, l]}<option value={k}>{l}</option>{/each}</select>
         <button class="quiet" aria-label={grid ? '切换为紧凑列表' : '切换为卡片'} title={grid ? '紧凑列表' : '卡片'} onclick={() => (grid = !grid)}><Icon name={grid ? 'list' : 'grid'} /></button>
       </div>
     </div>

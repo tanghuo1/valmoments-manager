@@ -131,7 +131,7 @@ pub fn watch(profile: &Path, out: &Path, timeout_min: u64, rep: &mut Report) -> 
         if !diff.is_empty() {
             field_bad.push(format!("{}：{}", mask(rid), diff.join("/")));
         }
-        if lat.map_or(true, |l| l > 60_000) {
+        if lat.is_none_or(|l| l > 60_000) {
             late.push(format!("{}：{}", mask(rid), lat.map_or("未关联".into(), |l| format!("{} ms", l))));
         }
         let anon = |v: &Value| {
