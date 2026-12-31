@@ -227,7 +227,7 @@ with tempfile.TemporaryDirectory() as td:
 
     # ---------------- 第七轮 W6：台账专属向量（bench-vectors.json 的 ledger_vectors）——附件、独立重算、摘要、最终 CSV 四处一致；
     # 合法场景清单（bench-scenario.json）对照轮转表、首帧、取消实例、查询序列与索引规模；证据矛盾判证据无效，完整数据超标判未达标。
-    def w6_bundle(d, mutate):
+    def w6_bundle(d, mutate, commit=C):
         play, mem = BP.good_fixture()
         sm = [1.0 + (i % 10) * 0.1 for i in range(50)]
         q = {'protocol': BP.PROTOCOL, 'n': 10000, 'queries': 50, 'samples_ms': sm, 'p50_ms': BP.pct(sm, 0.5), 'p95_ms': BP.pct(sm, 0.95),
@@ -265,11 +265,11 @@ with tempfile.TemporaryDirectory() as td:
         summ = json.loads(json.dumps(bench_cases + qcases))
         mutate('summary', play, mem, q, st, {'cases': {c['id']: c for c in summ}})
         os.makedirs(d, exist_ok=True)
-        summary(d, summ, commit=C, dirty=False, suite='Bench', environment={'logical_processors': 4})
+        summary(d, summ, commit=commit, dirty=False, suite='Bench', environment={'logical_processors': 4})
         for name, body in (('bench-cases.json', {'suite': 'bench', 'cases': bench_cases}), ('play01-diag.json', play), ('perf02-memory.json', mem),
                            ('search10k.json', q)):
             json.dump(body, open(os.path.join(d, name), 'w', encoding='utf-8'), ensure_ascii=False)
-        manifest(d)
+        manifest(d, commit=commit)
 
     def m_none(stage, play, mem, q, st, fix):
         pass
@@ -354,6 +354,48 @@ with tempfile.TemporaryDirectory() as td:
         else:
             ok = pr.returncode == 3 and v['reason'] in why and any('证据无效' in x for x in verdicts.values())
         check(name, ok, {'exit': pr.returncode, 'verdicts': verdicts, 'why': why[:160]})
+
+    # ---------------- 第七轮 W6 残余：按受测提交强制协议 2。删掉 protocol 字段不能再绕过切换帧号检查；
+    # 早于协议 2 的历史提交（BP.PRE_PROTOCOL2_COMMITS）仍按原规则容忍缺字段，保证历史运行可逐字节重算。
+    LEGACY = '99cb3e9aeed7c61c273b6c1f9bab89b9c0ed802e'
+    assert LEGACY in BP.PRE_PROTOCOL2_COMMITS and not BP.protocol_required(LEGACY) and BP.protocol_required(C)
+
+    def m_drop_protocol(stage, play, mem, q, st, fix, frame=None, search=True):
+        if stage == 'data':
+            play.pop('protocol', None)
+            if search:
+                q.pop('protocol', None)
+            if frame is not None:
+                for x in play['perf02']['switches']:
+                    x['frame'] = frame
+
+    W7 = [
+        # 名称, 变异, 受测提交, 期望（'invalid' = 退出 3 且原因含「未声明协议」；'pass' = 退出 0 且五行达标）
+        ('w7_protocol_dropped_switch_frame8_new_commit', lambda *a: m_drop_protocol(*a, frame=8), C, 'invalid'),
+        ('w7_protocol_dropped_only_new_commit', m_drop_protocol, C, 'invalid'),
+        ('w7_search_protocol_dropped_new_commit', lambda *a: a[3].pop('protocol', None) if a[0] == 'data' else None, C, 'invalid'),
+        ('w7_protocol_dropped_legacy_commit_control', m_drop_protocol, LEGACY, 'pass'),
+        ('w7_protocol_declared_new_commit_control', m_none, C, 'pass'),
+    ]
+    for name, mut, commit, want in W7:
+        r = os.path.join(td, name)
+        w6_bundle(os.path.join(r, 'v'), mut, commit=commit)
+        o = os.path.join(td, name + '-out')
+        pr = subprocess.run([sys.executable, os.path.join(HERE, '..', 'ledger.py'), r, o, commit, '100', '1'], capture_output=True)
+        rows = list(csv.DictReader(open(os.path.join(o, 'benchmarks.csv'), encoding='utf-8-sig')))
+        info = json.load(open(os.path.join(o, 'ledger.json'), encoding='utf-8'))
+        rr = [x for x in rows if x['版本'].startswith('Rust') and (x['场景'] in ('压力恢复', '组合查询') or (x['场景'] == '切换视频' and 'H.264' in x['样本']))]
+        verdicts = {f"{x['场景']}/{x['指标']}": x['判定'] for x in rr}
+        why = '；'.join(p['problem'] for p in info['evidence_problems'])
+        if want == 'pass':
+            ok = pr.returncode == 0 and not why and len(verdicts) == 5 and all('达标' in x and '未达标' not in x for x in verdicts.values())
+        else:
+            ok = pr.returncode == 3 and '未声明协议' in why and any('证据无效' in x for x in verdicts.values())
+            if name.startswith('w7_search'):
+                ok = ok and '证据无效' in verdicts.get('组合查询/提交至可见', '') and '检索附件' in why
+            else:
+                ok = ok and '证据无效' in verdicts.get('切换视频/点击至正确首帧', '') and all('证据无效' in v for k, v in verdicts.items() if k.startswith('压力恢复'))
+        check(name, ok, {'exit': pr.returncode, 'verdicts': verdicts, 'why': why[:200]})
 
 fail = [r for r in results if r['status'] != 'PASS']
 for r in results:

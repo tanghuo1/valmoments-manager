@@ -28,9 +28,11 @@ def tool(name):
 
 
 def try_encode(ffmpeg, enc):
-    r = subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=256x144:r=30:d=0.1',
-                        '-frames:v', '1', '-c:v', enc, '-f', 'null', '-'], capture_output=True, text=True)
-    return r.returncode == 0, (r.stderr or '').strip()[-300:]
+    # 随包 ffmpeg 不含 lavfi 输入与 color 源（只开 file/pipe 协议），试编码改用 rawvideo 管道输入的一帧灰图
+    frame = bytes([128]) * (256 * 144 * 3 // 2)
+    r = subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', '256x144', '-r', '30',
+                        '-i', 'pipe:0', '-frames:v', '1', '-c:v', enc, '-f', 'null', '-'], input=frame, capture_output=True)
+    return r.returncode == 0, (r.stderr or b'').decode('utf-8', 'replace').strip()[-300:]
 
 
 def probe(ffprobe, f):

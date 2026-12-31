@@ -211,7 +211,7 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
         if not isinstance(d, dict) or not isinstance(d.get('samples'), list) or not d['samples'] or not d.get('planned'):
             return '缺少逐次样本'
         if cid.startswith('PLAY-01'):
-            probs, re_ = BP.check_play(d)
+            probs, re_ = BP.check_play(d, require_protocol=BP.protocol_required(summary.get('commit') if isinstance(summary, dict) else None))
             m = case.get('metrics') or {}
             if not probs and isinstance(m, dict) and 'p50_ms' in m and not BP._close(m.get('p50_ms'), re_.get('p50_ms'), BP.TOL_MS):
                 probs.append(f"摘要 P50 {m.get('p50_ms')} 与原始重算 {re_.get('p50_ms')} 不符")
@@ -237,7 +237,8 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
             except Exception:  # noqa: BLE001
                 return '同目录缺少 play01-diag.json，无法核对阶段时刻与切换、取消记录'
             lp = ((summary.get('environment') or {}).get('logical_processors') if isinstance(summary, dict) else None)
-            probs, re_ = BP.check_perf02(play, d, lp if BP._num(lp) else None)
+            probs, re_ = BP.check_perf02(play, d, lp if BP._num(lp) else None,
+                                         require_protocol=BP.protocol_required(summary.get('commit') if isinstance(summary, dict) else None))
             m = case.get('metrics') or {}
             sv = ((m.get('switches') or {}).get('valid') if isinstance(m, dict) else None)
             if not probs and sv is not None and sv != re_.get('switch_valid'):
@@ -268,7 +269,7 @@ def validate_attachment(path, cid, dep, summary, case, own=True):
     if name == 'search10k.json':
         if not isinstance(d, dict) or not isinstance(d.get('samples_ms'), list) or not d['samples_ms']:
             return '缺少逐次耗时'
-        probs, re_ = BP.check_search(d)
+        probs, re_ = BP.check_search(d, require_protocol=BP.protocol_required(summary.get('commit') if isinstance(summary, dict) else None))
         key = {'BENCH.query_10k': '10k', 'BENCH.query_1k': '1k'}.get(cid)
         if not probs and key and key in re_:
             probs += quantile_problems(cid, case, re_[key], f'（{key}）')

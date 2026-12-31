@@ -33,6 +33,32 @@ SWITCH_TABLE = list(_P['switch_table'])
 QUERY_SEQUENCE = list(_Q['query_sequence'])
 TOL_MS, TOL_MIB, TOL_CPU = SCENARIO['tolerance']['ms'], SCENARIO['tolerance']['mib'], SCENARIO['tolerance']['cpu_pct']
 
+# 第七轮 W6 残余：按受测提交强制协议 2。协议 2（场景清单 + 切换帧号）从第七轮首个推送提交 1de6395f 起由 bench.ts / vmtest 写出；
+# 下列提交的 CI 产物早于协议 2（第一～六轮受测提交、第六轮中间提交 ce20e286 与文档提交 d9ec311b），只对它们容忍缺少 protocol 字段。
+# 其余提交（含不认识的提交）一律要求附件声明协议 2：删掉 protocol 字段不再能绕过切换帧号检查。
+PRE_PROTOCOL2_COMMITS = frozenset({
+    'caec287fef84d18b1e859d0bb3842f5d1cc04bfa',  # 第一轮 run 51926188360
+    'bb545fc152316fb54e30089ab3fd0e379e12f6dc',  # 第二轮 run 52065354605
+    'fb021a0db1fb58686d11c7f49e18049ac97e4b7a',  # 第三轮 run 52522159292
+    'd0b977a89344875e9d093db5b2272f42c64a3f26',  # 第四轮 run 52662786556
+    '7fd065c51c9d045452326410c74aee6439dc1bc2',  # 第五轮 run 52709372375
+    'ce20e2869617b5ca8f664fc0b38886cea429b55d',  # 第六轮中间提交 run 52761106201
+    '99cb3e9aeed7c61c273b6c1f9bab89b9c0ed802e',  # 第六轮 run 52768434755
+    'd9ec311bf57ba7e214bbf1cb4963800f32014dd0',  # 第六轮文档提交
+})
+
+
+def protocol_required(commit):
+    """受测提交是否必须带协议 2 的附件（不在早期名单里的提交一律必须）。"""
+    return bool(commit) and commit not in PRE_PROTOCOL2_COMMITS
+
+
+def _require_problem(d, required, what):
+    if required and (not isinstance(d, dict) or d.get('protocol') != PROTOCOL):
+        got = d.get('protocol') if isinstance(d, dict) else None
+        return [f"{what}未声明协议 {PROTOCOL}（{'缺 protocol 字段' if got is None else f'声明 {got}'}；受测提交不早于协议 2，必须声明）"]
+    return []
+
 
 def _num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
@@ -48,7 +74,7 @@ def _close(a, b, tol):
 
 
 # ---------------------------------------------------------------- 检索（search10k.json）
-def check_search(d):
+def check_search(d, require_protocol=False):
     """10k 与 1k 各 50 次有效耗时；查询序列（含排序）与索引规模逐项对照协议版本；摘要分位与重算一致。返回 (问题列表, 重算)。
     重算里的 threshold_problems 是「数据完整但未达阈值」，不算证据问题。"""
     probs, out = [], {}
@@ -71,6 +97,8 @@ def check_search(d):
             probs.append(f"{bad_t} 条查询词不在协议词表内，{bad_s} 条排序不在协议排序（{'/'.join(_Q['sorts'])}）之内")
     if 'protocol' in d and d.get('protocol') != PROTOCOL:
         probs.append(f"附件声明协议 {d.get('protocol')}，台账协议 {PROTOCOL}")
+    elif 'protocol' not in d:
+        probs += _require_problem(d, require_protocol, '检索附件')
     thr = []
     for name, blk, n in (('10k', d, _Q['index_sizes']['10k']), ('1k', d.get('n1000') or {}, _Q['index_sizes']['1k'])):
         ms = blk.get('samples_ms') if isinstance(blk, dict) else None
@@ -125,7 +153,7 @@ def check_idle(d, min_samples=55):
 
 
 # ---------------------------------------------------------------- PLAY-01 诊断（play01-diag.json 的 samples）
-def check_play(d):
+def check_play(d, require_protocol=False):
     """素材、每轮顺序、首帧期望都对照场景清单；样本自报的 expect_frame / config.target_frame 只用来对照，不当期望。"""
     probs, out = [], {}
     if not isinstance(d, dict) or not isinstance(d.get('samples'), list):
@@ -137,6 +165,8 @@ def check_play(d):
         probs.append(f"配置自报首帧期望第 {cfg.get('target_frame')} 帧，场景要求第 {FIRST_FRAME} 帧（不采信自报期望）")
     if 'protocol' in d and d.get('protocol') != PROTOCOL:
         probs.append(f"附件声明协议 {d.get('protocol')}，台账协议 {PROTOCOL}")
+    elif 'protocol' not in d:
+        probs += _require_problem(d, require_protocol, 'PLAY 附件')
     s = d['samples']
     mapping, rev, ok_ms, bad = {}, {}, [], 0
     sets = []
@@ -226,7 +256,7 @@ def _cpu_pct(w, lp):
     return 100.0 * (w[-1][2] - w[0][2]) / span / max(float(lp), 1.0)
 
 
-def check_perf02(play, mem, lp=None):
+def check_perf02(play, mem, lp=None, require_protocol=False):
     """返回 (问题列表, 重算)。规则与 bench.rs analyze 的 PERF-02 部分一致。
     第七轮 W6：切换逐轮对照场景轮转表（目标、顺序、次数、实际打开；协议 2 的附件另核首帧），取消逐轮核对 5 个不同的真实任务；
     每轮恢复均值（给出 lp 时连同 CPU）重算后放在 recovery 里，超阈值写 threshold_problems（数据完整但不达标，不是证据问题）。"""
@@ -314,7 +344,9 @@ def check_perf02(play, mem, lp=None):
         if len(rs) != SWITCHES or len(set(seqs)) != SWITCHES or len(good) != SWITCHES:
             probs.append(f'第 {r} 轮切换 {len(rs)} 条、不同序号 {len(set(seqs))}、有效 {len(good)}（协议各 {SWITCHES}）')
     # W6：轮转表逐轮核对（第 k 条记录必须是序号 k、目标是轮转表第 k 项、实际打开的就是该素材、读到的画面码相同；各段次数与轮转表一致）
-    v2 = play.get('protocol') == PROTOCOL
+    v2 = play.get('protocol') == PROTOCOL or require_protocol
+    if require_protocol and play.get('protocol') != PROTOCOL:
+        probs += _require_problem(play, True, '切换记录（play01-diag.json）')
     want = {}
     for c in SWITCH_TABLE:
         want[c] = want.get(c, 0) + 1

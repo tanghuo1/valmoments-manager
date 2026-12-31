@@ -40,15 +40,30 @@ pub(super) fn gen_src(t: &vm_media::MediaTools, out: &Path, w: u32, h: u32, secs
     let raw = out.with_extension("raw.mp4");
     // post 以 -vf 开头时在编码阶段应用（例如 setsar：码流与容器的像素比一致；只改码流会被容器里的 1:1 盖住）
     let (enc_vf, post): (&[&str], &[&str]) = if post.first() == Some(&"-vf") { (&post[..2], &post[2..]) } else { (&[], post) };
-    let st = std::process::Command::new(&t.ffmpeg)
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i"])
-        .arg(format!("color=c=0x{gray:02x}{gray:02x}{gray:02x}:s={w}x{h}:r=60:d={secs}"))
+    // 随包 ffmpeg 为轻量只开 file/pipe 协议、不含 lavfi 输入设备与 color 源（第七轮 CI 52981441908 在 Windows 报
+    // 「Error opening input file color=…: Invalid argument」）。改为 rawvideo 管道输入（与 commands.rs 的 gen_marked_video 相同做法），
+    // 亮度按 lavfi color 源的 BT.601 有限范围换算（Y = 16 + gray×219/255），帧标与原先一致；色度 128（无色）。
+    use std::io::Write;
+    let y = (16 + (gray as u32 * 219 + 127) / 255) as u8;
+    let (wu, hu) = (w as usize, h as usize);
+    let mut child = std::process::Command::new(&t.ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s"])
+        .arg(format!("{w}x{h}"))
+        .args(["-r", "60", "-i", "pipe:0"])
         .args(enc_vf)
         .args(["-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p"])
         .arg(&raw)
-        .status()
-        .unwrap();
-    assert!(st.success(), "生成合成片失败");
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .expect("启动 ffmpeg");
+    let mut frame = vec![y; wu * hu];
+    frame.extend(std::iter::repeat_n(128u8, 2 * (wu / 2) * (hu / 2)));
+    let mut si = child.stdin.take().unwrap();
+    for _ in 0..secs * 60 {
+        si.write_all(&frame).unwrap();
+    }
+    drop(si);
+    assert!(child.wait().unwrap().success(), "生成合成片失败");
     if pre.is_empty() && post.is_empty() {
         std::fs::rename(&raw, out).unwrap();
         return;
