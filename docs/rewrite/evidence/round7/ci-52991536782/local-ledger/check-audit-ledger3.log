@@ -1,0 +1,6 @@
+# python3 ValMoments/docs/rewrite/tools/check_audit_ledger3.py <out>/omission.json <out>/verdict.json
+[PASS] AUDIT_LEDGER3.complete_keeps_pass: {"VM-27": "PASS", "MED-03": "PASS", "MED-05": "PASS"}
+[PASS] AUDIT_LEDGER3.missing_media_not_pass: {"acc": {"VM-27": "NOT_RUN", "MED-03": "NOT_RUN", "MED-05": "NOT_RUN"}, "code": 3}
+[PASS] AUDIT_LEDGER3.damaged_media_not_pass: {"acc": {"VM-27": "NOT_RUN", "MED-03": "NOT_RUN", "MED-05": "NOT_RUN"}, "code": 3}
+[PASS] AUDIT_LEDGER3.wrong_attempt_not_pass: {"VM-27": "NOT_RUN", "MED-03": "NOT_RUN", "MED-05": "NOT_RUN"}
+exit=0

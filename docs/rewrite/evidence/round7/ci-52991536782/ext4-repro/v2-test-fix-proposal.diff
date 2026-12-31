@@ -1,0 +1,15 @@
+--- ValMoments/desktop/crates/library/src/reconnect.rs	2026-12-31 02:37:42.036260655 +0000
++++ b/desktop/crates/library/src/reconnect.rs (第八轮建议，未提交)	2026-12-31 16:14:25.023770762 +0000
+@@ -703,8 +703,11 @@
+         std::fs::write(&f, bytes(1, 300_000)).unwrap();
+         let src = crate::scan::add_source(&c, &d.join("lib").to_string_lossy(), "game", "user").unwrap();
+         crate::scan::scan_source(&c, &src, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+-        std::fs::remove_file(&f).unwrap();
++        // 第八轮建议修法（草案）：旧文件先改名到库外保持存活，新文件必然拿到新 inode
++        let old_id = crate::paths::file_identity(&f);
++        std::fs::rename(&f, d.join("outside").join("a.old.mp4")).unwrap();
+         std::fs::write(&f, bytes(9, 300_000)).unwrap();
++        assert_ne!(crate::paths::file_identity(&f), old_id, "前提：新文件身份必须不同");
+         let before = dump(&c);
+         c.execute_batch("CREATE TEMP TRIGGER v2_scan BEFORE UPDATE OF superseded_by ON clips BEGIN SELECT RAISE(ABORT, 'v2_scan'); END;")
+             .unwrap();

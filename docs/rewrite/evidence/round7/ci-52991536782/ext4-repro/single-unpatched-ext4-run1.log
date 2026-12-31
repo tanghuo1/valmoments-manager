@@ -1,0 +1,19 @@
+
+running 1 test
+test reconnect::tests::v2_scan_replace_rolls_back_as_a_unit ... FAILED
+
+failures:
+
+---- reconnect::tests::v2_scan_replace_rolls_back_as_a_unit stdout ----
+
+thread 'reconnect::tests::v2_scan_replace_rolls_back_as_a_unit' (34491) panicked at crates/library/src/reconnect.rs:711:9:
+assertion failed: crate::scan::scan_source(&c, &src,
+        &std::sync::atomic::AtomicBool::new(false)).is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reconnect::tests::v2_scan_replace_rolls_back_as_a_unit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.03s
+

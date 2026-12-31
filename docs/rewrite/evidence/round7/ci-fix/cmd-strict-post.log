@@ -1,0 +1,28 @@
+# 2026-12-31T14:52:12Z VM_FFMPEG_DIR=ffstrict cargo test --locked -p valmoments-studio --bin valmoments-studio -- commands::tests --test-threads=1
+   Compiling valmoments-studio v0.1.0 (ValMoments/desktop/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 00s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 17 tests
+test commands::tests::cmd_v1_restored_draft_does_not_overwrite_other_project ... ok
+test commands::tests::cmd_v2_v3_reconnect_token_and_rollback ... ok
+test commands::tests::cmd_w1_open_pending_and_in_memory_restore_never_overwrite_changed_base ... ok
+test commands::tests::cmd_w3_save_not_restored_is_reported_and_retry_succeeds ... ok
+test commands::tests::cmd_w4_commit_failure_keeps_session_connection_and_retry ... ok
+test commands::tests::cmd_w5_confirm_token_expires_after_10_minutes ... ok
+test commands::tests::cmd_w5_mismatch_and_stale_share_one_token_flow ... ok
+test commands::tests::cmd_w5_two_decodable_videos_probe_reconnect_undo_save_export ... ok
+test commands::tests::review6_rc_good_control ... ok
+test commands::tests::review6_rc_indexed_during_prompt ... ok
+test commands::tests::review6_rc_mismatch_swapped ... ok
+test commands::tests::review6_rc_release_failure ... ok
+test commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen ... ok
+test commands::tests_b::cmd_b_workbench_flow_matrix ... ok
+test commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar ... ok
+test commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen ... ok
+test commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 53.13s
+
+exit=0
+done

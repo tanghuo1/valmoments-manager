@@ -1,0 +1,243 @@
+{
+ "pairs": 5,
+ "median": {
+  "idle_ws_private_avg_mib": {
+   "off": 69.5,
+   "on": 70.7,
+   "diff": -0.29999999999999716
+  },
+  "bg_ws_private_avg_mib": {
+   "off": 66.7,
+   "on": 34.9,
+   "diff": -31.800000000000004
+  },
+  "restore_ws_private_avg_mib": {
+   "off": 50.5,
+   "on": 32.5,
+   "diff": -17.5
+  },
+  "idle_cpu_pct": {
+   "off": 0.039,
+   "on": 0.052,
+   "diff": 0.039
+  },
+  "bg_cpu_pct": {
+   "off": 0.065,
+   "on": 0.039,
+   "diff": 0.013
+  }
+ },
+ "detail": [
+  {
+   "pair": 1,
+   "off": {
+    "idle_ws_private_avg_mib": 69.5,
+    "bg_ws_private_avg_mib": 66.7,
+    "restore_ws_private_avg_mib": 55.7,
+    "idle_cpu_pct": 0.065,
+    "bg_cpu_pct": 0.117
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 70.7,
+    "bg_ws_private_avg_mib": 34.9,
+    "restore_ws_private_avg_mib": 35.6,
+    "idle_cpu_pct": 0.052,
+    "bg_cpu_pct": 0.234
+   },
+   "diff": {
+    "idle_ws_private_avg_mib": 1.2000000000000028,
+    "bg_ws_private_avg_mib": -31.800000000000004,
+    "restore_ws_private_avg_mib": -20.1,
+    "idle_cpu_pct": -0.013000000000000005,
+    "bg_cpu_pct": 0.117
+   },
+   "bg_parts_off": {
+    "main": 4.0,
+    "webview-browser": 23.7,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 8.4,
+    "webview-utility": 8.7,
+    "webview-renderer": 20.4
+   },
+   "bg_parts_on": {
+    "main": 3.4,
+    "webview-browser": 2.3,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 0.8,
+    "webview-utility": 0.8,
+    "webview-renderer": 0.0
+   },
+   "residue_off": null,
+   "residue_on": null
+  },
+  {
+   "pair": 2,
+   "off": {
+    "idle_ws_private_avg_mib": 70.9,
+    "bg_ws_private_avg_mib": 68.3,
+    "restore_ws_private_avg_mib": 50.5,
+    "idle_cpu_pct": 0.013,
+    "bg_cpu_pct": 0.013
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 33.7,
+    "restore_ws_private_avg_mib": 32.5,
+    "idle_cpu_pct": 0.052,
+    "bg_cpu_pct": 0.039
+   },
+   "diff": {
+    "idle_ws_private_avg_mib": -2.700000000000003,
+    "bg_ws_private_avg_mib": -34.599999999999994,
+    "restore_ws_private_avg_mib": -18.0,
+    "idle_cpu_pct": 0.039,
+    "bg_cpu_pct": 0.026000000000000002
+   },
+   "bg_parts_off": {
+    "main": 3.4,
+    "webview-browser": 24.5,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 8.0,
+    "webview-utility": 8.3,
+    "webview-renderer": 20.5
+   },
+   "bg_parts_on": {
+    "main": 3.5,
+    "webview-browser": 3.3,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 0.8,
+    "webview-utility": 0.8,
+    "webview-renderer": 0.0
+   },
+   "residue_off": null,
+   "residue_on": null
+  },
+  {
+   "pair": 3,
+   "off": {
+    "idle_ws_private_avg_mib": 72.5,
+    "bg_ws_private_avg_mib": 68.6,
+    "restore_ws_private_avg_mib": 51.2,
+    "idle_cpu_pct": 0.169,
+    "bg_cpu_pct": 0.104
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 71.5,
+    "bg_ws_private_avg_mib": 35.6,
+    "restore_ws_private_avg_mib": 35.5,
+    "idle_cpu_pct": 0.039,
+    "bg_cpu_pct": 0.052
+   },
+   "diff": {
+    "idle_ws_private_avg_mib": -1.0,
+    "bg_ws_private_avg_mib": -32.99999999999999,
+    "restore_ws_private_avg_mib": -15.700000000000003,
+    "idle_cpu_pct": -0.13,
+    "bg_cpu_pct": -0.052
+   },
+   "bg_parts_off": {
+    "main": 3.5,
+    "webview-browser": 24.8,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 8.3,
+    "webview-utility": 8.5,
+    "webview-renderer": 20.7
+   },
+   "bg_parts_on": {
+    "main": 3.5,
+    "webview-browser": 3.4,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 0.8,
+    "webview-utility": 0.8,
+    "webview-renderer": 0.0
+   },
+   "residue_off": null,
+   "residue_on": null
+  },
+  {
+   "pair": 4,
+   "off": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 65.2,
+    "restore_ws_private_avg_mib": 47.9,
+    "idle_cpu_pct": 0.026,
+    "bg_cpu_pct": 0.065
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 70.8,
+    "bg_ws_private_avg_mib": 34.9,
+    "restore_ws_private_avg_mib": 32.4,
+    "idle_cpu_pct": 0.182,
+    "bg_cpu_pct": 0.013
+   },
+   "diff": {
+    "idle_ws_private_avg_mib": 2.5999999999999943,
+    "bg_ws_private_avg_mib": -30.300000000000004,
+    "restore_ws_private_avg_mib": -15.5,
+    "idle_cpu_pct": 0.156,
+    "bg_cpu_pct": -0.052000000000000005
+   },
+   "bg_parts_off": {
+    "main": 3.6,
+    "webview-browser": 24.7,
+    "webview-crashpad-handler": 1.8,
+    "webview-utility": 8.7,
+    "webview-gpu-process": 8.2,
+    "webview-renderer": 17.5
+   },
+   "bg_parts_on": {
+    "main": 3.5,
+    "webview-browser": 2.5,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 0.8,
+    "webview-utility": 0.8,
+    "webview-renderer": 0.0
+   },
+   "residue_off": null,
+   "residue_on": null
+  },
+  {
+   "pair": 5,
+   "off": {
+    "idle_ws_private_avg_mib": 68.2,
+    "bg_ws_private_avg_mib": 65.3,
+    "restore_ws_private_avg_mib": 49.8,
+    "idle_cpu_pct": 0.039,
+    "bg_cpu_pct": 0.013
+   },
+   "on": {
+    "idle_ws_private_avg_mib": 67.9,
+    "bg_ws_private_avg_mib": 33.8,
+    "restore_ws_private_avg_mib": 32.3,
+    "idle_cpu_pct": 0.091,
+    "bg_cpu_pct": 0.026
+   },
+   "diff": {
+    "idle_ws_private_avg_mib": -0.29999999999999716,
+    "bg_ws_private_avg_mib": -31.5,
+    "restore_ws_private_avg_mib": -17.5,
+    "idle_cpu_pct": 0.052,
+    "bg_cpu_pct": 0.013
+   },
+   "bg_parts_off": {
+    "main": 3.7,
+    "webview-browser": 25.4,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 8.4,
+    "webview-utility": 8.4,
+    "webview-renderer": 17.6
+   },
+   "bg_parts_on": {
+    "main": 3.6,
+    "webview-browser": 3.1,
+    "webview-crashpad-handler": 1.8,
+    "webview-gpu-process": 0.8,
+    "webview-utility": 0.8,
+    "webview-renderer": 0.0
+   },
+   "residue_off": null,
+   "residue_on": null
+  }
+ ],
+ "note": "同一安装包、同一虚拟机交替运行；关闭=VM_HIDDEN_SUSPEND=0；空库；只说明最小化挂起这一项的影响"
+}

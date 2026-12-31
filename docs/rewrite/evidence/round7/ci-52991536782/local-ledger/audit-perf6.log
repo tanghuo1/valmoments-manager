@@ -1,0 +1,15 @@
+# python3 ValMoments/docs/rewrite/tools/audit_perf6.py ValMoments/docs/rewrite <out>/root <out>/perf6.json
+normal 0 True [{'metric': '点击至正确首帧', 'received': '50', 'judgement': '诊断达标'}]
+one_frame_only 3 True [{'metric': '点击至正确首帧', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+one_query_only 3 True [{'metric': '提交至可见', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+one_memory_point 3 True [{'metric': '私有工作集峰值', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+play_minus_one 3 True [{'metric': '点击至正确首帧', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+play_duplicate 3 True [{'metric': '点击至正确首帧', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+query_nonnumeric 3 True [{'metric': '提交至可见', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+query_summary_tampered 3 True [{'metric': '提交至可见', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+query_reordered_legal 0 True [{'metric': '提交至可见', 'received': '50', 'judgement': '检索层达标'}]
+query_rounding_legal 0 True [{'metric': '提交至可见', 'received': '50', 'judgement': '检索层达标'}]
+memory_out_of_order 3 True [{'metric': '私有工作集峰值', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+idle_truncated 3 True [{'metric': '进程组 CPU 均值', 'received': '未知', 'judgement': '证据无效（不能判定）'}]
+cross_run_manifest 3 True [{'metric': '点击至正确首帧', 'received': 'NOT_RUN', 'judgement': 'NOT_RUN'}]
+exit=0

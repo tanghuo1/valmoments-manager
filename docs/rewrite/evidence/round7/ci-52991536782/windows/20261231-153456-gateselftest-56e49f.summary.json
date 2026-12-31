@@ -1,0 +1,481 @@
+{
+  "run_id": "20261231-153456-gateselftest-56e49f",
+  "commit": "a5f9a22a5b7233887df7872749efd11394213188",
+  "dirty": false,
+  "suite": "GateSelfTest",
+  "inject": "",
+  "ci_run": "52991536782",
+  "synthetic": true,
+  "started": "2026-12-31T15:34:56.1093416+00:00",
+  "seconds": 33,
+  "environment": {
+    "os": "Unix 7.0.0.1021",
+    "logical_processors": 4,
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "node": "v24.24.0",
+    "ffmpeg": null
+  },
+  "build_status": "NOT_APPLICABLE",
+  "automated_status": "PASS",
+  "release_status": "HOLD",
+  "exit_code": 0,
+  "expected": [],
+  "counts": {
+    "pass": 50,
+    "fail": 0,
+    "blocked_or_not_run": 0,
+    "manual_not_run": 0
+  },
+  "cases": [
+    {
+      "id": "GATE.unknown_suite",
+      "status": "PASS",
+      "expected": "拼错的 -Group 值在执行前报错，不运行 All",
+      "actual": "退出码 1，新生成结果目录 0 个",
+      "evidence": "child--Group_Preflite-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.unknown_param",
+      "status": "PASS",
+      "expected": "未知参数在执行前报错",
+      "actual": "退出码 2，新生成结果目录 0 个",
+      "evidence": "child--Suit_Core-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.group_alias",
+      "status": "PASS",
+      "expected": "-Group 与 -Suite 等价；合格输入判定通过（退出 0）",
+      "actual": "退出码 0，新生成结果目录 1 个",
+      "evidence": "child--Group_BenchAnalyze-.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_zero_videos",
+      "status": "PASS",
+      "expected": "注入 zero_videos 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-zero_videos.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_sample",
+      "status": "PASS",
+      "expected": "注入 missing_sample 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_sample.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_cancel",
+      "status": "PASS",
+      "expected": "注入 missing_cancel 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_cancel.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_switch",
+      "status": "PASS",
+      "expected": "注入 missing_switch 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_switch.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_mem_window",
+      "status": "PASS",
+      "expected": "注入 missing_mem_window 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_mem_window.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_wrong_frame",
+      "status": "PASS",
+      "expected": "注入 wrong_frame 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-wrong_frame.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_one_clip_50",
+      "status": "PASS",
+      "expected": "注入 one_clip_50 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-one_clip_50.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_duplicate_fill",
+      "status": "PASS",
+      "expected": "注入 duplicate_fill 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-duplicate_fill.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_negative_ms",
+      "status": "PASS",
+      "expected": "注入 negative_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-negative_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_duplicate_cancel",
+      "status": "PASS",
+      "expected": "注入 duplicate_cancel 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-duplicate_cancel.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_ws",
+      "status": "PASS",
+      "expected": "注入 missing_ws 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_ws.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_peak_window",
+      "status": "PASS",
+      "expected": "注入 missing_peak_window 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-missing_peak_window.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_short_dense_window",
+      "status": "PASS",
+      "expected": "注入 short_dense_window 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-short_dense_window.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_missing_ms",
+      "status": "PASS",
+      "expected": "注入 switch_missing_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_missing_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_string_ms",
+      "status": "PASS",
+      "expected": "注入 switch_string_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_string_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_zero_ms",
+      "status": "PASS",
+      "expected": "注入 switch_zero_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_zero_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_negative_ms",
+      "status": "PASS",
+      "expected": "注入 switch_negative_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_negative_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_huge_ms",
+      "status": "PASS",
+      "expected": "注入 switch_huge_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_huge_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_wrong_frame_ok",
+      "status": "PASS",
+      "expected": "注入 switch_wrong_frame_ok 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_wrong_frame_ok.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_dup_seq",
+      "status": "PASS",
+      "expected": "注入 switch_dup_seq 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_dup_seq.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_seq_out_of_range",
+      "status": "PASS",
+      "expected": "注入 switch_seq_out_of_range 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_seq_out_of_range.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_play_missing_ms",
+      "status": "PASS",
+      "expected": "注入 play_missing_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-play_missing_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_play_string_ms",
+      "status": "PASS",
+      "expected": "注入 play_string_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-play_string_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_play_zero_ms",
+      "status": "PASS",
+      "expected": "注入 play_zero_ms 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-play_zero_ms.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_play_frame_8",
+      "status": "PASS",
+      "expected": "注入 play_frame_8 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-play_frame_8.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_play_clip_swapped",
+      "status": "PASS",
+      "expected": "注入 play_clip_swapped 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-play_clip_swapped.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_opened_wrong",
+      "status": "PASS",
+      "expected": "注入 switch_opened_wrong 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_opened_wrong.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_mapping_shift",
+      "status": "PASS",
+      "expected": "注入 switch_mapping_shift 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_mapping_shift.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_missing_opened",
+      "status": "PASS",
+      "expected": "注入 switch_missing_opened 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_missing_opened.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_switch_missing_clip_id",
+      "status": "PASS",
+      "expected": "注入 switch_missing_clip_id 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-switch_missing_clip_id.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_reuse_recovery_window",
+      "status": "PASS",
+      "expected": "注入 reuse_recovery_window 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-reuse_recovery_window.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_truncate_peak_half",
+      "status": "PASS",
+      "expected": "注入 truncate_peak_half 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-truncate_peak_half.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_dense_duplicate_times",
+      "status": "PASS",
+      "expected": "注入 dense_duplicate_times 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-dense_duplicate_times.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_duplicate_mark",
+      "status": "PASS",
+      "expected": "注入 duplicate_mark 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-duplicate_mark.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_switch_one_clip_300",
+      "status": "PASS",
+      "expected": "注入 w6_switch_one_clip_300 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_switch_one_clip_300.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_switch_order_swap",
+      "status": "PASS",
+      "expected": "注入 w6_switch_order_swap 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_switch_order_swap.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_switch_frame_8",
+      "status": "PASS",
+      "expected": "注入 w6_switch_frame_8 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_switch_frame_8.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_switch_frame_missing",
+      "status": "PASS",
+      "expected": "注入 w6_switch_frame_missing 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_switch_frame_missing.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_play_first_frame_8",
+      "status": "PASS",
+      "expected": "注入 w6_play_first_frame_8 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_play_first_frame_8.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_play_target_frame_8",
+      "status": "PASS",
+      "expected": "注入 w6_play_target_frame_8 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_play_target_frame_8.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_play_order_swap",
+      "status": "PASS",
+      "expected": "注入 w6_play_order_swap 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_play_order_swap.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_cancels_all_round1",
+      "status": "PASS",
+      "expected": "注入 w6_cancels_all_round1 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_cancels_all_round1.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_w6_recovery_round2_512mib",
+      "status": "PASS",
+      "expected": "注入 w6_recovery_round2_512mib 后判定失败（退出 1）",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_BenchAnalyze-w6_recovery_round2_512mib.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_missing_dep",
+      "status": "PASS",
+      "expected": "缺少 cargo 时完整生成 BLOCKED 结果并退出 2（脚本自身不报错）",
+      "actual": "退出码 2，新生成结果目录 1 个",
+      "evidence": "child--Suite_Core-missing_dep.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.inject_fail_assert",
+      "status": "PASS",
+      "expected": "注入一条失败断言后退出 1",
+      "actual": "退出码 1，新生成结果目录 1 个",
+      "evidence": "child--Suite_Core-fail_assert.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.case_merge_selftest",
+      "status": "PASS",
+      "expected": "同一用例 ID 多次结果合并：PASS 覆盖 NOT_RUN，FAIL 优先，BLOCKED 保留，只有 NOT_RUN 不算过",
+      "actual": "退出码 0",
+      "evidence": "case-merge-selftest.log",
+      "reason": "",
+      "kind": "automated"
+    },
+    {
+      "id": "GATE.missing_dep_summary_complete",
+      "status": "PASS",
+      "expected": "缺依赖时 summary.json 完整、结论 BLOCKED、无脚本异常",
+      "actual": "BLOCKED，用例 13 条",
+      "evidence": "",
+      "reason": "",
+      "kind": "automated"
+    }
+  ]
+}

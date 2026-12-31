@@ -1,0 +1,3 @@
+<work>/ffstrict/ffmpeg libx264 (True, '') h264_nvenc False
+/usr/bin/ffmpeg libx264 (True, '') h264_nvenc False
+exit=0

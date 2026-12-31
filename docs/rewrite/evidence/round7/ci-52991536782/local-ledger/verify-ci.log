@@ -1,0 +1,4 @@
+# python3 <out>/repro7/verify-ci.py <art> <out>/recalc <out>/verified.json
+{'verified_files': 449, 'manifests': 5, 'acceptance.csv': {'n': 72, 'normalized_diff': 0}, 'benchmarks.csv': {'n': 50, 'normalized_diff': 0}, 'perf_rows_with_values': 18, 'perf_rows_with_results': 18, 'queries': {'1000': {'n_samples': 50, 'p50_ms': 0.6865, 'p95_ms': 0.8513999999999999}, '10000': {'n_samples': 50, 'p50_ms': 6.5583, 'p95_ms': 7.9514000000000005}}, 'reported_recovery_counts': ['3', '3', '3'], 'play': {'n': 50, 'p50_ms': 33.6, 'p95_ms': 41.4, 'max_ms': 53}, 'switches': 300, 'cancels': 15, 'media': {'passed': 47, 'failed': 0, 'blocked': 0}, 'rust_linux_pass': 97}
+{'单片拉伸 a': {'n': 5, 'median': 2129, 'ms': [2151, 2118, 2148, 2129, 2121]}, '单片拉伸 b': {'n': 5, 'median': 4412, 'ms': [4401, 4414, 4388, 4481, 4412]}, '手动': {'n': 5, 'median': 6914, 'ms': [6914, 6859, 6879, 6916, 6947]}, '击杀速剪': {'n': 5, 'median': 4366, 'ms': [4399, 4352, 4402, 4366, 4347]}}
+exit=0

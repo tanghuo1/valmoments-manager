@@ -1,0 +1,25 @@
+# 2026-12-31T15:27:41Z VM_FFMPEG_DIR=ffstrict cargo test --locked -p valmoments-studio --bin valmoments-studio -- tests_c::cmd_c_export_exceptions --test-threads=1
+   Compiling valmoments-studio v0.1.0 (ValMoments/desktop/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 05s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 1 test
+test commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry ... FAILED
+
+failures:
+
+---- commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry stdout ----
+
+thread 'commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry' (28730) panicked at src-tauri/src/commands_tests_c.rs:616:62:
+called `Result::unwrap()` on an `Err` value: AppError { code: "OUTPUT_CHANGED", message: "素材已被替换或内容已更新：long.mp4，请在工程里重新连接核对", entity_id: Some("m1"), retryable: false, details: Null }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 22 filtered out; finished in 4.90s
+
+error: test failed, to rerun pass `-p valmoments-studio --bin valmoments-studio`
+exit=101
+done

@@ -1,0 +1,10 @@
+513a514,516
+>         if f == "long.mp4" && std::env::var("VM_SIM_WIN_PIN").is_ok() {
+>             return Err(std::io::Error::other("模拟 Windows 固定源文件：替换被拒绝"));
+>         }
+564a568,572
+>     if std::env::var("VM_SIM_WIN_PIN").is_ok() {
+>         // 模拟 Windows CopyFile 保留修改时间
+>         let mt = std::fs::metadata(lib.join("long.mp4")).unwrap().modified().unwrap();
+>         std::fs::File::options().write(true).open(&long_bak).unwrap().set_modified(mt).unwrap();
+>     }

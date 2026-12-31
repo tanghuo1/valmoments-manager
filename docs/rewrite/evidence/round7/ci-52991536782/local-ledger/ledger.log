@@ -1,0 +1,225 @@
+# python3 ValMoments/docs/rewrite/ledger.py <out>/root <out>/recalc a5f9a22a5b7233887df7872749efd11394213188 52991536782 1 --generator a5f9a22a5b7233887df7872749efd11394213188
+{
+ "commit": "a5f9a22a5b7233887df7872749efd11394213188",
+ "ci_run": "52991536782",
+ "run_attempt": "1",
+ "generator_commit": "a5f9a22a5b7233887df7872749efd11394213188",
+ "manifests_used": [
+  "compare/evidence-manifest.json（compare/windows，run 52991536782#1，14 个文件）",
+  "gate-selftest/evidence-manifest.json（gate-selftest/linux，run 52991536782#1，365 个文件）",
+  "linux-test-results/artifacts/linux/evidence-manifest.json（linux-tests/linux，run 52991536782#1，2 个文件）",
+  "studio-windows/artifacts/verify/evidence-manifest.json（windows/windows，run 52991536782#1，66 个文件）",
+  "studio-windows/dist/evidence-manifest.json（windows-dist/windows，run 52991536782#1，2 个文件）"
+ ],
+ "verified_files": 449,
+ "summaries_used": [
+  "studio-windows/artifacts/verify/20261231-153530-core-456b08/summary.json",
+  "studio-windows/artifacts/verify/20261231-153725-media-3afd21/summary.json",
+  "studio-windows/artifacts/verify/20261231-154037-package-b567e0/summary.json",
+  "studio-windows/artifacts/verify/20261231-154540-ui-3edf57/summary.json",
+  "studio-windows/artifacts/verify/20261231-154827-bench-b8e65d/summary.json"
+ ],
+ "ignored": [
+  [
+   "gate-selftest/20261231-153456-gateselftest-56e49f/summary.json",
+   "合成输入（判定自检），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153459-benchanalyze-6a1438/summary.json",
+   "合成输入（判定自检），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153500-benchanalyze-e14306/summary.json",
+   "失败注入运行（zero_videos），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153501-benchanalyze-296ef0/summary.json",
+   "失败注入运行（missing_sample），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153502-benchanalyze-75941f/summary.json",
+   "失败注入运行（missing_cancel），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153503-benchanalyze-2d1ce0/summary.json",
+   "失败注入运行（missing_switch），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153504-benchanalyze-72a4b9/summary.json",
+   "失败注入运行（missing_mem_window），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153506-benchanalyze-6dc2e5/summary.json",
+   "失败注入运行（wrong_frame），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153507-benchanalyze-08ac42/summary.json",
+   "失败注入运行（one_clip_50），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153507-benchanalyze-29d5e3/summary.json",
+   "失败注入运行（duplicate_fill），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153508-benchanalyze-0b4c63/summary.json",
+   "失败注入运行（negative_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153508-benchanalyze-8dc37a/summary.json",
+   "失败注入运行（duplicate_cancel），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153509-benchanalyze-293d48/summary.json",
+   "失败注入运行（missing_peak_window），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153509-benchanalyze-849532/summary.json",
+   "失败注入运行（missing_ws），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153510-benchanalyze-2b0e3f/summary.json",
+   "失败注入运行（short_dense_window），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153510-benchanalyze-6be285/summary.json",
+   "失败注入运行（switch_missing_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153511-benchanalyze-8af056/summary.json",
+   "失败注入运行（switch_string_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153511-benchanalyze-f7ab93/summary.json",
+   "失败注入运行（switch_zero_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153512-benchanalyze-496581/summary.json",
+   "失败注入运行（switch_negative_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153512-benchanalyze-4cb1f5/summary.json",
+   "失败注入运行（switch_huge_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153513-benchanalyze-24a0b5/summary.json",
+   "失败注入运行（switch_dup_seq），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153513-benchanalyze-263d54/summary.json",
+   "失败注入运行（switch_wrong_frame_ok），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153514-benchanalyze-a0e9cb/summary.json",
+   "失败注入运行（switch_seq_out_of_range），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153514-benchanalyze-f80ca4/summary.json",
+   "失败注入运行（play_missing_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153515-benchanalyze-04ad31/summary.json",
+   "失败注入运行（play_string_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153515-benchanalyze-bef215/summary.json",
+   "失败注入运行（play_zero_ms），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153516-benchanalyze-ce9186/summary.json",
+   "失败注入运行（play_frame_8），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153517-benchanalyze-01cbe3/summary.json",
+   "失败注入运行（play_clip_swapped），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153517-benchanalyze-21f36c/summary.json",
+   "失败注入运行（switch_opened_wrong），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153518-benchanalyze-e10c85/summary.json",
+   "失败注入运行（switch_missing_opened），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153518-benchanalyze-e71a2f/summary.json",
+   "失败注入运行（switch_mapping_shift），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153519-benchanalyze-a0e5b3/summary.json",
+   "失败注入运行（reuse_recovery_window），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153519-benchanalyze-b42f79/summary.json",
+   "失败注入运行（switch_missing_clip_id），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153520-benchanalyze-b60237/summary.json",
+   "失败注入运行（dense_duplicate_times），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153520-benchanalyze-b86ef2/summary.json",
+   "失败注入运行（truncate_peak_half），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153521-benchanalyze-1d0f89/summary.json",
+   "失败注入运行（duplicate_mark），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153521-benchanalyze-75c3d2/summary.json",
+   "失败注入运行（w6_switch_one_clip_300），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153522-benchanalyze-14dbc5/summary.json",
+   "失败注入运行（w6_switch_order_swap），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153522-benchanalyze-4f3912/summary.json",
+   "失败注入运行（w6_switch_frame_8），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153523-benchanalyze-2bf796/summary.json",
+   "失败注入运行（w6_switch_frame_missing），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153523-benchanalyze-d52390/summary.json",
+   "失败注入运行（w6_play_first_frame_8），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153524-benchanalyze-025f96/summary.json",
+   "失败注入运行（w6_play_target_frame_8），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153524-benchanalyze-b3075e/summary.json",
+   "失败注入运行（w6_play_order_swap），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153525-benchanalyze-a423fd/summary.json",
+   "失败注入运行（w6_cancels_all_round1），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153526-benchanalyze-9c8a41/summary.json",
+   "失败注入运行（w6_recovery_round2_512mib），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153526-core-85fe93/summary.json",
+   "失败注入运行（missing_dep），不作为验收证据"
+  ],
+  [
+   "gate-selftest/20261231-153527-core-8e106a/summary.json",
+   "失败注入运行（fail_assert），不作为验收证据"
+  ]
+ ],
+ "case_count": 282,
+ "acceptance_counts": {
+  "BLOCKED": 5,
+  "NOT_RUN": 46,
+  "PASS": 13,
+  "DEFERRED": 8
+ },
+ "benchmark_rows": 50,
+ "evidence_problems": [],
+ "bench_protocol": "vm-bench-protocol/2",
+ "csv_consistency_problems": [],
+ "manifest_problems": []
+}
+exit=0

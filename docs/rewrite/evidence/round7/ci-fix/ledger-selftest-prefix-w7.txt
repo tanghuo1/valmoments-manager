@@ -1,0 +1,7 @@
+[PASS] LEDGER.u4_log_test_missing: {"status": "NOT_RUN", "why": "v/core/core.test.log：日志里没有 a::b 通过的记录"}
+[FAIL] LEDGER.w7_protocol_dropped_switch_frame8_new_commit: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压�
+[FAIL] LEDGER.w7_protocol_dropped_only_new_commit: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/
+[FAIL] LEDGER.w7_search_protocol_dropped_new_commit: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢�
+[PASS] LEDGER.w7_protocol_dropped_legacy_commit_control: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力�
+[PASS] LEDGER.w7_protocol_declared_new_commit_control: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢
+台账自检：62/65 通过

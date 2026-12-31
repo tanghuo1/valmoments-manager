@@ -1,0 +1,138 @@
+2026-12-31T15:34:23.2388923Z [1m[92m   Compiling[0m vm-library v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/library)
+2026-12-31T15:34:23.2391362Z [1m[92m   Compiling[0m vm-media v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/media)
+2026-12-31T15:34:23.8143790Z [1m[92m   Compiling[0m vm-jobs v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/crates/jobs)
+2026-12-31T15:34:24.9500415Z [1m[92m   Compiling[0m vmtest v0.1.0 (/home/runner/work/valmoments-manager/valmoments-manager/desktop/tools/vmtest)
+2026-12-31T15:34:26.3106812Z [1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 3.94s
+2026-12-31T15:34:26.4427439Z [1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-core/4efaef8263158be1/out/vm_core-4efaef8263158be1)
+2026-12-31T15:34:26.4438043Z 
+2026-12-31T15:34:26.4438132Z running 27 tests
+2026-12-31T15:34:26.4445130Z test canvas::tests::contain_960x720_has_160px_bars ... ok
+2026-12-31T15:34:26.4445490Z test canvas::tests::cover_crops ... ok
+2026-12-31T15:34:26.4445757Z test canvas::tests::default_tiers ... ok
+2026-12-31T15:34:26.4446123Z test canvas::tests::native_16x9_not_restretched ... ok
+2026-12-31T15:34:26.4446448Z test canvas::tests::r8_original_canvas_and_labels ... ok
+2026-12-31T15:34:26.4446766Z test canvas::tests::rotation_swaps ... ok
+2026-12-31T15:34:26.4447070Z test canvas::tests::stretch_960x720_to_1280x720 ... ok
+2026-12-31T15:34:26.4447398Z test edit::s4_tests::s4_rescale_between_time_bases ... ok
+2026-12-31T15:34:26.4447772Z test edit::s4_tests::s4_reconnect_is_one_undo_and_updates_locked ... ok
+2026-12-31T15:34:26.4448330Z test edit::s6_s9_tests::s6_removed_or_replaced_media_is_not_a_dependency ... ok
+2026-12-31T15:34:26.4448731Z test edit::s6_s9_tests::s9_add_and_replace_is_one_undo_and_atomic ... ok
+2026-12-31T15:34:26.4449073Z test edit::tests::edits_undo_back_to_original ... ok
+2026-12-31T15:34:26.4449381Z test gate_selftest::injected_failure_is_detected ... ok
+2026-12-31T15:34:26.4449650Z test edit::tests::invalid_edit_keeps_project ... ok
+2026-12-31T15:34:26.4449848Z test edit::tests::locked_segments_protected ... ok
+2026-12-31T15:34:26.4453978Z test frame::tests::cfr_and_vfr ... ok
+2026-12-31T15:34:26.4454212Z test plan::tests::cumulative_rounding_not_per_segment ... ok
+2026-12-31T15:34:26.4454425Z test plan::tests::variant_7_15_is_29s ... ok
+2026-12-31T15:34:26.4454681Z test plan::tests::manual_sample_matches_expected ... ok
+2026-12-31T15:34:26.4454995Z test rational::tests::basic ... ok
+2026-12-31T15:34:26.4455287Z test project::tests::parse_sample_and_roundtrip ... ok
+2026-12-31T15:34:26.4458515Z test rational::tests::overflow_detected ... ok
+2026-12-31T15:34:26.4459089Z test project::tests::unknown_fields_and_big_pts_preserved ... ok
+2026-12-31T15:34:26.4459623Z test template::tests::kills18_matches_expected ... ok
+2026-12-31T15:34:26.4461080Z test project::tests::rejects_bad ... ok
+2026-12-31T15:34:26.4461534Z test template::tests::no_anchor_is_pending_not_invented ... ok
+2026-12-31T15:34:26.4465050Z test template::tests::locked_kept_and_missing_reported ... ok
+2026-12-31T15:34:26.4465200Z 
+2026-12-31T15:34:26.4465545Z test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2026-12-31T15:34:26.4465727Z 
+2026-12-31T15:34:26.4467192Z [1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-jobs/9b87d5391efea0bc/out/vm_jobs-9b87d5391efea0bc)
+2026-12-31T15:34:26.4475045Z 
+2026-12-31T15:34:26.4475128Z running 1 test
+2026-12-31T15:34:27.0720513Z test tests::lifecycle ... ok
+2026-12-31T15:34:27.0720887Z 
+2026-12-31T15:34:27.0721198Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+2026-12-31T15:34:27.0721437Z 
+2026-12-31T15:34:27.0723511Z [1m[92m     Running[0m unittests src/lib.rs (target/debug/build/vm-library/48c8f843e336cef9/out/vm_library-48c8f843e336cef9)
+2026-12-31T15:34:27.0734539Z 
+2026-12-31T15:34:27.0734650Z running 72 tests
+2026-12-31T15:34:27.0742866Z test aclos::tests::decrypt_and_parse_synthetic ... ok
+2026-12-31T15:34:27.1992754Z test drafts::tests::s2_archive_failure_keeps_original ... ok
+2026-12-31T15:34:27.4035050Z test drafts::tests::s2_later_then_edit_save_keeps_pending_draft ... ok
+2026-12-31T15:34:27.6296975Z test drafts::tests::s2_stale_owner_cannot_clear_newer_draft ... ok
+2026-12-31T15:34:27.6303534Z test db::w4_tests::w4_nested_does_not_commit_or_rollback_caller_and_injected_commit_failure ... ok
+2026-12-31T15:34:27.6530178Z test db::w4_tests::w4_top_level_release_failure_rolls_back_and_retry ... ok
+2026-12-31T15:34:27.7556766Z test drafts::tests::s2_two_pendings_corrupt_and_explicit_discard ... ok
+2026-12-31T15:34:27.7568415Z test db::tests::create_reopen_and_interrupted_migration ... ok
+2026-12-31T15:34:27.8957727Z test drafts::tests::t1_restart_pick_older_pending ... ok
+2026-12-31T15:34:27.8963173Z test drafts::tests::t1_archive_failure_rollback ... ok
+2026-12-31T15:34:27.9278915Z test drafts::tests::t1_unreadable_session_preserved ... ok
+2026-12-31T15:34:28.0406524Z test identity::tests::s3_identity_offline_replaced_changing ... ok
+2026-12-31T15:34:28.0414872Z test identity::tests::t2_request_validation_variants ... ok
+2026-12-31T15:34:28.1828670Z test drafts::tests::t1_restore_same_id_dirty ... ok
+2026-12-31T15:34:28.2175094Z test fileops::tests::data05_fileops ... ok
+2026-12-31T15:34:28.2216395Z test fileops::tests::r6_plan_snapshot_rechecked_before_apply ... ok
+2026-12-31T15:34:28.2941487Z test legacy::tests::data01_manifest_twice_and_config ... ok
+2026-12-31T15:34:28.2956943Z test legacy::tests::r5_account_backfill_reimport_and_manual_priority ... ok
+2026-12-31T15:34:28.2981986Z test legacy::tests::r5_interrupted_commit_rolls_back_everything ... ok
+2026-12-31T15:34:28.2982872Z test mapping::tests::names ... ok
+2026-12-31T15:34:28.2986435Z test paths::tests::normcase ... ok
+2026-12-31T15:34:28.4663837Z test legacy::tests::r5_missing_path_rows_do_not_shift_fields ... ok
+2026-12-31T15:34:28.5124490Z test reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file ... ok
+2026-12-31T15:34:28.6071140Z test reconnect::tests::review5_reconnect_register_failure_must_roll_back ... ok
+2026-12-31T15:34:28.6225196Z test legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale ... ok
+2026-12-31T15:34:28.8530077Z test reconnect::tests::t3_reconnect_unindexed_file ... ok
+2026-12-31T15:34:28.8602010Z test reconnect::tests::t3_reconnect_persist_undo ... ok
+2026-12-31T15:34:28.8603089Z test reconnect::tests::review6_non_sampled_edit_during_confirmation ... ok
+2026-12-31T15:34:28.9064577Z test reconnect::tests::t3_same_path_stale_library ... ok
+2026-12-31T15:34:28.9514015Z test reconnect::tests::v2_scan_replace_rolls_back_as_a_unit ... FAILED
+2026-12-31T15:34:28.9933762Z test identity::u3_tests::u3_six_source_groups ... ok
+2026-12-31T15:34:29.1278398Z test reconnect::tests::v3_confirmation_is_bound_to_one_candidate ... ok
+2026-12-31T15:34:29.2576616Z test scan::tests::diff_scan_offline_rename_replace ... ok
+2026-12-31T15:34:29.2577494Z test scan::tests::name_kills_boundaries ... ok
+2026-12-31T15:34:29.6830531Z test scan::tests::r6_overwrite_in_place_vs_continued_recording ... ok
+2026-12-31T15:34:29.6882964Z test search::tests::a_search_json_echoes_request_id_and_three_timings ... ok
+2026-12-31T15:34:29.6883613Z test search::tests::data04_terms ... ok
+2026-12-31T15:34:29.6887283Z test search::tests::paging_stable_and_relocate ... ok
+2026-12-31T15:34:29.7155119Z test reconnect::tests::w5_confirm_cannot_adopt_file_indexed_by_another_action ... ok
+2026-12-31T15:34:29.7557610Z test workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten ... ok
+2026-12-31T15:34:29.7953562Z test workspace::tests::review5_replace_undo_redo_save_reopen ... ok
+2026-12-31T15:34:29.9324326Z test workspace::tests::review5_same_id_restored_draft_can_save ... ok
+2026-12-31T15:34:29.9734179Z test reconnect::tests::w5_full_digest_one_pass_cancel_progress_and_gate ... ok
+2026-12-31T15:34:29.9735052Z test workspace::tests::review6_cross_volume_db_rollback ... ignored, Set VM_REVIEW_VOLUME to a writable temporary directory on a different drive
+2026-12-31T15:34:30.4290653Z test workspace::tests::review6_archive_control ... ok
+2026-12-31T15:34:30.5280590Z test workspace::tests::review6_open_restore_changed_base ... ok
+2026-12-31T15:34:30.9977553Z test workspace::tests::review6_pending_restore_changed_base ... ok
+2026-12-31T15:34:31.0688474Z test reconnect::tests::v2_every_failure_point_rolls_back_and_retry_is_clean ... ok
+2026-12-31T15:34:31.4654145Z test workspace::tests::review6_backup_pruning_isolated_by_project ... ok
+2026-12-31T15:34:31.6318488Z test workspace::tests::u1_memory_edit_d_and_disk_c_both_kept ... ok
+2026-12-31T15:34:31.9060328Z test workspace::tests::u1_restart_pick_older_directly_keeps_newer_session ... ok
+2026-12-31T15:34:31.9555133Z test workspace::tests::u1_unsaved_project_same_mtime_and_write_failure ... ok
+2026-12-31T15:34:32.0993615Z test workspace::tests::u2_archive_failure_blocks_every_write_path ... ok
+2026-12-31T15:34:32.2450841Z test workspace::tests::v1_concurrent_saves_only_one_wins ... ok
+2026-12-31T15:34:32.2745205Z test workspace::tests::u2_newer_version_and_writable_control ... ok
+2026-12-31T15:34:32.2746130Z test workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first ... ok
+2026-12-31T15:34:32.4028873Z test workspace::tests::v1_second_save_with_noncanonical_new_path ... ok
+2026-12-31T15:34:32.4044326Z test workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as ... ok
+2026-12-31T15:34:32.5042739Z test workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds ... ok
+2026-12-31T15:34:32.5937606Z test workspace::tests::w1_disk_changed_after_restore_close_reopen_and_retry ... ok
+2026-12-31T15:34:33.1510615Z test workspace::tests::v1_restored_draft_never_overwrites_a_changed_target ... ok
+2026-12-31T15:34:33.2763445Z test workspace::tests::w1_two_pendings_based_on_different_versions ... ok
+2026-12-31T15:34:33.2849710Z test workspace::tests::w1_matrix_open_entry ... ok
+2026-12-31T15:34:33.3162204Z test workspace::tests::w1_matrix_pending_entry ... ok
+2026-12-31T15:34:33.3300727Z test workspace::tests::w3_crash_after_replace_keeps_backup_and_reports_on_restart ... ok
+2026-12-31T15:34:33.3302082Z test workspace::tests::w3_cross_device_store_db_rollback ... ignored, 设置 VM_TEST_OTHER_DEVICE 为与临时目录不同文件系统（另一卷）的可写目录
+2026-12-31T15:34:33.3327779Z test workspace::tests::w2_unknown_and_corrupt_backups_kept_failure_does_not_prune ... ok
+2026-12-31T15:34:33.3584016Z test workspace::tests::w3_rollback_failure_reports_truth_restart_and_retry ... ok
+2026-12-31T15:34:33.3710736Z test workspace::tests::w1_matrix_in_memory_and_direct_entries ... ok
+2026-12-31T15:34:33.3722507Z test workspace::tests::w3_target_replaced_again_is_not_overwritten ... ok
+2026-12-31T15:34:33.4007493Z test workspace::tests::w2_backups_exact_owner_prefix_case_same_ms_and_restore_oldest_newest ... ok
+2026-12-31T15:34:33.5643999Z test workspace::tests::w3_new_file_undo_failure_and_db_busy_control ... ok
+2026-12-31T15:34:33.5644184Z 
+2026-12-31T15:34:33.5644241Z failures:
+2026-12-31T15:34:33.5644323Z 
+2026-12-31T15:34:33.5644614Z ---- reconnect::tests::v2_scan_replace_rolls_back_as_a_unit stdout ----
+2026-12-31T15:34:33.5644783Z 
+2026-12-31T15:34:33.5644991Z thread 'reconnect::tests::v2_scan_replace_rolls_back_as_a_unit' (4042) panicked at crates/library/src/reconnect.rs:711:9:
+2026-12-31T15:34:33.5645307Z assertion failed: crate::scan::scan_source(&c, &src,
+2026-12-31T15:34:33.5645514Z         &std::sync::atomic::AtomicBool::new(false)).is_err()
+2026-12-31T15:34:33.5645757Z note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+2026-12-31T15:34:33.5645919Z 
+2026-12-31T15:34:33.5645922Z 
+2026-12-31T15:34:33.5645970Z failures:
+2026-12-31T15:34:33.5646122Z     reconnect::tests::v2_scan_replace_rolls_back_as_a_unit
+2026-12-31T15:34:33.5646250Z 
+2026-12-31T15:34:33.5646399Z test result: FAILED. 69 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 6.49s
+2026-12-31T15:34:33.5646591Z 
+2026-12-31T15:34:33.5658556Z [1m[91merror[0m: test failed, to rerun pass `-p vm-library --lib`
+2026-12-31T15:34:33.5714956Z ##[error]Process completed with exit code 101.

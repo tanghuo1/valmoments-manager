@@ -1,0 +1,68 @@
+# python3 ValMoments/docs/rewrite/tools/ledger_selftest.py <out>/self.json
+[PASS] LEDGER.positive_control: ["v/summary.json"]
+[PASS] LEDGER.no_commit: [["v/summary.json", "缺少提交号"]]
+[PASS] LEDGER.no_dirty: [["v/summary.json", "工作区状态未知（缺 dirty）"]]
+[PASS] LEDGER.dirty_null: [["v/summary.json", "工作区状态未知（缺 dirty）"]]
+[PASS] LEDGER.dirty_true: [["v/summary.json", "工作区有未提交改动"]]
+[PASS] LEDGER.other_commit_summary: [["v/summary.json", "提交 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 与构建提交不符"]]
+[PASS] LEDGER.inject_dir: [["v/summary.json", "失败注入运行（fail_assert），不作为验收证据"]]
+[PASS] LEDGER.synthetic_dir: [["v/summary.json", "合成输入（判定自检），不作为验收证据"]]
+[PASS] LEDGER.no_manifest: []
+[PASS] LEDGER.wrong_run: []
+[PASS] LEDGER.old_attempt: []
+[PASS] LEDGER.manifest_other_commit: []
+[PASS] LEDGER.tampered_after_manifest: []
+[PASS] LEDGER.missing_attachment_reported: [["v/media-cases.json", "清单列出但文件缺失"]]
+[PASS] LEDGER.duplicate_manifest: {"used": ["a/summary.json"]}
+[PASS] LEDGER.stale_media_timing_excluded: "               收到 49/50              中位数 1234 ms（libx264，含成片校验）                    "
+[PASS] LEDGER.49_success_1_missing: {"实测总次数": "49", "失败次数": "0", "缺失次数": "1", "判定": "诊断未达标"}
+[PASS] LEDGER.text_only_counts_unknown: {"实测总次数": "未知", "失败次数": "未知", "缺失次数": "未知"}
+[PASS] LEDGER.t4_complete_keeps_pass: {"TEST.core.x": "PASS", "MED-03.x": "PASS"}
+[PASS] LEDGER.t4_required_missing_not_pass: {"media": "NOT_RUN", "why": "v/media/media-cases.json：附件缺失", "core": "PASS"}
+[PASS] LEDGER.t4_required_damaged_not_pass: {"media": "NOT_RUN", "why": "v/media/media-cases.json：附件校验值与清单不符"}
+[PASS] LEDGER.t4_unrelated_missing_keeps_others: {"TEST.core.x": "PASS", "MED-03.x": "PASS"}
+[PASS] LEDGER.t4_unlisted_attachment_not_pass: "v/media-cases.json：附件不在已验证的证据清单（按精确路径）"
+[PASS] LEDGER.t4_exit_complete: {"code": 0}
+[PASS] LEDGER.t4_exit_missing: {"code": 3}
+[PASS] LEDGER.u4_media_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_other_subdir: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件不在已验证的证据清单（按精确路径）"}
+[PASS] LEDGER.u4_empty_cases: {"status": "NOT_RUN", "why": "v/media/media-cases.json：用例列表为空"}
+[PASS] LEDGER.u4_wrong_suite: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件属于 bench 套件，不是 Media"}
+[PASS] LEDGER.u4_missing_id: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件里没有用例 MED-05.y"}
+[PASS] LEDGER.u4_duplicate_id: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件里 MED-05.y 重复 2 次"}
+[PASS] LEDGER.u4_summary_pass_attachment_fail: {"status": "NOT_RUN", "why": "v/media/media-cases.json：附件记录 MED-05.y 为 FAIL，与摘要 PASS 矛盾"}
+[PASS] LEDGER.u4_ui_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_ui_flat_name_wrong_place: {"status": "NOT_RUN", "why": "v/ui/e2e/e2e-results.json：附件不在已验证的证据清单（按精确路径）"}
+[PASS] LEDGER.u4_perf_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_perf_one_point: {"status": "NOT_RUN", "why": "v/bench/perf02-memory.json：基线窗口不合格：窗口内没有样本；第 1 轮恢复窗口不合格：窗口内没有样本；第 2 轮恢复窗口不合格：窗口内没有样本；第 3 轮恢复窗口不合格：窗口内没有样本；第 1 轮压力窗口不合格：窗口内没有样本；第 2 轮压力窗口不合格：窗口内没有样本；第 3 轮压力窗口不合格：窗口内没有样本"}
+[PASS] LEDGER.u4_perf_empty_samples: {"status": "NOT_RUN", "why": "v/bench/perf02-memory.json：缺少内存采样"}
+[PASS] LEDGER.u4_pkg_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.u4_pkg_two_points: {"status": "NOT_RUN", "why": "v/package/perf01-idle.json：只有 2 个样本（至少 55）；样本只覆盖 1.0 秒"}
+[PASS] LEDGER.u4_pkg_empty: {"status": "NOT_RUN", "why": "v/package/perf01-idle.json：缺少空闲采样"}
+[PASS] LEDGER.u4_log_test_missing: {"status": "NOT_RUN", "why": "v/core/core.test.log：日志里没有 a::b 通过的记录"}
+[PASS] LEDGER.u4_empty_log_no_command: {"status": "NOT_RUN", "why": "v/core/core.fmt.log：内容为空"}
+[PASS] LEDGER.u4_empty_log_command_ok: {"status": "PASS", "why": null}
+[PASS] LEDGER.t5_recovery_counts_in_rounds: {"实测总次数": "2", "缺失次数": "1", "计数单位": "轮", "中位数或汇总值": "恢复均值 第1轮 61.0 / 第2轮 缺 / 第3轮 63.0 MiB"}
+[PASS] LEDGER.t5_peak_counts_in_rounds: {"实测总次数": "3", "计数单位": "轮"}
+[PASS] LEDGER.t5_no_315: "切换 300/300 次有效，取消 15/15 次有效（单位不同，不相加）；附件问题：PERF-02.ci：v/perf02-memory.json：缺少内存采样"
+[PASS] LEDGER.t5_query_from_structured: {"实测总次数": "48", "缺失次数": "2", "计数来源": "BENCH.query_10k.metrics"}
+[PASS] LEDGER.w6_ledger_control: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": ""}
+[PASS] LEDGER.w6_ledger_switch_one_clip_300: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/perf02-memory.json：第 
+[PASS] LEDGER.w6_ledger_play_first_frame_8: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "证据无效（不能判定）", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/play01-diag.json：正确 0/50，无效 50；样本自报首帧期望
+[PASS] LEDGER.w6_ledger_cancels_all_round1: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/perf02-memory.json：第 
+[PASS] LEDGER.w6_ledger_recovery_512_summary_stale: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/perf02-memory.json：第 
+[PASS] LEDGER.w6_ledger_recovery_512_real_fail: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "未达标（见 PERF-02.ci 问题）", "压力恢复/恢复后私有工作集均值": "未达标（见 PERF-02.ci 问题）", "压力恢复/恢复后 CPU 均值": "未达标（见 PERF-02.ci 问题）"}, "
+[PASS] LEDGER.w6_ledger_recovery_512_summary_pass: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/perf02-memory.json：摘要
+[PASS] LEDGER.w6_ledger_query_five_fakes: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/search10k.json：查询序列与协议 vm-bench-protocol
+[PASS] LEDGER.w6_ledger_query_sort_changed: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/search10k.json：查询序列与协议 vm-bench-protocol
+[PASS] LEDGER.w6_ledger_query_index_size: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/search10k.json：10k：索引规模或查询数与协议不符（n=5000，
+[PASS] LEDGER.w6_ledger_play_summary_p95: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "证据无效（不能判定）", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/bench-cases.json：附件 PLAY-01.diag 的结构化数值
+[PASS] LEDGER.w6_ledger_play_actual_text_p95: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "证据无效（不能判定）", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/play01-diag.json：摘要文字 P95 4999 ms 与原始重算
+[PASS] LEDGER.w6_ledger_query_summary_p95: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/search10k.json：摘要（10k） P95 4999.0 与原始重算 
+[PASS] LEDGER.w7_protocol_dropped_switch_frame8_new_commit: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "证据无效（不能判定）", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/search10k.
+[PASS] LEDGER.w7_protocol_dropped_only_new_commit: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "证据无效（不能判定）", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "证据无效（不能判定）", "压力恢复/恢复后私有工作集均值": "证据无效（不能判定）", "压力恢复/恢复后 CPU 均值": "证据无效（不能判定）"}, "why": "v/search10k.
+[PASS] LEDGER.w7_search_protocol_dropped_new_commit: {"exit": 3, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "证据无效（不能判定）", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": "v/search10k.json：检索附件未声明协议 vm-bench-protoc
+[PASS] LEDGER.w7_protocol_dropped_legacy_commit_control: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": ""}
+[PASS] LEDGER.w7_protocol_declared_new_commit_control: {"exit": 0, "verdicts": {"切换视频/点击至正确首帧": "诊断达标", "组合查询/提交至可见": "检索层达标", "压力恢复/私有工作集峰值": "达标", "压力恢复/恢复后私有工作集均值": "达标", "压力恢复/恢复后 CPU 均值": "达标"}, "why": ""}
+台账自检：65/65 通过
+exit=0

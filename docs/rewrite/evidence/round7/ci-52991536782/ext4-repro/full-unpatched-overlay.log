@@ -1,0 +1,77 @@
+
+running 72 tests
+test aclos::tests::decrypt_and_parse_synthetic ... ok
+test db::tests::create_reopen_and_interrupted_migration ... ok
+test db::w4_tests::w4_nested_does_not_commit_or_rollback_caller_and_injected_commit_failure ... ok
+test drafts::tests::s2_archive_failure_keeps_original ... ok
+test drafts::tests::s2_later_then_edit_save_keeps_pending_draft ... ok
+test db::w4_tests::w4_top_level_release_failure_rolls_back_and_retry ... ok
+test drafts::tests::s2_stale_owner_cannot_clear_newer_draft ... ok
+test drafts::tests::s2_two_pendings_corrupt_and_explicit_discard ... ok
+test drafts::tests::t1_restart_pick_older_pending ... ok
+test drafts::tests::t1_archive_failure_rollback ... ok
+test drafts::tests::t1_unreadable_session_preserved ... ok
+test drafts::tests::t1_restore_same_id_dirty ... ok
+test fileops::tests::data05_fileops ... ok
+test fileops::tests::r6_plan_snapshot_rechecked_before_apply ... ok
+test identity::tests::t2_request_validation_variants ... ok
+test identity::tests::s3_identity_offline_replaced_changing ... ok
+test legacy::tests::data01_manifest_twice_and_config ... ok
+test legacy::tests::r5_account_backfill_reimport_and_manual_priority ... ok
+test legacy::tests::r5_interrupted_commit_rolls_back_everything ... ok
+test legacy::tests::r5_missing_path_rows_do_not_shift_fields ... ok
+test legacy::tests::s5_file_swapped_between_preview_and_commit_is_stale ... ok
+test mapping::tests::names ... ok
+test paths::tests::normcase ... ok
+test identity::u3_tests::u3_six_source_groups ... ok
+test reconnect::tests::review5_reconnect_confirmation_must_not_authorize_another_file ... ok
+test reconnect::tests::review5_reconnect_register_failure_must_roll_back ... ok
+test reconnect::tests::t3_reconnect_persist_undo ... ok
+test reconnect::tests::review6_non_sampled_edit_during_confirmation ... ok
+test reconnect::tests::t3_reconnect_unindexed_file ... ok
+test reconnect::tests::t3_same_path_stale_library ... ok
+test reconnect::tests::v2_scan_replace_rolls_back_as_a_unit ... ok
+test reconnect::tests::v3_confirmation_is_bound_to_one_candidate ... ok
+test reconnect::tests::w5_confirm_cannot_adopt_file_indexed_by_another_action ... ok
+test reconnect::tests::v2_every_failure_point_rolls_back_and_retry_is_clean ... ok
+test scan::tests::diff_scan_offline_rename_replace ... ok
+test scan::tests::name_kills_boundaries ... ok
+test scan::tests::r6_overwrite_in_place_vs_continued_recording ... ok
+test search::tests::a_search_json_echoes_request_id_and_three_timings ... ok
+test search::tests::data04_terms ... ok
+test search::tests::paging_stable_and_relocate ... ok
+test workspace::tests::review5_different_id_at_saved_path_must_not_be_overwritten ... ok
+test workspace::tests::review5_replace_undo_redo_save_reopen ... ok
+test workspace::tests::review5_same_id_restored_draft_can_save ... ok
+test workspace::tests::review6_archive_control ... ok
+test workspace::tests::review6_backup_pruning_isolated_by_project ... ok
+test workspace::tests::review6_cross_volume_db_rollback ... ignored, Set VM_REVIEW_VOLUME to a writable temporary directory on a different drive
+test workspace::tests::review6_open_restore_changed_base ... ok
+test workspace::tests::review6_pending_restore_changed_base ... ok
+test workspace::tests::u1_memory_edit_d_and_disk_c_both_kept ... ok
+test workspace::tests::u1_open_a_first_then_pick_b_and_restore_c_first ... ok
+test workspace::tests::u1_restart_pick_older_directly_keeps_newer_session ... ok
+test workspace::tests::u1_unsaved_project_same_mtime_and_write_failure ... ok
+test workspace::tests::u2_archive_failure_blocks_every_write_path ... ok
+test workspace::tests::u2_newer_version_and_writable_control ... ok
+test workspace::tests::v1_concurrent_saves_only_one_wins ... ok
+test workspace::tests::v1_restored_draft_never_overwrites_a_changed_target ... ok
+test workspace::tests::v1_second_save_with_noncanonical_new_path ... ok
+test workspace::tests::v1_target_replaced_after_restore_and_same_name_save_as ... ok
+test workspace::tests::v1_write_or_register_failure_restores_file_and_retry_succeeds ... ok
+test workspace::tests::w1_disk_changed_after_restore_close_reopen_and_retry ... ok
+test workspace::tests::w1_matrix_in_memory_and_direct_entries ... ok
+test workspace::tests::w1_matrix_open_entry ... ok
+test workspace::tests::w1_matrix_pending_entry ... ok
+test workspace::tests::w1_two_pendings_based_on_different_versions ... ok
+test workspace::tests::w2_backups_exact_owner_prefix_case_same_ms_and_restore_oldest_newest ... ok
+test workspace::tests::w2_unknown_and_corrupt_backups_kept_failure_does_not_prune ... ok
+test workspace::tests::w3_crash_after_replace_keeps_backup_and_reports_on_restart ... ok
+test workspace::tests::w3_cross_device_store_db_rollback ... ignored, 设置 VM_TEST_OTHER_DEVICE 为与临时目录不同文件系统（另一卷）的可写目录
+test workspace::tests::w3_new_file_undo_failure_and_db_busy_control ... ok
+test workspace::tests::w3_rollback_failure_reports_truth_restart_and_retry ... ok
+test workspace::tests::w3_target_replaced_again_is_not_overwritten ... ok
+test reconnect::tests::w5_full_digest_one_pass_cancel_progress_and_gate ... ok
+
+test result: ok. 70 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 8.26s
+

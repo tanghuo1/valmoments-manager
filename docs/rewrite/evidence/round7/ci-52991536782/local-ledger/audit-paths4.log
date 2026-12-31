@@ -1,0 +1,7 @@
+# python3 files/review6/repro/audit-paths4.py ValMoments/docs/rewrite <out>/root <out>/paths.json
+complete 0 {'VM-27': 'PASS', 'MED-03': 'PASS', 'MED-05': 'PASS'} True
+missing_before_manifest 3 {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'} True
+other_subdir 3 {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'} True
+prefix_sibling 3 {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'} True
+empty_json 3 {'VM-27': 'NOT_RUN', 'MED-03': 'NOT_RUN', 'MED-05': 'NOT_RUN'} True
+exit=0

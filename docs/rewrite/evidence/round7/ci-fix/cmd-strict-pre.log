@@ -1,0 +1,52 @@
+# 2026-12-31T14:55:21Z VM_FFMPEG_DIR=ffstrict cargo test --locked -p valmoments-studio --bin valmoments-studio -- commands::tests_ --test-threads=1
+   Compiling valmoments-studio v0.1.0 (ValMoments/desktop/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 57.40s
+     Running unittests src/main.rs (/workspace/.vmtarget/debug/build/valmoments-studio/521d3894961de89b/out/valmoments_studio-521d3894961de89b)
+
+running 5 tests
+test commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen ... [strict] Unknown input format: lavfi
+FAILED
+test commands::tests_b::cmd_b_workbench_flow_matrix ... ok
+test commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar ... [strict] Unknown input format: lavfi
+FAILED
+test commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen ... [strict] Unknown input format: lavfi
+FAILED
+test commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry ... [strict] Unknown input format: lavfi
+FAILED
+
+failures:
+
+---- commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen stdout ----
+
+thread 'commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen' (26605) panicked at src-tauri/src/commands_tests_c.rs:51:5:
+生成合成片失败
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar stdout ----
+
+thread 'commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar' (26632) panicked at src-tauri/src/commands_tests_c.rs:51:5:
+生成合成片失败
+
+---- commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen stdout ----
+
+thread 'commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen' (26634) panicked at src-tauri/src/commands_tests_c.rs:51:5:
+生成合成片失败
+
+---- commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry stdout ----
+
+thread 'commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry' (26636) panicked at src-tauri/src/commands_tests_c.rs:51:5:
+生成合成片失败
+
+
+failures:
+    commands::tests_b::cmd_b_kills_template_insufficient_supplement_lock_batch_undo_reopen
+    commands::tests_c::cmd_c_aspect_matrix_original_contain_stretch_quicksar
+    commands::tests_c::cmd_c_export_chain_frames_history_restart_reopen
+    commands::tests_c::cmd_c_export_exceptions_swap_cancel_samename_busy_diskfull_restart_retry
+
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.15s
+
+error: test failed, to rerun pass `-p valmoments-studio --bin valmoments-studio`
+exit=101
+done
+restored
